@@ -4,14 +4,18 @@ import { createClient } from '@/lib/supabase/server';
 import { loadCatalog } from '@/lib/data/athlete';
 import { ButtonLink, EmptyState, PageHeader } from '@/components/ui';
 import { OpportunityForm } from './OpportunityForm';
+import { getT } from '@/lib/i18n/server-t';
 
-export const metadata: Metadata = { title: 'Nueva oportunidad' };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getT())('Nueva oportunidad') };
+}
 
 export default async function NewOpportunityPage() {
   const session = await requireSession(['university', 'coach']);
   const supabase = await createClient();
+  const tx = await getT();
   const [catalog, { data: memberships }] = await Promise.all([
-    loadCatalog(),
+    loadCatalog(tx.locale),
     supabase.from('organization_members').select('organizations(id, name, type, verification_status, division)').eq('user_id', session.userId),
   ]);
   const orgs = (memberships ?? [])
@@ -24,11 +28,11 @@ export default async function NewOpportunityPage() {
 
   return (
     <>
-      <PageHeader kicker="Recruiting" title="Nueva oportunidad" description="Cuanto más concreta (posiciones, años, coste y ayuda), mejores candidaturas recibirás." />
+      <PageHeader kicker="Recruiting" title={tx('Nueva oportunidad')} description={tx('Cuanto más concreta (posiciones, años, coste y ayuda), mejores candidaturas recibirás.')} />
       {orgs.length ? (
         <OpportunityForm orgs={orgs} catalog={catalog} needs={needs ?? []} />
       ) : (
-        <EmptyState title="Primero necesitas una organización" action={<ButtonLink href="/app/organization">Crear organización</ButtonLink>} />
+        <EmptyState title={tx('Primero necesitas una organización')} action={<ButtonLink href="/app/organization">{tx('Crear organización')}</ButtonLink>} />
       )}
     </>
   );

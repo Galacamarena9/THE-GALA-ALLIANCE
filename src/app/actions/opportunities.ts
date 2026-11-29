@@ -44,6 +44,7 @@ const eventSchema = z.object({
 import { createClient } from '@/lib/supabase/server';
 import { requireSession } from '@/lib/session';
 import type { FormState } from './auth';
+import { localized } from '@/lib/i18n/action-text';
 import { opportunityTypeAllowed } from '@/lib/domain/ncaa';
 
 const optInt = (min: number, max: number) =>
@@ -91,16 +92,16 @@ export async function createOpportunity(_prev: FormState, formData: FormData): P
   if (!parsed.success) {
     const fe: Record<string, string> = {};
     for (const i of parsed.error.issues) fe[String(i.path[0])] = i.message;
-    return { fieldErrors: fe, error: 'Revisa los campos marcados.' };
+    return localized({ fieldErrors: fe, error: 'Revisa los campos marcados.' });
   }
   const positionIds = z.coerce.number().int().positive().array().safeParse(formData.getAll('position_ids'));
   const gradYears = z.coerce.number().int().min(2024).max(2040).array().safeParse(formData.getAll('graduation_years'));
-  if (!positionIds.success || !gradYears.success) return { error: 'Posiciones o años no válidos.' };
+  if (!positionIds.success || !gradYears.success) return localized({ error: 'Posiciones o años no válidos.' });
 
   const materials = z.enum(Object.keys(REQUIRED_MATERIAL_LABEL) as [string, ...string[]]).array().max(10).safeParse(formData.getAll('required_materials'));
-  if (!materials.success) return { error: 'Materiales no válidos.' };
+  if (!materials.success) return localized({ error: 'Materiales no válidos.' });
   const honesty = validatePublish(parsed.data);
-  if (Object.keys(honesty).length) return { fieldErrors: honesty, error: 'Revisa los campos marcados.' };
+  if (Object.keys(honesty).length) return localized({ fieldErrors: honesty, error: 'Revisa los campos marcados.' });
 
   // Trials y programas: núcleo + especialización + costes + requisitos. Se validan antes de crear nada.
   const isClub = (CLUB_TYPES as readonly string[]).includes(parsed.data.type);
@@ -109,14 +110,14 @@ export async function createOpportunity(_prev: FormState, formData: FormData): P
   if (ev && !ev.success) {
     const fe: Record<string, string> = {};
     for (const i of ev.error.issues) fe[String(i.path[0])] = i.message;
-    return { fieldErrors: fe, error: 'Revisa la fecha, el lugar o el coste.' };
+    return localized({ fieldErrors: fe, error: 'Revisa la fecha, el lugar o el coste.' });
   }
   const e = ev?.success ? ev.data : null;
   const supabase = await createClient();
   // Universidades/colleges no publican «tryout» (NO COMPROBADO normativamente; pendiente del abogado NCAA).
   const { data: orgRow } = await supabase.from('organizations').select('type').eq('id', parsed.data.organization_id).maybeSingle();
   if (!opportunityTypeAllowed(orgRow?.type as string | undefined, parsed.data.type)) {
-    return { fieldErrors: { type: 'Una universidad no puede publicar pruebas (tryouts): usa «Campus / Showcase».' }, error: 'Revisa los campos marcados.' };
+    return localized({ fieldErrors: { type: 'Una universidad no puede publicar pruebas (tryouts): usa «Campus / Showcase».' }, error: 'Revisa los campos marcados.' });
   }
   const { data: cats } = e?.ev_cat ? await supabase.from('age_categories').select('code').eq('code', e.ev_cat.toUpperCase().replace(/\s+/g, '_')).maybeSingle() : { data: null };
   const { submit, ...data } = parsed.data;
@@ -142,9 +143,9 @@ export async function createOpportunity(_prev: FormState, formData: FormData): P
     .select('id')
     .single();
   if (error || !created) {
-    if (error?.message?.includes('scholarship_claim_consistent')) return { fieldErrors: { scholarship_status: 'Elige el estado de la beca.' }, error: 'Revisa la información de beca.' };
-    if (error?.message?.includes('invalid_timezone')) return { fieldErrors: { ev_tz: 'Zona horaria desconocida (ej.: Europe/Madrid).' }, error: 'Revisa la zona horaria.' };
-    return { error: 'No se ha podido crear la oportunidad. Comprueba que perteneces a la organización.' };
+    if (error?.message?.includes('scholarship_claim_consistent')) return localized({ fieldErrors: { scholarship_status: 'Elige el estado de la beca.' }, error: 'Revisa la información de beca.' });
+    if (error?.message?.includes('invalid_timezone')) return localized({ fieldErrors: { ev_tz: 'Zona horaria desconocida (ej.: Europe/Madrid).' }, error: 'Revisa la zona horaria.' });
+    return localized({ error: 'No se ha podido crear la oportunidad. Comprueba que perteneces a la organización.' });
   }
   if (e) {
     const detail = isProgram
@@ -210,7 +211,7 @@ export async function applyToOpportunity(_prev: FormState, formData: FormData): 
   const parsed = z
     .object({ opportunity_id: z.string().uuid(), athlete_message: z.string().trim().max(2000).optional() })
     .safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { error: 'Solicitud no válida.' };
+  if (!parsed.success) return localized({ error: 'Solicitud no válida.' });
   const supabase = await createClient();
   const { error } = await supabase.from('applications').insert({
     opportunity_id: parsed.data.opportunity_id,
@@ -218,9 +219,9 @@ export async function applyToOpportunity(_prev: FormState, formData: FormData): 
     athlete_message: parsed.data.athlete_message || null,
   });
   if (error) {
-    if (error.code === '23505') return { error: 'Ya has aplicado a esta oportunidad.' };
-    if (error.message.includes('opportunity_not_open')) return { error: 'Esta oportunidad ya no admite candidaturas.' };
-    return { error: 'No se ha podido enviar la candidatura.' };
+    if (error.code === '23505') return localized({ error: 'Ya has aplicado a esta oportunidad.' });
+    if (error.message.includes('opportunity_not_open')) return localized({ error: 'Esta oportunidad ya no admite candidaturas.' });
+    return localized({ error: 'No se ha podido enviar la candidatura.' });
   }
   revalidatePath(`/app/opportunities/${parsed.data.opportunity_id}`);
   revalidatePath('/app/applications');
@@ -231,7 +232,7 @@ export async function applyToOpportunity(_prev: FormState, formData: FormData): 
   const orgType = (o?.organizations as unknown as { type: string } | null)?.type;
   if (o && ['academy', 'development_program'].includes(o.type as string)) await logEvent('academy_program_applied');
   const who = orgType === 'club' ? 'El club' : orgType === 'academy' ? 'La academia' : 'La universidad';
-  return { ok: true, message: `✓ Candidatura enviada. ${who} podrá ver tu Passport y te avisaremos de cada cambio.` };
+  return localized({ ok: true, message: `✓ Candidatura enviada. ${who} podrá ver tu Passport y te avisaremos de cada cambio.` });
 }
 
 export async function withdrawApplication(formData: FormData) {

@@ -19,6 +19,8 @@ import { loadInvitableTrials } from '@/lib/data/trials';
 import { eventWhen } from '@/lib/domain/trials';
 import { InviteToTrialButton } from '@/components/trials/TrialApply';
 import { BRAND } from '@/content/brand';
+import { I18nProvider } from '@/lib/i18n/client';
+import { getT } from '@/lib/i18n/server-t';
 
 export async function athleteMetadata(id: string): Promise<Metadata> {
   if (!/^[0-9a-f-]{36}$/.test(id)) return { title: 'Atleta', robots: { index: false, follow: false } };
@@ -52,7 +54,8 @@ export async function athleteMetadata(id: string): Promise<Metadata> {
 export async function AthletePassportPage({ id }: { id: string }) {
   const session = await getSession();
   const supabase = await createClient();
-  const view = await loadPassportView(id);
+  const tx = await getT();
+  const view = await loadPassportView(id, tx.locale);
   if (!view) notFound();
   const { data: d } = view;
   const p = d.profile;
@@ -77,38 +80,41 @@ export async function AthletePassportPage({ id }: { id: string }) {
 
   const actions = (
     <div className="flex flex-wrap items-start gap-2">
-      <Link href={`/athletes/${id}/cv`} className="inline-flex h-11 items-center rounded-full px-5 text-sm font-semibold text-white ring-1 ring-white/25 hover:bg-white/10">CV deportivo (PDF)</Link>
-      {isOwner && <Link href="/app/athlete/passport" className="inline-flex h-11 items-center rounded-full bg-lime px-5 text-sm font-bold text-[#0a0a0c]">Editar mi Passport</Link>}
+      <Link href={`/athletes/${id}/cv`} className="inline-flex h-11 items-center rounded-full px-5 text-sm font-semibold text-white ring-1 ring-white/25 hover:bg-white/10">{tx('CV deportivo (PDF)')}</Link>
+      {isOwner && <Link href="/app/athlete/passport" className="inline-flex h-11 items-center rounded-full bg-lime px-5 text-sm font-bold text-[#0a0a0c]">{tx('Editar mi Passport')}</Link>}
       {session && !isOwner && canSave && (
-        <form action={saveAthlete}><input type="hidden" name="athlete_id" value={id} /><button className="inline-flex h-11 items-center rounded-full px-5 text-sm font-semibold text-white ring-1 ring-white/25 hover:bg-white/10">Guardar en una lista</button></form>
+        <form action={saveAthlete}><input type="hidden" name="athlete_id" value={id} /><button className="inline-flex h-11 items-center rounded-full px-5 text-sm font-semibold text-white ring-1 ring-white/25 hover:bg-white/10">{tx('Guardar en una lista')}</button></form>
       )}
     </div>
   );
 
   return (
-    <div className="carbon min-h-dvh">
+    <I18nProvider locale={tx.locale}>
+    <div className="carbon min-h-dvh" lang={tx.locale}>
       <header className="no-print border-b border-white/10">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 py-4">
           <Logo href={session ? '/app' : '/'} />
           {session ? (
             <div className="flex flex-wrap items-center gap-2">
-              <PrintButton label="Imprimir ficha" />
-              <ButtonLink href="/app/discover" variant="ghost">← Escaparate</ButtonLink>
+              <PrintButton label={tx('Imprimir ficha')} />
+              <ButtonLink href="/app/discover" variant="ghost">← {tx('Escaparate')}</ButtonLink>
             </div>
-          ) : <ButtonLink href="/signup">Crear mi Passport</ButtonLink>}
+          ) : <ButtonLink href="/signup">{tx('Crear mi Passport')}</ButtonLink>}
         </div>
       </header>
       <main id="main-content" className="mx-auto max-w-6xl px-3 py-6 sm:px-5 sm:py-10">
-        <PassportView d={d} actions={actions} mode={isOwner ? 'owner' : 'public'} />
+        <PassportView d={d} actions={actions} mode={isOwner ? 'owner' : 'public'} locale={tx.locale} />
 
         {session && !isOwner && ncaaBlocked.length > 0 && (
           <div className="mt-5 rounded-2xl border border-warn/40 bg-warn/10 px-4 py-3 text-sm text-warn" role="status">
-            <p className="font-semibold">Ventana NCAA cerrada para {ncaaBlocked.map((x) => x.name).join(', ')}</p>
-            <p className="mt-1">Por las normas de reclutamiento NCAA, vuestra universidad no puede iniciar contacto con este atleta hasta el {formatEsDate(ncaaBlocked[0].w.opensOn!)}. Mientras tanto puedes guardarlo en una lista.</p>
+            <p className="font-semibold">{tx('Ventana NCAA cerrada para')} {ncaaBlocked.map((x) => x.name).join(', ')}</p>
+            <p className="mt-1">{tx.locale === 'en'
+              ? `Under NCAA recruiting rules, your university can't initiate contact with this athlete until ${new Date(`${ncaaBlocked[0].w.opensOn!}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' })}. Meanwhile you can save them to a list.`
+              : `Por las normas de reclutamiento NCAA, vuestra universidad no puede iniciar contacto con este atleta hasta el ${formatEsDate(ncaaBlocked[0].w.opensOn!)}. Mientras tanto puedes guardarlo en una lista.`}</p>
           </div>
         )}
         {session && !isOwner && (verifiedOrgs.length > 0 || agencies.length > 0 || invitable.allowed) && (
-          <section aria-label="Contactar" className="mt-5 flex flex-wrap items-start gap-3 rounded-[28px] border border-white/10 p-5">
+          <section aria-label={tx('Contactar')} className="mt-5 flex flex-wrap items-start gap-3 rounded-[28px] border border-white/10 p-5">
             {invitable.allowed && <InviteToTrialButton athleteId={id} trials={inviteTrials} isMinor={isMinor} />}
             {verifiedOrgs.length > 0 && <ContactRequestForm organizations={verifiedOrgs} athleteId={id} isMinor={isMinor} />}
             {agencies.length > 0 && !isMinor && <RepresentationForm agencies={agencies} athleteId={id} />}
@@ -116,7 +122,7 @@ export async function AthletePassportPage({ id }: { id: string }) {
         )}
         {!!updates?.length && (
           <section aria-labelledby="novedades-t" className="mt-5 rounded-[28px] border border-white/10 p-5 sm:p-8">
-            <h2 id="novedades-t" className="font-display text-2xl font-bold uppercase text-white">Novedades</h2>
+            <h2 id="novedades-t" className="font-display text-2xl font-bold uppercase text-white">{tx('Novedades')}</h2>
             <ul className="mt-3 divide-y divide-white/10">
               {updates.map((u) => (
                 <li key={u.id} className="flex items-start justify-between gap-3 py-2 text-sm">
@@ -127,8 +133,9 @@ export async function AthletePassportPage({ id }: { id: string }) {
             </ul>
           </section>
         )}
-        {session && !isOwner && <div className="mt-5 text-right"><ReportButton entityType="athlete_profile" entityId={id} label="Denunciar este perfil" /></div>}
+        {session && !isOwner && <div className="mt-5 text-right"><ReportButton entityType="athlete_profile" entityId={id} label={tx('Denunciar este perfil')} /></div>}
       </main>
     </div>
+    </I18nProvider>
   );
 }

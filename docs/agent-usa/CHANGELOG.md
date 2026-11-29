@@ -152,6 +152,14 @@ Pendiente de Gala / compliance: validar con el abogado NCAA la regla tryout y la
 ### Pendiente / decisión de Gala (L5)
 - Edad mínima de alta (13) y consentimiento parental por país (RGPD art. 8): sin cambios.
 
+## [i18n completo] 2026-11-29 · Coach, universidad y web pública en inglés sin mezclas
+
+- Inicio de la app, publicar oportunidad, portal de club, escaparate antiguo, TrialPanel/TrialsBoard, ficha pública del atleta (Passport), formularios de contacto («Solicitar contacto»), denuncia, búsqueda guardada y Gala IA, en inglés con `tx()`/`getT()`.
+- Páginas públicas en inglés con selector: /oportunidades, /oportunidades/[id], /organizaciones/[id], /para/*, /guia (capítulos con versión inglesa en `src/content/guide-en.ts`), /herramientas, /calculadora, /seguridad, /test-opciones.
+- Avisos de las Server Actions de contacto, recruiting, oportunidades y trials (incluido el NCAA) en el idioma de quien actúa (`src/lib/i18n/action-text.ts`); `ActionForm` traduce también en cliente.
+- Unidades: altura en pies/pulgadas (tarjetas, ficha, candidatos, Discover, listas), libras, dólares `$18,000`, fechas e importes de trials en formato inglés.
+- Prueba `src/lib/i18n/i18n-coverage.test.ts` (tx, constantes de pantalla, avisos de acciones, etiquetas de dominio, unidades y guía) y e2e `e2e/i18n-english.spec.ts` (sin castellano visible a 1440/390).
+
 ## [Fase 8 auditoría] 2026-11-25 · Mínimo privilegio y pulido
 Origen: auditoría integral (hallazgos S7, U5–U8). GALA MONSTER OS: 05 Engineering, 06 QA, 03 Design consultado. Riesgo L4 (privilegios) en staging.
 Cambios:

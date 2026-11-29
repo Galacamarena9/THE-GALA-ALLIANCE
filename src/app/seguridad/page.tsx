@@ -3,12 +3,17 @@ import Link from 'next/link';
 import { ArrowRight, BadgeCheck, Ban, Download, Eye, FileCheck2, Gavel, Lock, Scale, ShieldCheck, Sparkles, UserCheck, Users } from 'lucide-react';
 import { PublicFooter, PublicHeader } from '@/components/PublicShell';
 import { BRAND } from '@/content/brand';
+import { I18nProvider } from '@/lib/i18n/client';
+import { getT } from '@/lib/i18n/server-t';
 
-export const metadata: Metadata = {
-  title: 'Seguridad y confianza',
-  description: 'Cómo protege The Gala Alliance a menores, familias y datos: verificación de organizaciones, privacidad por defecto, matching explicado y control de tus datos.',
-  alternates: { canonical: '/seguridad' },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const tx = await getT();
+  return {
+    title: tx('Seguridad y confianza'),
+    description: tx('Cómo protege The Gala Alliance a menores, familias y datos: verificación de organizaciones, privacidad por defecto, matching explicado y control de tus datos.'),
+    alternates: { canonical: '/seguridad' },
+  };
+}
 
 /**
  * Centro de confianza. Regla: cada compromiso describe algo que la plataforma ya hace (código o base de datos),
@@ -36,30 +41,32 @@ const NEVER = [
   'Vender tus datos ni mostrarte publicidad perfilada.',
 ];
 
-export default function SecurityPage() {
+export default async function SecurityPage() {
+  const tx = await getT();
   return (
-    <div className="relative">
-      <PublicHeader />
+    <I18nProvider locale={tx.locale}>
+    <div className="relative" lang={tx.locale}>
+      <PublicHeader locale={tx.locale} />
       <main id="main-content">
         <section className="relative overflow-hidden bg-night px-6 py-20 text-white">
           <div className="court-lines absolute inset-0 opacity-30" aria-hidden />
           <div className="relative mx-auto max-w-4xl">
-            <p className="mb-3 text-sm font-semibold text-lime">Seguridad y confianza</p>
-            <h1 className="font-display text-5xl font-bold uppercase leading-[0.92] md:text-7xl">La confianza es el producto</h1>
-            <p className="mt-5 max-w-2xl text-lg leading-relaxed text-lavender">{BRAND.promise}</p>
+            <p className="mb-3 text-sm font-semibold text-lime">{tx('Seguridad y confianza')}</p>
+            <h1 className="font-display text-5xl font-bold uppercase leading-[0.92] md:text-7xl">{tx('La confianza es el producto')}</h1>
+            <p className="mt-5 max-w-2xl text-lg leading-relaxed text-lavender">{tx(BRAND.promise)}</p>
           </div>
         </section>
 
         <section aria-labelledby="compromisos-title" className="px-6 py-20">
           <div className="mx-auto max-w-6xl">
-            <h2 id="compromisos-title" className="font-display text-4xl font-bold uppercase leading-none text-paper md:text-5xl">Lo que hacemos</h2>
-            <p className="mt-3 max-w-2xl text-muted">Cada compromiso está aplicado en la plataforma hoy. Si algo todavía no lo está, no aparece en esta lista.</p>
+            <h2 id="compromisos-title" className="font-display text-4xl font-bold uppercase leading-none text-paper md:text-5xl">{tx('Lo que hacemos')}</h2>
+            <p className="mt-3 max-w-2xl text-muted">{tx('Cada compromiso está aplicado en la plataforma hoy. Si algo todavía no lo está, no aparece en esta lista.')}</p>
             <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {COMMITMENTS.map(({ Icon, title, how }) => (
                 <li key={title} className="rounded-[var(--radius-card)] border border-line bg-surface p-6">
                   <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brass/10"><Icon className="h-5 w-5 text-brass" aria-hidden /></span>
-                  <h3 className="mt-5 text-base font-bold text-paper">{title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-muted">{how}</p>
+                  <h3 className="mt-5 text-base font-bold text-paper">{tx(title)}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-muted">{tx(how)}</p>
                 </li>
               ))}
             </ul>
@@ -69,18 +76,18 @@ export default function SecurityPage() {
         <section aria-labelledby="nunca-title" className="bg-surface-2/60 px-6 py-20">
           <div className="mx-auto grid max-w-6xl gap-10 lg:grid-cols-2">
             <div>
-              <h2 id="nunca-title" className="font-display text-4xl font-bold uppercase leading-none text-paper md:text-5xl">Lo que nunca haremos</h2>
+              <h2 id="nunca-title" className="font-display text-4xl font-bold uppercase leading-none text-paper md:text-5xl">{tx('Lo que nunca haremos')}</h2>
               <ul className="mt-6 space-y-3">
-                {NEVER.map((t) => <li key={t} className="flex items-start gap-3 text-paper"><Ban className="mt-0.5 h-5 w-5 shrink-0 text-danger" aria-hidden />{t}</li>)}
+                {NEVER.map((t) => <li key={t} className="flex items-start gap-3 text-paper"><Ban className="mt-0.5 h-5 w-5 shrink-0 text-danger" aria-hidden />{tx(t)}</li>)}
               </ul>
             </div>
             <div className="rounded-[var(--radius-card)] border border-line bg-surface p-6">
-              <h3 className="text-lg font-bold text-paper">Documentos y estado legal</h3>
+              <h3 className="text-lg font-bold text-paper">{tx('Documentos y estado legal')}</h3>
               <p className="mt-2 text-sm leading-relaxed text-muted">
-                Diseñamos la plataforma pensando en el RGPD y la LOPDGDD. Los textos legales son borradores pendientes de revisión jurídica: no afirmamos un cumplimiento completo hasta que esa revisión exista.
+                {tx('Diseñamos la plataforma pensando en el RGPD y la LOPDGDD. Los textos legales son borradores pendientes de revisión jurídica: no afirmamos un cumplimiento completo hasta que esa revisión exista.')}
               </p>
               <ul className="mt-5 space-y-2 text-sm">
-                {[['proteccion-menores', 'Protección de menores'], ['privacidad', 'Privacidad'], ['normas', 'Normas de la comunidad'], ['cookies', 'Cookies'], ['terminos', 'Términos']].map(([slug, label]) => (
+                {[['proteccion-menores', tx('Protección de menores')], ['privacidad', tx('Privacidad')], ['normas', tx('Normas de la comunidad')], ['cookies', tx('Cookies')], ['terminos', tx('Términos')]].map(([slug, label]) => (
                   <li key={slug}><Link href={`/legal/${slug}`} className="inline-flex items-center gap-1 font-semibold text-brass hover:underline">{label} <ArrowRight className="h-3.5 w-3.5" aria-hidden /></Link></li>
                 ))}
               </ul>
@@ -88,7 +95,8 @@ export default function SecurityPage() {
           </div>
         </section>
       </main>
-      <PublicFooter />
+      <PublicFooter locale={tx.locale} />
     </div>
+    </I18nProvider>
   );
 }

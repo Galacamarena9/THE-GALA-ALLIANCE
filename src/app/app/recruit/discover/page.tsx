@@ -67,7 +67,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
     sp.position && { k: 'position', label: posName.get(Number(sp.position)) ?? tx('Posición') },
     sp.grad && { k: 'grad', label: `${tx('Clase')} ${sp.grad}` },
     sp.country && { k: 'country', label: sp.country },
-    sp.h && { k: 'h', label: `≥ ${(Number(sp.h) / 100).toFixed(2)} m` },
+    sp.h && { k: 'h', label: `≥ ${formatHeight(Number(sp.h), tx.locale)}` },
     sp.video && { k: 'video', label: tx('Con vídeo') },
     sp.acad && { k: 'acad', label: tx('Académico documentado') },
     sp.vstats && { k: 'vstats', label: tx('Estadísticas verificadas') },
@@ -98,7 +98,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
               <label htmlFor="dq" className="sr-only">{tx('Buscar por nombre')}</label>
               <input id="dq" name="q" defaultValue={sp.q} placeholder={tx('Nombre…')} className={inputClass} />
               <details className="rounded-2xl border border-line bg-surface p-3" open={!chips.length}>
-                <summary className="cursor-pointer text-sm font-semibold text-paper">Filtros{chips.length ? ` (${chips.length})` : ''}</summary>
+                <summary className="cursor-pointer text-sm font-semibold text-paper">{tx('Filtros')}{chips.length ? ` (${chips.length})` : ''}</summary>
                 <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   {!need && <label className="text-xs text-muted">{tx('Deporte')}<select name="sport" defaultValue={sp.sport ?? ''} className={inputClass}><option value="">{tx('Todos')}</option>{catalog.sports.map((s) => <option key={s.id} value={s.id}>{s.name_es}</option>)}</select></label>}
                   <label className="text-xs text-muted">{tx('Posición')}{sport ? '' : ` (${tx('elige deporte')})`}<select name="position" defaultValue={sp.position ?? ''} disabled={!sport} className={inputClass}><option value="">{tx('Todas')}</option>{positions.map((p) => <option key={p.id} value={p.id}>{p.name_es}</option>)}</select></label>
@@ -118,9 +118,9 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
 
             <div className="flex flex-wrap items-center gap-2" aria-live="polite">
               <span className="text-sm font-semibold text-paper">{result ? tx(`${result.total} atleta${result.total === 1 ? '' : 's'}`) : '—'}</span>
-              {chips.map((c) => <Link key={c.k} href={qs({ [c.k]: undefined })} className="inline-flex min-h-9 items-center gap-1 rounded-full border border-brass/40 bg-brass/10 px-3 text-xs text-brass" aria-label={`Quitar filtro ${c.label}`}>{c.label} ×</Link>)}
+              {chips.map((c) => <Link key={c.k} href={qs({ [c.k]: undefined })} className="inline-flex min-h-9 items-center gap-1 rounded-full border border-brass/40 bg-brass/10 px-3 text-xs text-brass" aria-label={`${tx('Quitar filtro')} ${c.label}`}>{c.label} ×</Link>)}
             </div>
-            {need && <p className="text-xs text-muted">El % es compatibilidad con los criterios de «{need.title}», no una valoración del talento. Los datos que el atleta no comparte no penalizan: bajan la confianza.</p>}
+            {need && <p className="text-xs text-muted">{tx(`El % es compatibilidad con los criterios de «${need.title}», no una valoración del talento. Los datos que el atleta no comparte no penalizan: bajan la confianza.`)}</p>}
 
             {failed ? <Notice tone="danger">{tx('No se ha podido cargar la búsqueda.')}{' '}<Link href={qs({})} className="underline">{tx('Reintentar')}</Link></Notice>
           : result?.needsSport ? <EmptyState title={tx('Elige un deporte para buscar')}>{tx('Para proteger a los atletas, Discovery no lista toda la base: empieza por un deporte (o una necesidad de recruiting).')}</EmptyState>
@@ -182,7 +182,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
             {totalPages > 1 && (
               <nav aria-label={tx('Paginación')} className="flex items-center justify-center gap-4 text-sm">
                 {f.page > 1 && <Link href={qs({ page: String(f.page - 1) })} className="text-brass">{tx('← Anterior')}</Link>}
-                <span className="text-muted">Página {f.page} de {totalPages}</span>
+                <span className="text-muted">{tx(`Página ${f.page} de ${totalPages}`)}</span>
                 {f.page < totalPages && <Link href={qs({ page: String(f.page + 1) })} className="text-brass">{tx('Siguiente →')}</Link>}
               </nav>
             )}

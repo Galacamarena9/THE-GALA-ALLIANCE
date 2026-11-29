@@ -18,8 +18,12 @@ import { Badge, EmptyState, Notice, PageHeader, buttonClass, cx, inputClass } fr
 import { saveAthlete } from '@/app/actions/lists';
 import { AiSearchBar } from '@/components/AiSearchBar';
 import { SaveSearchForm } from '@/components/growth';
+import { getT } from '@/lib/i18n/server-t';
+import type { T } from '@/lib/i18n/t';
 
-export const metadata: Metadata = { title: 'Buscar talento' };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getT())('Buscar talento') };
+}
 
 const PAGE_SIZE = 24;
 const BASE = '/app/discover';
@@ -35,7 +39,12 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
   const view = raw.view === 'table' ? 'table' : 'cards';
   const page = Math.max(1, Number(raw.page) || 1);
   const supabase = await createClient();
-  const catalog = await loadCatalog();
+  const tx = await getT();
+  const catalog = await loadCatalog(tx.locale);
+  // Países: en inglés, el nombre que da el navegador/servidor (Intl); en castellano, la lista propia.
+  const regionEn = tx.locale === 'en' ? new Intl.DisplayNames(['en'], { type: 'region' }) : null;
+  const countryName = (c: string) => (regionEn ? regionEn.of(c) ?? COUNTRY_NAME[c] : COUNTRY_NAME[c]);
+  const countries = regionEn ? ISO_COUNTRIES.map(([c, n]) => [c, regionEn.of(c) ?? n] as const).sort((a, b) => a[1].localeCompare(b[1], 'en')) : ISO_COUNTRIES;
 
   const { data: orgs } = await supabase
     .from('organization_members')
@@ -62,31 +71,31 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
   const positionName = (id: string | number) => catalog.positions.find((p) => String(p.id) === String(id))?.name_es;
   const current: Record<string, string | undefined> = { ...f, sort: sort === 'recent' ? undefined : sort, view: view === 'cards' ? undefined : view };
   const href = (patch: Record<string, string | undefined>) => talentHref(BASE, current, patch);
-  const chips = activeChips(f, { sportName, positionName, countryName: (c) => COUNTRY_NAME[c], divisionName: (d) => DIVISION_LABEL[d as Division] });
+  const chips = activeChips(f, { sportName, positionName, countryName, divisionName: (d) => DIVISION_LABEL[d as Division] }).map((c) => ({ ...c, label: tx(c.label) }));
   const positions = catalog.positions.filter((p) => !f.sport || p.sport_id === f.sport);
   const filterCount = chips.length;
 
   const saveButton = (id: string) =>
     !canSave ? null : savedIds.has(id) ? (
-      <span className="text-xs font-semibold text-ok">✓ Guardado</span>
+      <span className="text-xs font-semibold text-ok">✓ {tx('Guardado')}</span>
     ) : (
       <form action={saveAthlete}>
         <input type="hidden" name="athlete_id" value={id} />
-        <button className={buttonClass('secondary', 'sm')}>Guardar</button>
+        <button className={buttonClass('secondary', 'sm')}>{tx('Guardar')}</button>
       </form>
     );
 
   const filters = (
-    <form method="get" action={BASE} className="space-y-5" aria-label="Filtros de talento">
+    <form method="get" action={BASE} className="space-y-5" aria-label={tx('Filtros de talento')}>
       {sort !== 'recent' && <input type="hidden" name="sort" value={sort} />}
       {view !== 'cards' && <input type="hidden" name="view" value={view} />}
-      <Group title="Deporte">
-        <select name="sport" defaultValue={f.sport ?? ''} aria-label="Deporte" className={inputClass}>
-          <option value="">Todos los deportes</option>
+      <Group title={tx('Deporte')}>
+        <select name="sport" defaultValue={f.sport ?? ''} aria-label={tx('Deporte')} className={inputClass}>
+          <option value="">{tx('Todos los deportes')}</option>
           {catalog.sports.map((s) => <option key={s.id} value={s.id}>{s.name_es}</option>)}
         </select>
-        <select name="position" defaultValue={f.position ?? ''} aria-label="Posición" className={inputClass}>
-          <option value="">{f.sport ? 'Cualquier posición' : 'Posición (elige deporte)'}</option>
+        <select name="position" defaultValue={f.position ?? ''} aria-label={tx('Posición')} className={inputClass}>
+          <option value="">{f.sport ? tx('Cualquier posición') : tx('Posición (elige deporte)')}</option>
           {f.sport
             ? positions.map((p) => <option key={p.id} value={p.id}>{p.name_es}</option>)
             : catalog.sports.map((s) => (
@@ -95,69 +104,69 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
                 </optgroup>
               ))}
         </select>
-        <select name="side" defaultValue={f.side ?? ''} aria-label="Lateralidad (pierna o mano dominante)" className={inputClass}>
-          <option value="">Lateralidad: cualquiera</option>
-          {Object.entries(SIDE_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+        <select name="side" defaultValue={f.side ?? ''} aria-label={tx('Lateralidad (pierna o mano dominante)')} className={inputClass}>
+          <option value="">{tx('Lateralidad: cualquiera')}</option>
+          {Object.entries(SIDE_LABEL).map(([k, l]) => <option key={k} value={k}>{tx(l)}</option>)}
         </select>
       </Group>
 
-      <Group title="Físico">
-        <Range label="Altura (cm)" min="min_height" max="max_height" f={f} lo={140} hi={230} />
-        <Range label="Peso (kg)" min="min_weight" max="max_weight" f={f} lo={40} hi={150} />
+      <Group title={tx('Físico')}>
+        <Range label={tx('Altura (cm)')} min="min_height" max="max_height" f={f} lo={140} hi={230} tx={tx} />
+        <Range label={tx('Peso (kg)')} min="min_weight" max="max_weight" f={f} lo={40} hi={150} tx={tx} />
       </Group>
 
-      <Group title="Origen y edad">
-        <select name="nationality" defaultValue={f.nationality ?? ''} aria-label="Nacionalidad" className={inputClass}>
-          <option value="">Nacionalidad: cualquiera</option>
-          {ISO_COUNTRIES.map(([c, n]) => <option key={c} value={c}>{n}</option>)}
+      <Group title={tx('Origen y edad')}>
+        <select name="nationality" defaultValue={f.nationality ?? ''} aria-label={tx('Nacionalidad')} className={inputClass}>
+          <option value="">{tx('Nacionalidad: cualquiera')}</option>
+          {countries.map(([c, n]) => <option key={c} value={c}>{n}</option>)}
         </select>
-        <select name="country" defaultValue={f.country ?? ''} aria-label="País de residencia" className={inputClass}>
-          <option value="">Reside en: cualquier país</option>
-          {ISO_COUNTRIES.map(([c, n]) => <option key={c} value={c}>{n}</option>)}
+        <select name="country" defaultValue={f.country ?? ''} aria-label={tx('País de residencia')} className={inputClass}>
+          <option value="">{tx('Reside en: cualquier país')}</option>
+          {countries.map(([c, n]) => <option key={c} value={c}>{n}</option>)}
         </select>
         <div className="grid grid-cols-2 gap-2">
-          <select name="grad_min" defaultValue={f.grad_min ?? f.grad ?? ''} aria-label="Promoción desde" className={inputClass}>
-            <option value="">Promoción desde</option>
+          <select name="grad_min" defaultValue={f.grad_min ?? f.grad ?? ''} aria-label={tx('Promoción desde')} className={inputClass}>
+            <option value="">{tx('Promoción desde')}</option>
             {years.map((y) => <option key={y} value={y}>{y}</option>)}
           </select>
-          <select name="grad_max" defaultValue={f.grad_max ?? f.grad ?? ''} aria-label="Promoción hasta" className={inputClass}>
-            <option value="">hasta</option>
+          <select name="grad_max" defaultValue={f.grad_max ?? f.grad ?? ''} aria-label={tx('Promoción hasta')} className={inputClass}>
+            <option value="">{tx('hasta')}</option>
             {years.map((y) => <option key={y} value={y}>{y}</option>)}
           </select>
         </div>
       </Group>
 
-      <Group title="Nivel">
-        <input name="league" defaultValue={f.league ?? ''} placeholder="Liga o competición" aria-label="Liga o competición" className={inputClass} />
-        <select name="exp_min" defaultValue={f.exp_min ?? ''} aria-label="Años compitiendo" className={inputClass}>
-          <option value="">Experiencia: cualquiera</option>
-          {[2, 4, 6, 8, 10].map((n) => <option key={n} value={n}>{n}+ años compitiendo</option>)}
+      <Group title={tx('Nivel')}>
+        <input name="league" defaultValue={f.league ?? ''} placeholder={tx('Liga o competición')} aria-label={tx('Liga o competición')} className={inputClass} />
+        <select name="exp_min" defaultValue={f.exp_min ?? ''} aria-label={tx('Años compitiendo')} className={inputClass}>
+          <option value="">{tx('Experiencia: cualquiera')}</option>
+          {[2, 4, 6, 8, 10].map((n) => <option key={n} value={n}>{tx(`${n}+ años compitiendo`)}</option>)}
         </select>
-        <select name="division" defaultValue={f.division ?? ''} aria-label="División objetivo (EE. UU.)" className={inputClass}>
-          <option value="">Objetivo EE. UU.: cualquiera</option>
+        <select name="division" defaultValue={f.division ?? ''} aria-label={tx('División objetivo (EE. UU.)')} className={inputClass}>
+          <option value="">{tx('Objetivo EE. UU.: cualquiera')}</option>
           {DIRECTORY_DIVISIONS.map((d) => <option key={d} value={d}>{DIVISION_LABEL[d as Division]}</option>)}
         </select>
       </Group>
 
-      <Group title="Académico e idioma">
-        <select name="english" defaultValue={f.english ?? ''} aria-label="Inglés mínimo" className={inputClass}>
-          <option value="">Inglés: cualquiera</option>
-          {ENGLISH_LEVELS.filter((l) => l !== 'a1').map((l) => <option key={l} value={l}>{ENGLISH_LABEL[l]} o más</option>)}
+      <Group title={tx('Académico e idioma')}>
+        <select name="english" defaultValue={f.english ?? ''} aria-label={tx('Inglés mínimo')} className={inputClass}>
+          <option value="">{tx('Inglés: cualquiera')}</option>
+          {ENGLISH_LEVELS.filter((l) => l !== 'a1').map((l) => <option key={l} value={l}>{tx(`${ENGLISH_LABEL[l]} o más`)}</option>)}
         </select>
-        <select name="gpa" defaultValue={f.gpa ?? ''} aria-label="Nota mínima (GPA)" className={inputClass}>
-          <option value="">GPA: cualquiera</option>
+        <select name="gpa" defaultValue={f.gpa ?? ''} aria-label={tx('Nota mínima (GPA)')} className={inputClass}>
+          <option value="">{tx('GPA: cualquiera')}</option>
           {['2.3', '2.5', '3.0', '3.5'].map((g) => <option key={g} value={g}>≥ {g}</option>)}
         </select>
       </Group>
 
-      <Group title="Confianza">
-        <Check name="video" checked={!!f.video}>Con vídeo</Check>
-        <Check name="verified" checked={!!f.verified}>Estadísticas validadas por su club</Check>
+      <Group title={tx('Confianza')}>
+        <Check name="video" checked={!!f.video}>{tx('Con vídeo')}</Check>
+        <Check name="verified" checked={!!f.verified}>{tx('Estadísticas validadas por su club')}</Check>
       </Group>
 
       <div className="flex gap-2">
-        <button className={cx(buttonClass('primary'), 'flex-1')}>Aplicar filtros</button>
-        {filterCount > 0 && <Link href={talentHref(BASE, { sort: current.sort, view: current.view }, {})} className={buttonClass('ghost')}>Limpiar</Link>}
+        <button className={cx(buttonClass('primary'), 'flex-1')}>{tx('Aplicar filtros')}</button>
+        {filterCount > 0 && <Link href={talentHref(BASE, { sort: current.sort, view: current.view }, {})} className={buttonClass('ghost')}>{tx('Limpiar')}</Link>}
       </div>
     </form>
   );
@@ -165,25 +174,25 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
   return (
     <>
       <PageHeader
-        kicker="Talento"
-        title="Encuentra al atleta que buscas"
-        description="Filtra por deporte, posición, físico, nacionalidad, promoción, nivel e idioma. Cada dato indica si es declarado o validado, y guarda la búsqueda para recibir los perfiles nuevos."
+        kicker={tx('Talento')}
+        title={tx('Encuentra al atleta que buscas')}
+        description={tx('Filtra por deporte, posición, físico, nacionalidad, promoción, nivel e idioma. Cada dato indica si es declarado o validado, y guarda la búsqueda para recibir los perfiles nuevos.')}
       />
 
       <form method="get" action={BASE} className="mb-4 flex gap-2" role="search">
         {Object.entries(current).filter(([k, v]) => v && k !== 'q').map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
-        <input name="q" defaultValue={f.q ?? ''} placeholder="Buscar por nombre…" aria-label="Buscar por nombre" className={cx(inputClass, 'flex-1')} />
-        <button className={buttonClass('primary')}>Buscar</button>
+        <input name="q" defaultValue={f.q ?? ''} placeholder={tx('Buscar por nombre…')} aria-label={tx('Buscar por nombre')} className={cx(inputClass, 'flex-1')} />
+        <button className={buttonClass('primary')}>{tx('Buscar')}</button>
       </form>
       {canSave && <div className="mb-5"><AiSearchBar /></div>}
 
       {(session.roles.includes('coach') || session.roles.includes('university')) && !verifiedRecruiter && (
         <div className="mb-5">
-          <Notice>Tu organización está pendiente de verificación. Hasta entonces solo ves atletas mayores de edad. <Link href="/app/organization" className="underline">Ver estado</Link></Notice>
+          <Notice>{tx('Tu organización está pendiente de verificación. Hasta entonces solo ves atletas mayores de edad.')} <Link href="/app/organization" className="underline">{tx('Ver estado')}</Link></Notice>
         </div>
       )}
       {!verifiedRecruiter && !(session.roles.includes('coach') || session.roles.includes('university')) && (
-        <div className="mb-5"><Notice tone="neutral">Por protección de menores, solo se muestran atletas mayores de edad que han elegido ser visibles.</Notice></div>
+        <div className="mb-5"><Notice tone="neutral">{tx('Por protección de menores, solo se muestran atletas mayores de edad que han elegido ser visibles.')}</Notice></div>
       )}
 
       <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
@@ -193,7 +202,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
         </aside>
         <details className="rounded-[var(--radius-card)] border border-line bg-surface p-4 lg:hidden">
           <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-semibold text-paper">
-            <SlidersHorizontal className="h-4 w-4 text-brass" aria-hidden /> Filtros{filterCount ? ` (${filterCount})` : ''}
+            <SlidersHorizontal className="h-4 w-4 text-brass" aria-hidden /> {tx('Filtros')}{filterCount ? ` (${filterCount})` : ''}
           </summary>
           <div className="mt-4">{filters}</div>
         </details>
@@ -201,26 +210,26 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
         <section aria-labelledby="results" className="min-w-0">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <h2 id="results" className="text-sm text-muted">
-              <span className="font-display text-2xl font-bold text-paper">{total}</span> {total === 1 ? 'atleta' : 'atletas'}
+              <span className="font-display text-2xl font-bold text-paper">{total}</span> {total === 1 ? tx('atleta') : tx('atletas')}
             </h2>
             <div className="flex flex-wrap items-center gap-2 text-sm">
-              <nav aria-label="Ordenar resultados" className="flex flex-wrap gap-1">
+              <nav aria-label={tx('Ordenar resultados')} className="flex flex-wrap gap-1">
                 {Object.entries(SORTS).map(([k, l]) => (
                   <Link key={k} href={href({ sort: k === 'recent' ? undefined : k })} aria-current={k === sort ? 'true' : undefined}
-                    className={cx('rounded-full px-3 py-1', k === sort ? 'bg-brass/10 font-semibold text-brass' : 'text-muted hover:text-paper')}>{l}</Link>
+                    className={cx('rounded-full px-3 py-1', k === sort ? 'bg-brass/10 font-semibold text-brass' : 'text-muted hover:text-paper')}>{tx(l)}</Link>
                 ))}
               </nav>
               <span className="mx-1 h-5 w-px bg-line" aria-hidden />
-              <Link href={href({ view: undefined })} aria-label="Ver como tarjetas" aria-current={view === 'cards' ? 'true' : undefined} className={cx('rounded-lg p-1.5', view === 'cards' ? 'bg-brass/10 text-brass' : 'text-muted hover:text-paper')}><LayoutGrid className="h-4 w-4" /></Link>
-              <Link href={href({ view: 'table' })} aria-label="Ver como tabla" aria-current={view === 'table' ? 'true' : undefined} className={cx('rounded-lg p-1.5', view === 'table' ? 'bg-brass/10 text-brass' : 'text-muted hover:text-paper')}><Rows3 className="h-4 w-4" /></Link>
+              <Link href={href({ view: undefined })} aria-label={tx('Ver como tarjetas')} aria-current={view === 'cards' ? 'true' : undefined} className={cx('rounded-lg p-1.5', view === 'cards' ? 'bg-brass/10 text-brass' : 'text-muted hover:text-paper')}><LayoutGrid className="h-4 w-4" /></Link>
+              <Link href={href({ view: 'table' })} aria-label={tx('Ver como tabla')} aria-current={view === 'table' ? 'true' : undefined} className={cx('rounded-lg p-1.5', view === 'table' ? 'bg-brass/10 text-brass' : 'text-muted hover:text-paper')}><Rows3 className="h-4 w-4" /></Link>
             </div>
           </div>
 
           {chips.length > 0 && (
-            <ul className="mb-4 flex flex-wrap gap-2" aria-label="Filtros activos">
+            <ul className="mb-4 flex flex-wrap gap-2" aria-label={tx('Filtros activos')}>
               {chips.map((c) => (
                 <li key={c.key}>
-                  <Link href={href(Object.fromEntries(c.remove.map((k) => [k, undefined])))} className="inline-flex items-center gap-1.5 rounded-full border border-brass/30 bg-brass/5 px-3 py-1 text-xs font-medium text-paper hover:border-brass" aria-label={`Quitar filtro ${c.label}`}>
+                  <Link href={href(Object.fromEntries(c.remove.map((k) => [k, undefined])))} className="inline-flex items-center gap-1.5 rounded-full border border-brass/30 bg-brass/5 px-3 py-1 text-xs font-medium text-paper hover:border-brass" aria-label={`${tx('Quitar filtro')} ${c.label}`}>
                     {c.label} <X className="h-3 w-3 text-brass" aria-hidden />
                   </Link>
                 </li>
@@ -233,41 +242,41 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
               <SaveSearchForm filters={Object.fromEntries(TALENT_FILTER_KEYS.filter((k) => f[k]).map((k) => [k, String(f[k])]))} />
             </div>
           )}
-          {gpaNote && <p className="mb-4 text-xs text-faint">El filtro de nota solo incluye atletas que comparten su bloque académico contigo.</p>}
-          {error && <Notice tone="danger">No se ha podido cargar el directorio.</Notice>}
+          {gpaNote && <p className="mb-4 text-xs text-faint">{tx('El filtro de nota solo incluye atletas que comparten su bloque académico contigo.')}</p>}
+          {error && <Notice tone="danger">{tx('No se ha podido cargar el directorio.')}</Notice>}
 
           {!rows.length ? (
-            <EmptyState title="Sin resultados con estos filtros">
-              Quita algún filtro (pulsa la ✕ de cada uno). Solo aparecen atletas abiertos a oportunidades que comparten esos datos contigo.
+            <EmptyState title={tx('Sin resultados con estos filtros')}>
+              {tx('Quita algún filtro (pulsa la ✕ de cada uno). Solo aparecen atletas abiertos a oportunidades que comparten esos datos contigo.')}
             </EmptyState>
           ) : view === 'table' ? (
             <div className="overflow-x-auto rounded-[var(--radius-card)] border border-line bg-surface">
               <table className="w-full min-w-[860px] text-left text-sm">
-                <caption className="sr-only">Atletas que cumplen los filtros</caption>
+                <caption className="sr-only">{tx('Atletas que cumplen los filtros')}</caption>
                 <thead className="border-b border-line text-xs text-faint">
                   <tr>
-                    {['Atleta', 'Posición', 'Promoción', 'Altura', 'Peso', 'Lateralidad', 'Inglés', 'Equipo / liga', 'Señales', ''].map((h) => <th key={h} scope="col" className="px-3 py-2.5 font-semibold">{h}</th>)}
+                    {[tx('Atleta'), tx('Posición'), tx('Promoción'), tx('Altura'), tx('Peso'), tx('Lateralidad'), tx('Inglés'), tx('Equipo / liga'), tx('Señales'), ''].map((h) => <th key={h} scope="col" className="px-3 py-2.5 font-semibold">{h}</th>)}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
                   {rows.map((a) => (
                     <tr key={a.user_id} className="hover:bg-surface-2/50">
                       <td className="px-3 py-2.5">
-                        <Link href={`/athletes/${a.user_id}`} className="font-semibold text-paper hover:text-brass">{a.display_name ?? 'Atleta'}</Link>{' '}
-                        <span aria-label={a.nationality ? COUNTRY_NAME[a.nationality] ?? a.nationality : undefined}>{flag(a.nationality ?? a.country)}</span>
+                        <Link href={`/athletes/${a.user_id}`} className="font-semibold text-paper hover:text-brass">{a.display_name ?? tx('Atleta')}</Link>{' '}
+                        <span aria-label={a.nationality ? countryName(a.nationality) ?? a.nationality : undefined}>{flag(a.nationality ?? a.country)}</span>
                         <span className="block text-xs text-faint">{a.sport_id ? sportName(a.sport_id) : '—'}</span>
                       </td>
                       <td className="px-3 py-2.5 text-muted">{a.primary_position_id ? positionName(a.primary_position_id) : '—'}</td>
                       <td className="px-3 py-2.5 tabular-nums text-paper">{a.graduation_year ?? '—'}</td>
-                      <td className="px-3 py-2.5 tabular-nums text-paper">{formatHeight(a.height_cm, 'es') ?? '—'}</td>
-                      <td className="px-3 py-2.5 tabular-nums text-paper">{a.weight_kg ? `${a.weight_kg} kg` : '—'}</td>
-                      <td className="px-3 py-2.5 text-muted">{a.dominant_side ? SIDE_LABEL[a.dominant_side] : '—'}</td>
-                      <td className="px-3 py-2.5 text-muted">{a.english_level ? ENGLISH_LABEL[a.english_level] : '—'}</td>
+                      <td className="px-3 py-2.5 tabular-nums text-paper">{formatHeight(a.height_cm, tx.locale) ?? '—'}</td>
+                      <td className="px-3 py-2.5 tabular-nums text-paper">{a.weight_kg ? (tx.locale === 'en' ? `${Math.round(a.weight_kg * 2.20462)} lb (${a.weight_kg} kg)` : `${a.weight_kg} kg`) : '—'}</td>
+                      <td className="px-3 py-2.5 text-muted">{a.dominant_side ? tx(SIDE_LABEL[a.dominant_side]) : '—'}</td>
+                      <td className="px-3 py-2.5 text-muted">{a.english_level ? tx(ENGLISH_LABEL[a.english_level]) : '—'}</td>
                       <td className="max-w-[180px] truncate px-3 py-2.5 text-muted">{[a.current_team, a.league].filter(Boolean).join(' · ') || '—'}</td>
                       <td className="px-3 py-2.5">
                         <span className="flex flex-wrap gap-1">
-                          {a.has_verified_stats && <Badge tone="ok">Validadas</Badge>}
-                          {a.has_video && <Badge tone="brass">Vídeo</Badge>}
+                          {a.has_verified_stats && <Badge tone="ok">{tx('Validadas')}</Badge>}
+                          {a.has_video && <Badge tone="brass">{tx('Vídeo')}</Badge>}
                         </span>
                       </td>
                       <td className="px-3 py-2.5 text-right">{saveButton(a.user_id)}</td>
@@ -282,9 +291,10 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
                 <li key={a.user_id}>
                   <AthleteCard
                     a={a}
+                    locale={tx.locale}
                     sportName={a.sport_id ? sportName(a.sport_id) : undefined}
                     positionName={a.primary_position_id ? positionName(a.primary_position_id) : undefined}
-                    footer={canSave ? <div className="flex items-center justify-between gap-2"><Link href={`/athletes/${a.user_id}`} className="text-sm font-semibold text-brass">Ver perfil</Link>{saveButton(a.user_id)}</div> : undefined}
+                    footer={canSave ? <div className="flex items-center justify-between gap-2"><Link href={`/athletes/${a.user_id}`} className="text-sm font-semibold text-brass">{tx('Ver perfil')}</Link>{saveButton(a.user_id)}</div> : undefined}
                   />
                 </li>
               ))}
@@ -292,10 +302,10 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
           )}
 
           {totalPages > 1 && (
-            <nav className="mt-8 flex items-center justify-center gap-3 text-sm" aria-label="Paginación">
-              {page > 1 && <Link href={href({ page: String(page - 1) })} className="text-brass hover:underline">← Anterior</Link>}
-              <span className="text-muted">Página {page} de {totalPages}</span>
-              {page < totalPages && <Link href={href({ page: String(page + 1) })} className="text-brass hover:underline">Siguiente →</Link>}
+            <nav className="mt-8 flex items-center justify-center gap-3 text-sm" aria-label={tx('Paginación')}>
+              {page > 1 && <Link href={href({ page: String(page - 1) })} className="text-brass hover:underline">← {tx('Anterior')}</Link>}
+              <span className="text-muted">{tx(`Página ${page} de ${totalPages}`)}</span>
+              {page < totalPages && <Link href={href({ page: String(page + 1) })} className="text-brass hover:underline">{tx('Siguiente')} →</Link>}
             </nav>
           )}
         </section>
@@ -313,13 +323,13 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
   );
 }
 
-function Range({ label, min, max, f, lo, hi }: { label: string; min: keyof TalentFilters; max: keyof TalentFilters; f: TalentFilters; lo: number; hi: number }) {
+function Range({ label, min, max, f, lo, hi, tx }: { label: string; min: keyof TalentFilters; max: keyof TalentFilters; f: TalentFilters; lo: number; hi: number; tx: T }) {
   return (
     <div>
       <span className="mb-1 block text-xs text-muted">{label}</span>
       <div className="grid grid-cols-2 gap-2">
-        <input type="number" inputMode="numeric" name={min} min={lo} max={hi} defaultValue={f[min] ?? ''} placeholder="Mín." aria-label={`${label} mínimo`} className={inputClass} />
-        <input type="number" inputMode="numeric" name={max} min={lo} max={hi} defaultValue={f[max] ?? ''} placeholder="Máx." aria-label={`${label} máximo`} className={inputClass} />
+        <input type="number" inputMode="numeric" name={min} min={lo} max={hi} defaultValue={f[min] ?? ''} placeholder={tx('Mín.')} aria-label={`${label} ${tx('mínimo')}`} className={inputClass} />
+        <input type="number" inputMode="numeric" name={max} min={lo} max={hi} defaultValue={f[max] ?? ''} placeholder={tx('Máx.')} aria-label={`${label} ${tx('máximo')}`} className={inputClass} />
       </div>
     </div>
   );

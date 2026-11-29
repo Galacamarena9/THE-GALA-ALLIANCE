@@ -93,8 +93,9 @@ export const PIPELINE_STATUSES: ApplicationStatus[] = [
   'applied', 'reviewed', 'contacted', 'information_requested', 'interview', 'tryout', 'shortlist', 'offer', 'accepted', 'declined',
 ];
 
-export const usd = (n: number | null | undefined) =>
-  n == null ? 'Sin dato' : new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(n);
+/** Dólares: en inglés «$18,000» (y «No data»); en castellano «18.000 US$». */
+export const usd = (n: number | null | undefined, locale: 'es' | 'en' = 'es') =>
+  n == null ? (locale === 'en' ? 'No data' : 'Sin dato') : new Intl.NumberFormat(locale === 'en' ? 'en-US' : 'es-ES', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(n);
 
 export const LINK_KIND_LABEL: Record<string, string> = {
   club_profile: 'Ficha en la web del club',

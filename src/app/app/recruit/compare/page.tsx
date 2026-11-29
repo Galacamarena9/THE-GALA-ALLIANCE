@@ -36,9 +36,9 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
     [tx('País'), (p) => p.country ?? '—'],
     [tx('Nivel competitivo'), (p) => p.competitive_level ?? '—'],
     [tx('Highlight'), (p) => (p.has_video ? '✓' : '—')],
-    [tx('Académico'), (p) => { const a = (acad ?? []).find((x) => x.athlete_id === p.user_id); return !a ? tx('🔒 No compartido') : a.gpa_source !== 'self_reported' ? '✓ Documentado' : tx('Declarado'); }],
+    [tx('Académico'), (p) => { const a = (acad ?? []).find((x) => x.athlete_id === p.user_id); return !a ? tx('🔒 No compartido') : a.gpa_source !== 'self_reported' ? `✓ ${tx('Documentado')}` : tx('Declarado'); }],
     [tx('Inglés'), (p) => { const a = (acad ?? []).find((x) => x.athlete_id === p.user_id); return !a ? '🔒' : a.english_test ?? tx('Sin certificado'); }],
-    [tx('Estadísticas'), (p) => { const s = (stats ?? []).filter((x) => x.athlete_id === p.user_id); if (!s.length) return '🔒 / —'; const v = s.filter((x) => x.source !== 'self_reported').length; return v === s.length ? '✓ Verificadas' : v ? tx('Parcialmente verificadas') : tx('Declaradas'); }],
+    [tx('Estadísticas'), (p) => { const s = (stats ?? []).filter((x) => x.athlete_id === p.user_id); if (!s.length) return '🔒 / —'; const v = s.filter((x) => x.source !== 'self_reported').length; return v === s.length ? `✓ ${tx('Verificadas')}` : v ? tx('Parcialmente verificadas') : tx('Declaradas'); }],
   ];
   const shown = sp.diff ? rows.filter(([, fn]) => new Set(people.map(fn)).size > 1) : rows;
 

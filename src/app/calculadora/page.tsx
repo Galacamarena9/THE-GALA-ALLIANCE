@@ -1,22 +1,30 @@
 import type { Metadata } from 'next';
 import { NetCostCalculator } from '@/components/NetCostCalculator';
 import { PublicFooter, PublicHeader } from '@/components/PublicShell';
+import { I18nProvider } from '@/lib/i18n/client';
+import { getT } from '@/lib/i18n/server-t';
 
-export const metadata: Metadata = {
-  title: 'Calculadora de becas deportivas',
-  description: 'Calcula el coste neto real de estudiar y competir en EE. UU. y compara hasta 5 ofertas.',
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const tx = await getT();
+  return {
+    title: tx('Calculadora de becas deportivas'),
+    description: tx('Calcula el coste neto real de estudiar y competir en EE. UU. y compara hasta 5 ofertas.'),
+  };
+}
 
-export default function PublicCalculator() {
+export default async function PublicCalculator() {
+  const tx = await getT();
   return (
-    <>
-      <PublicHeader />
+    <I18nProvider locale={tx.locale}>
+    <div lang={tx.locale}>
+      <PublicHeader locale={tx.locale} />
       <main id="main-content" className="mx-auto max-w-6xl px-5 py-14 sm:px-8">
-        <p className="text-[13px] font-semibold text-brass">Calculadora · gratis, sin registro</p>
-        <h1 className="mb-8 mt-3 text-5xl text-paper">¿Cuánto vais a pagar de verdad?</h1>
+        <p className="text-[13px] font-semibold text-brass">{tx('Calculadora · gratis, sin registro')}</p>
+        <h1 className="mb-8 mt-3 text-5xl text-paper">{tx('¿Cuánto vais a pagar de verdad?')}</h1>
         <NetCostCalculator />
       </main>
-      <PublicFooter />
-    </>
+      <PublicFooter locale={tx.locale} />
+    </div>
+    </I18nProvider>
   );
 }

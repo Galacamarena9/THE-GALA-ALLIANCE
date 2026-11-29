@@ -1,3 +1,6 @@
+import type { ApplicationStatus } from '@/lib/types';
+import { PIPELINE_STATUS_LABEL } from '@/lib/domain/labels';
+import { formatHeight } from '@/lib/i18n/format';
 import { getT } from '@/lib/i18n/server-t';
 import { dateLocale } from '@/lib/i18n/t';
 import type { Metadata } from 'next';
@@ -81,7 +84,7 @@ export default async function CandidatePage({ params, searchParams }: { params: 
     <>
       <p className="mb-2 text-sm"><Link href="/app/recruit/candidates" className="text-muted hover:text-brass">{tx('← Pipeline')}</Link></p>
       <PageHeader kicker={[sport, pos, d.dir.graduation_year && `${tx('Clase')} ${d.dir.graduation_year}`].filter(Boolean).join(' · ') || tx('Candidato')} title={d.dir.display_name}
-        description={<>{d.dir.country ?? ''}{d.dir.height_cm ? ` · ${(d.dir.height_cm / 100).toFixed(2)} m` : ''}{d.dir.current_team ? ` · ${d.dir.current_team}` : ''}</>}
+        description={<>{d.dir.country ?? ''}{d.dir.height_cm ? ` · ${formatHeight(d.dir.height_cm, tx.locale)}` : ''}{d.dir.current_team ? ` · ${d.dir.current_team}` : ''}</>}
         action={<span className="flex flex-wrap items-center gap-2">{ncaaBadge}<Link href={`/athletes/${athleteId}`} className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm font-semibold text-paper">{tx('Passport completo')}</Link><AddToShortlist athlete={athleteId} lists={(lists ?? []).map((l) => ({ id: l.id, name: l.name }))} fit={fit?.score ?? null} /></span>} />
       <RecruitShell org={org} orgs={orgs} active="/app/recruit/candidates">
         {minor && <Notice tone="brass">{tx('🛡️ Protecciones de menor activas: sin datos de contacto directos; cualquier contacto o solicitud pasa por Gala y su familia.')}</Notice>}
@@ -128,7 +131,7 @@ export default async function CandidatePage({ params, searchParams }: { params: 
               <CardTitle kicker={tx('Académico')}>{tx('Información autorizada')}</CardTitle>
               {d.academics && org.caps.has('academic') ? (
                 <dl className="grid grid-cols-2 gap-2 text-sm">
-                  <dt className="text-muted">Nota (sistema original)</dt><dd className="text-paper">{d.academics.grade_display ?? (d.academics.gpa != null ? `${d.academics.gpa}/${d.academics.gpa_scale}` : '—')} <Badge tone={d.academics.gpa_source === 'self_reported' ? 'neutral' : 'ok'}>{PROVENANCE_LABEL[d.academics.gpa_source as DataSource]?.short}</Badge></dd>
+                  <dt className="text-muted">{tx('Nota (sistema original)')}</dt><dd className="text-paper">{d.academics.grade_display ?? (d.academics.gpa != null ? `${d.academics.gpa}/${d.academics.gpa_scale}` : '—')} <Badge tone={d.academics.gpa_source === 'self_reported' ? 'neutral' : 'ok'}>{PROVENANCE_LABEL[d.academics.gpa_source as DataSource]?.short && tx(PROVENANCE_LABEL[d.academics.gpa_source as DataSource].short)}</Badge></dd>
                   <dt className="text-muted">{tx('Sistema educativo')}</dt><dd className="text-paper">{d.academics.education_system ?? '—'}</dd>
                   <dt className="text-muted">{tx('Inglés')}</dt><dd className="text-paper">{d.academics.english_test ? `${d.academics.english_test} ${d.academics.english_score ?? ''}` : tx('Sin certificado')} {d.academics.english_test && <Badge tone={d.academics.english_source === 'self_reported' ? 'neutral' : 'ok'}>{PROVENANCE_LABEL[d.academics.english_source as DataSource]?.short}</Badge>}</dd>
                   {(d.academics.sat_score || d.academics.act_score) && (<><dt className="text-muted">SAT / ACT</dt><dd className="text-paper">{d.academics.sat_score ?? '—'} / {d.academics.act_score ?? '—'}</dd></>)}
@@ -181,10 +184,10 @@ export default async function CandidatePage({ params, searchParams }: { params: 
               {d.applications.length > 0 && (
                 <div className="mt-3 border-t border-line pt-2 text-xs">
                   <p className="font-semibold text-faint">{tx('Candidaturas (estado que ve el atleta)')}</p>
-                  {d.applications.map((a) => <p key={a.id} className="text-paper">{(a.opportunities as unknown as { title: string }).title} · {a.status}</p>)}
+                  {d.applications.map((a) => <p key={a.id} className="text-paper">{(a.opportunities as unknown as { title: string }).title} · {PIPELINE_STATUS_LABEL[a.status as ApplicationStatus] ? tx(PIPELINE_STATUS_LABEL[a.status as ApplicationStatus]) : a.status}</p>)}
                 </div>
               )}
-              {d.lists.length > 0 && <p className="mt-2 text-xs text-muted">En shortlists: {d.lists.map((l) => (l.org_shortlists as unknown as { name: string } | null)?.name).filter(Boolean).join(', ')}</p>}
+              {d.lists.length > 0 && <p className="mt-2 text-xs text-muted">{tx('En shortlists:')} {d.lists.map((l) => (l.org_shortlists as unknown as { name: string } | null)?.name).filter(Boolean).join(', ')}</p>}
             </Card>
 
             {org.caps.has('notes') && (
@@ -232,7 +235,7 @@ export default async function CandidatePage({ params, searchParams }: { params: 
                     <li key={r.id} className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-paper">{tx(INFO_KIND_LABEL[r.kind])}</span>
                       <span className="flex items-center gap-2">
-                        <Badge tone={r.status === 'shared' ? 'ok' : r.status === 'declined' || r.status === 'revoked' ? 'danger' : 'warn'}>{({ pending: tx('Pendiente'), pending_guardian: 'Pendiente (familia)', shared: `Compartido hasta ${r.shared_until}`, declined: tx('Rechazada'), revoked: tx('Retirado'), expired: tx('Caducado') } as Record<string, string>)[r.status as string] ?? r.status}</Badge>
+                        <Badge tone={r.status === 'shared' ? 'ok' : r.status === 'declined' || r.status === 'revoked' ? 'danger' : 'warn'}>{({ pending: tx('Pendiente'), pending_guardian: tx('Pendiente (familia)'), shared: tx(`Compartido hasta ${r.shared_until}`), declined: tx('Rechazada'), revoked: tx('Retirado'), expired: tx('Caducado') } as Record<string, string>)[r.status as string] ?? r.status}</Badge>
                         {r.status === 'shared' && r.document_id && <form action={openSharedDocument}><input type="hidden" name="request" value={r.id} /><button className="text-xs font-semibold text-brass">{tx('Abrir')}</button></form>}
                       </span>
                     </li>

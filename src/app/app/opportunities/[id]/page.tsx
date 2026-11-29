@@ -1,3 +1,4 @@
+import { getLocale } from '@/lib/i18n/server';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { setOpportunityLifecycle } from '@/app/actions/universities';
@@ -259,6 +260,7 @@ export default async function OpportunityPage({ params, searchParams }: { params
 
           {trial && (
             <TrialPanel
+              locale={await getLocale()}
               opportunityId={opp.id}
               open={opp.status === 'published' && !closed}
               details={(eventDetails as unknown as PanelDetails) ?? null}

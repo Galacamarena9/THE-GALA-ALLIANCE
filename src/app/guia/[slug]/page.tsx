@@ -4,6 +4,9 @@ import { GUIDE, guideChapter } from '@/content/guide';
 import { GuideArticle } from '@/components/GuideView';
 import { PublicFooter, PublicHeader } from '@/components/PublicShell';
 import { ButtonLink } from '@/components/ui';
+import { localizeChapter } from '@/content/guide-en';
+import { I18nProvider } from '@/lib/i18n/client';
+import { getT } from '@/lib/i18n/server-t';
 
 export function generateStaticParams() {
   return GUIDE.map((c) => ({ slug: c.slug }));
@@ -11,26 +14,31 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const c = guideChapter(slug);
-  return { title: c?.title ?? 'Guía', description: c?.summary };
+  const tx = await getT();
+  const found = guideChapter(slug);
+  const c = found && localizeChapter(found, tx.locale);
+  return { title: c?.title ?? tx('Guía'), description: c?.summary };
 }
 
 export default async function PublicGuideChapter({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const chapter = guideChapter(slug);
   if (!chapter) notFound();
+  const tx = await getT();
   return (
-    <>
-      <PublicHeader />
+    <I18nProvider locale={tx.locale}>
+    <div lang={tx.locale}>
+      <PublicHeader locale={tx.locale} />
       <main id="main-content" className="mx-auto max-w-6xl px-5 py-14 sm:px-8">
-        <GuideArticle chapter={chapter} base="/guia" />
+        <GuideArticle chapter={chapter} base="/guia" locale={tx.locale} />
         <div className="mt-12 max-w-3xl rounded-[var(--radius-card)] border border-brass/40 bg-surface p-6">
-          <p className="font-display text-xl text-paper">¿Y en tu caso?</p>
-          <p className="mt-2 text-sm text-muted">Crea tu Passport gratis y Gala IA te dirá qué te falta, con tu roadmap según tu año de graduación.</p>
-          <ButtonLink href="/signup?role=athlete" className="mt-4">Empezar gratis</ButtonLink>
+          <p className="font-display text-xl text-paper">{tx('¿Y en tu caso?')}</p>
+          <p className="mt-2 text-sm text-muted">{tx('Crea tu Passport gratis y Gala IA te dirá qué te falta, con tu roadmap según tu año de graduación.')}</p>
+          <ButtonLink href="/signup?role=athlete" className="mt-4">{tx('Empezar gratis')}</ButtonLink>
         </div>
       </main>
-      <PublicFooter />
-    </>
+      <PublicFooter locale={tx.locale} />
+    </div>
+    </I18nProvider>
   );
 }
