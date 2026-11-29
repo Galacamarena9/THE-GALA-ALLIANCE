@@ -1,3 +1,4 @@
+import { READINESS_LABEL } from '@/lib/domain/readiness';
 import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -154,7 +155,7 @@ export default async function HomePage() {
         status={done === steps.length ? tx('Todo al día') : tx(`${pending} paso${pending > 1 ? 's' : ''} por completar`)}
         next={signal && signal.value > 0 ? { label: signal.cta(signal.value), href: signal.href } : nextStep ? { label: nextStep.label, href: nextStep.href } : primary ? { label: tx('Ir a mi espacio'), href: roleHome(primary) } : undefined}
         stats={[
-          ...(score != null ? [{ label: tx('Passport listo'), value: score, suffix: '%' }] : []),
+          ...(score != null ? [{ label: tx(READINESS_LABEL), value: score, suffix: '%' }] : []),
           ...(signal ? [{ label: signal.label, value: signal.value, href: signal.href }] : []),
           { label: tx('Primeros pasos'), value: done, note: tx(`de ${steps.length}`) },
           { label: tx('Avisos sin leer'), value: unread },
