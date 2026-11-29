@@ -13,7 +13,7 @@ Sustituye a Netlify (sin créditos). Decisión D-29.
 1. Cloudflare → Workers & Pages → Create → Import a repository → `Galacamarena9/THE-GALA-ALLIANCE`, rama `main`.
 2. Build command: `npx opennextjs-cloudflare build` · Deploy command: `npx opennextjs-cloudflare deploy`.
 3. Variables (Settings → Variables and Secrets), valores de staging:
-   - Texto: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_SITE_URL` (la URL `*.workers.dev`), `ENABLE_PREVIEW=1` mientras sea demo, `ANTHROPIC_MODEL`, `EMAIL_FROM`.
+   - Texto: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_SITE_URL` (la URL `*.workers.dev`), `ENABLE_PREVIEW=1` mientras sea demo, `NEXT_PUBLIC_SITE_ENV=staging` (no indexar durante el piloto), `STRIPE_MODE=test`, `ANTHROPIC_MODEL`, `EMAIL_FROM`.
    - Secretos (los pega Gala, nunca en el chat): `SUPABASE_SECRET_KEY`, `ANTHROPIC_API_KEY`, `CONSENT_IP_SALT`, `RESEND_API_KEY`, `STRIPE_SECRET_KEY` y `STRIPE_WEBHOOK_SECRET` (modo test), `COLLEGE_SCORECARD_API_KEY`.
    - Las `NEXT_PUBLIC_*` también como variables de build.
 4. Supabase → Authentication → URL Configuration: añadir la URL `*.workers.dev` a Site URL y Redirect URLs.
