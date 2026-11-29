@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { PageHeader } from '@/components/ui';
 import { NetCostCalculator } from '@/components/NetCostCalculator';
 import { PublicFooter, PublicHeader } from '@/components/PublicShell';
 import { I18nProvider } from '@/lib/i18n/client';
@@ -19,8 +20,7 @@ export default async function PublicCalculator() {
     <div lang={tx.locale}>
       <PublicHeader locale={tx.locale} />
       <main id="main-content" className="mx-auto max-w-6xl px-5 py-14 sm:px-8">
-        <p className="text-[13px] font-semibold text-brass">{tx('Calculadora · gratis, sin registro')}</p>
-        <h1 className="mb-8 mt-3 text-5xl text-paper">{tx('¿Cuánto vais a pagar de verdad?')}</h1>
+        <PageHeader kicker={tx('Calculadora · gratis, sin registro')} title={<>{tx('¿Cuánto vais a pagar')} <em>{tx('de verdad?')}</em></>} photo="/media/founder-entrance-sm.webp" />
         <NetCostCalculator />
       </main>
       <PublicFooter locale={tx.locale} />

@@ -2095,6 +2095,13 @@ export const EN: Record<string, string> = {
   "la web": "the web",
   // — i18n completo: vídeo —
   "en": "on",
+  // — i18n completo: titulares partidos (diseño Estadio) —
+  "Oportunidades reales, de": "Real opportunities, from",
+  "organizaciones verificadas": "verified organizations",
+  "Todo lo que una familia necesita saber,": "Everything a family needs to know,",
+  "sin letra pequeña": "no fine print",
+  "¿Cuánto vais a pagar": "How much will you",
+  "de verdad?": "really pay?",
 };
 
 const pl = (n: string, one: string, many: string) => (n === '1' ? one : many);

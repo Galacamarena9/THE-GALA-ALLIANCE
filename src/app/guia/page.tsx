@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { PageHeader } from '@/components/ui';
 import { GuideIndex } from '@/components/GuideView';
 import { PublicFooter, PublicHeader } from '@/components/PublicShell';
 import { I18nProvider } from '@/lib/i18n/client';
@@ -19,9 +20,8 @@ export default async function PublicGuide() {
     <div lang={tx.locale}>
       <PublicHeader locale={tx.locale} />
       <main id="main-content" className="mx-auto max-w-6xl px-5 py-14 sm:px-8">
-        <p className="text-[13px] font-semibold text-brass">{tx('Centro de información · gratis')}</p>
-        <h1 className="mt-3 max-w-3xl text-5xl text-paper">{tx('Todo lo que una familia necesita saber, sin letra pequeña')}</h1>
-        <p className="mb-10 mt-4 max-w-2xl text-muted">{tx('Cada capítulo enlaza a su fuente oficial (NCAA, NAIA, Departamento de Estado de EE. UU.) y se revisa cada temporada.')}</p>
+        <PageHeader kicker={tx('Centro de información · gratis')} title={<>{tx('Todo lo que una familia necesita saber,')} <em>{tx('sin letra pequeña')}</em></>} photo="/media/university-campus-sm.webp"
+          description={tx('Cada capítulo enlaza a su fuente oficial (NCAA, NAIA, Departamento de Estado de EE. UU.) y se revisa cada temporada.')} />
         <GuideIndex base="/guia" locale={tx.locale} />
       </main>
       <PublicFooter locale={tx.locale} />

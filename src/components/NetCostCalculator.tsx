@@ -85,7 +85,7 @@ export function NetCostCalculator() {
               <div className="rounded-xl bg-ink/50 p-4"><dt className="text-xs text-faint">{tx('Ayuda confirmada')}</dt><dd className="font-display text-2xl tabular-nums text-ok">{usd(r.confirmed)}</dd></div>
               <div className="col-span-2 rounded-xl border border-brass/40 bg-ink/50 p-4"><dt className="text-xs text-brass">{tx('Aportación familiar estimada / año')}</dt><dd className="font-display text-4xl tabular-nums text-paper">{usd(r.familyFirstYear)}</dd><dd className="text-xs text-faint">≈ {usd(r.monthly)} {tx('al mes')}</dd></div>
             </dl>
-            <table className="mt-5 w-full text-sm">
+            <table className="data-table mt-5 w-full text-sm">
               <thead className="text-left text-xs text-faint"><tr><th className="font-normal">{tx('Escenario')}</th><th className="text-right font-normal">{tx('1.er año')}</th><th className="text-right font-normal">{tx(`Total ${offer.years} años`)}</th></tr></thead>
               <tbody className="divide-y divide-line">
                 {([[tx('Prudente'), r.conservative, tx('Solo ayuda confirmada y costes +10 %')], [tx('Esperado'), r.expected, tx('Confirmada + mitad de la estimada')], [tx('Optimista'), r.optimistic, tx('Confirmada + toda la estimada')]] as const).map(([n, s, hint]) => (
@@ -99,7 +99,7 @@ export function NetCostCalculator() {
           {offers.length > 1 && (
             <Card>
               <CardTitle kicker={tx('Comparador')}>{tx('Tus opciones lado a lado')}</CardTitle>
-              <table className="w-full text-sm">
+              <table className="data-table w-full text-sm">
                 <thead className="text-left text-xs text-faint"><tr><th className="font-normal">{tx('Opción')}</th><th className="text-right font-normal">{tx('Bruto')}</th><th className="text-right font-normal">{tx('Familia/año')}</th><th className="text-right font-normal">{tx('Total prudente')}</th></tr></thead>
                 <tbody className="divide-y divide-line">
                   {offers.map((o, i) => {
