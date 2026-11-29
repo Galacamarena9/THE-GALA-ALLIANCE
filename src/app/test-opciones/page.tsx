@@ -4,14 +4,11 @@ import { PublicFooter, PublicHeader } from '@/components/PublicShell';
 import { OptionsQuiz } from '@/components/landing/OptionsQuiz';
 import { I18nProvider } from '@/lib/i18n/client';
 import { getT } from '@/lib/i18n/server-t';
+import { publicMeta } from '@/lib/seo/page-meta';
 
 export async function generateMetadata(): Promise<Metadata> {
   const tx = await getT();
-  return {
-    title: tx('Test de opciones: ¿tengo opciones de beca en EE. UU.?'),
-    description: tx('Cuatro preguntas para ver dónde encajarías (NCAA, NAIA, JUCO), qué te haría subir de nivel y tu roadmap. Gratis y sin registro.'),
-    alternates: { canonical: '/test-opciones' },
-  };
+  return publicMeta({ title: tx('Test de opciones: ¿tengo opciones de beca en EE. UU.?'), description: tx('Cuatro preguntas para ver dónde encajarías (NCAA, NAIA, JUCO), qué te haría subir de nivel y tu roadmap. Gratis y sin registro.'), path: '/test-opciones', locale: tx.locale });
 }
 
 /** Test de opciones (herramienta gratuita sin registro). Antes el enlace apuntaba a `/#test`, que no existía. */

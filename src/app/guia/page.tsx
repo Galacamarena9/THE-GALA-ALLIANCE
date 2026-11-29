@@ -4,13 +4,11 @@ import { GuideIndex } from '@/components/GuideView';
 import { PublicFooter, PublicHeader } from '@/components/PublicShell';
 import { I18nProvider } from '@/lib/i18n/client';
 import { getT } from '@/lib/i18n/server-t';
+import { publicMeta } from '@/lib/seo/page-meta';
 
 export async function generateMetadata(): Promise<Metadata> {
   const tx = await getT();
-  return {
-    title: tx('Guía: becas deportivas en EE. UU.'),
-    description: tx('Divisiones, requisitos académicos, documentos, visado, coste real y lo que te vas a encontrar. Con fuentes oficiales.'),
-  };
+  return publicMeta({ title: tx('Guía: becas deportivas en EE. UU.'), description: tx('Divisiones, requisitos académicos, documentos, visado, coste real y lo que te vas a encontrar. Con fuentes oficiales.'), path: '/guia', locale: tx.locale });
 }
 
 export default async function PublicGuide() {

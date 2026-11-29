@@ -10,14 +10,11 @@ import { isSupabaseConfigured } from '@/lib/env';
 import { BRAND, VERTICALS, VERTICAL_STATUS_LABEL, VERTICAL_TYPES, type VerticalKey } from '@/content/brand';
 import { I18nProvider } from '@/lib/i18n/client';
 import { getT } from '@/lib/i18n/server-t';
+import { publicMeta } from '@/lib/seo/page-meta';
 
 export async function generateMetadata(): Promise<Metadata> {
   const tx = await getT();
-  return {
-    title: tx('Oportunidades deportivas verificadas'),
-    description: tx('Becas en EE. UU., pruebas en clubes, academias y showcases publicados por organizaciones verificadas, con coste neto y sello de confianza.'),
-    alternates: { canonical: '/oportunidades' },
-  };
+  return publicMeta({ title: tx('Oportunidades deportivas verificadas'), description: tx('Becas en EE. UU., pruebas en clubes, academias y showcases publicados por organizaciones verificadas, con coste neto y sello de confianza.'), path: '/oportunidades', locale: tx.locale });
 }
 
 const SELECT =

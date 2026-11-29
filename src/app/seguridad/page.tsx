@@ -5,14 +5,11 @@ import { PublicFooter, PublicHeader } from '@/components/PublicShell';
 import { BRAND } from '@/content/brand';
 import { I18nProvider } from '@/lib/i18n/client';
 import { getT } from '@/lib/i18n/server-t';
+import { publicMeta } from '@/lib/seo/page-meta';
 
 export async function generateMetadata(): Promise<Metadata> {
   const tx = await getT();
-  return {
-    title: tx('Seguridad y confianza'),
-    description: tx('Cómo protege The Gala Alliance a menores, familias y datos: verificación de organizaciones, privacidad por defecto, matching explicado y control de tus datos.'),
-    alternates: { canonical: '/seguridad' },
-  };
+  return publicMeta({ title: tx('Seguridad y confianza'), description: tx('Cómo protege The Gala Alliance a menores, familias y datos: verificación de organizaciones, privacidad por defecto, matching explicado y control de tus datos.'), path: '/seguridad', locale: tx.locale });
 }
 
 /**

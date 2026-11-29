@@ -8,14 +8,11 @@ import { BRAND } from '@/content/brand';
 import { I18nProvider } from '@/lib/i18n/client';
 import { getT } from '@/lib/i18n/server-t';
 import type { T } from '@/lib/i18n/t';
+import { publicMeta } from '@/lib/seo/page-meta';
 
 export async function generateMetadata(): Promise<Metadata> {
   const tx = await getT();
-  return {
-    title: tx('Herramientas gratuitas de recruiting deportivo'),
-    description: tx('Test de opciones, calculadora del coste real de una beca, guía oficial del proceso y explorador de oportunidades. Gratis y sin registro.'),
-    alternates: { canonical: '/herramientas' },
-  };
+  return publicMeta({ title: tx('Herramientas gratuitas de recruiting deportivo'), description: tx('Test de opciones, calculadora del coste real de una beca, guía oficial del proceso y explorador de oportunidades. Gratis y sin registro.'), path: '/herramientas', locale: tx.locale });
 }
 
 /**

@@ -4,13 +4,11 @@ import { NetCostCalculator } from '@/components/NetCostCalculator';
 import { PublicFooter, PublicHeader } from '@/components/PublicShell';
 import { I18nProvider } from '@/lib/i18n/client';
 import { getT } from '@/lib/i18n/server-t';
+import { publicMeta } from '@/lib/seo/page-meta';
 
 export async function generateMetadata(): Promise<Metadata> {
   const tx = await getT();
-  return {
-    title: tx('Calculadora de becas deportivas'),
-    description: tx('Calcula el coste neto real de estudiar y competir en EE. UU. y compara hasta 5 ofertas.'),
-  };
+  return publicMeta({ title: tx('Calculadora de becas deportivas'), description: tx('Calcula el coste neto real de estudiar y competir en EE. UU. y compara hasta 5 ofertas.'), path: '/calculadora', locale: tx.locale });
 }
 
 export default async function PublicCalculator() {

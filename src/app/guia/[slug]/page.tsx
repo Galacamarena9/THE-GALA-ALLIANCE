@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { publicMeta } from '@/lib/seo/page-meta';
 import { notFound } from 'next/navigation';
 import { GUIDE, guideChapter } from '@/content/guide';
 import { GuideArticle } from '@/components/GuideView';
@@ -16,8 +17,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const tx = await getT();
   const found = guideChapter(slug);
-  const c = found && localizeChapter(found, tx.locale);
-  return { title: c?.title ?? tx('Guía'), description: c?.summary };
+  if (!found) return { title: tx('Guía'), robots: { index: false, follow: true } };
+  const c = localizeChapter(found, tx.locale);
+  return publicMeta({ title: c.title, description: c.summary, path: `/guia/${c.slug}`, locale: tx.locale });
 }
 
 export default async function PublicGuideChapter({ params }: { params: Promise<{ slug: string }> }) {
