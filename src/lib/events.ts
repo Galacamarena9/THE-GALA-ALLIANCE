@@ -26,7 +26,9 @@ export type FunnelEvent =
   // Ciclo 1 · importar cartera e invitar a reclamarla
   | 'athlete_invited' | 'invite_opened' | 'athlete_claimed'
   // Ciclo 2 · escribir a coaches y saber quién responde
-  | 'coach_outreach_sent' | 'coach_reply_logged' | 'guardian_attested';
+  | 'coach_outreach_sent' | 'coach_reply_logged' | 'guardian_attested'
+  // Embudo de lanzamiento: los registra la BD (waitlist_submit/confirm) sin usuario ni PII y solo con consentimiento de analítica.
+  | 'lead_created' | 'lead_confirmed';
 
 export async function logEvent(event: FunnelEvent, props: Record<string, string | number | boolean> = {}, dedupeKey?: string) {
   try {

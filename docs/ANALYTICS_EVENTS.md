@@ -28,6 +28,7 @@ Medición propia, sin herramientas de terceros ni cookies de analítica: los eve
 | `document_uploaded` | `recordDocumentUpload` | `kind` | Avance documental |
 | `roster_joined` | `acceptRosterInvite` | — | Canal B2B2C (academias) |
 | `universities_compared` | Comparador de universidades (≥ 2) | `count` | Uso del comparador |
+| `lead_created` / `lead_confirmed` | `waitlist_submit` / `waitlist_confirm` (en la BD, sin usuario) | — | Embudo de lanzamiento de agencias. Solo si la cookie de analítica está aceptada; sin PII |
 | `passport_shared` | `createRecruitingLink` | `channel` | Atletas que mueven su Passport |
 | `video_uploaded` | `addVideo` | `kind` | Activación del bloque de vídeo |
 | `university_viewed` | Ficha de universidad (atletas) | — | Interés por universidades |

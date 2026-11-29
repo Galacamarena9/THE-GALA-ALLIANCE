@@ -4584,6 +4584,123 @@ try {
     });
   }
 
+  // ---------------------------------------------------------------- Embudo de lanzamiento · lista de espera de agencias
+  results.push('\nEmbudo: lista de espera de agencias (doble opt-in, baja y RLS)');
+  {
+    const IP = (n) => n.toString(16).padStart(64, 'a');
+    const submit = (email, ip = IP(1), consent = true, extra = {}) => as(null,
+      `select waitlist_submit($1, 'Ana Pérez', 'Agencia Test', 'ES', '6-15', array['basketball','tennis'], 'es', $2, '2026-11', $3, $4) id`,
+      [email, consent, ip, extra.analytics ?? false]).then((r) => r.rows[0].id);
+    /** Lo que hace el servidor con la clave secreta (service_role, sin usuario). */
+    const asService = async (sql, params = []) => {
+      await db.query('begin');
+      try {
+        await db.query('set local role service_role');
+        await db.query(`select set_config('request.jwt.claims', '{"role":"service_role"}', true)`);
+        const r = await db.query(sql, params); await db.query('commit'); return r;
+      } catch (e) { await db.query('rollback'); throw e; }
+    };
+    const issue = (lead) => asService(`select * from waitlist_issue_tokens($1)`, [lead]).then((r) => r.rows[0]);
+
+    await check('WL-1 alta pública: sin consentimiento no entra; validación y límite por IP en la BD; no se guarda la IP', async () => {
+      await expectError(() => submit('sin-consent@agencia.dev', IP(2), false), /consent_required/);
+      await expectError(() => as(null, `select waitlist_submit('x@agencia.dev','Ana','Agencia','ES','6-15',array['golf'],'es',true,'2026-11',$1)`, [IP(2)]), /invalid_input/);
+      await expectError(() => as(null, `select waitlist_submit('x@agencia.dev','Ana','Agencia','ES','6-15',array['tennis'],'es',true,'2026-11','127.0.0.1')`), /invalid_input/);
+      const id = await submit('Lead@Agencia.dev', IP(3));
+      eq(await submit('lead@agencia.dev', IP(3)), id, 'mismo correo, mismo lead (sin duplicados)');
+      const row = (await db.query(`select status, email, email_status from waitlist_leads where id = $1`, [id])).rows[0];
+      eq(row.status, 'pending'); eq(row.email, 'lead@agencia.dev'); eq(row.email_status, 'not_sent', 'nunca se finge un envío');
+      for (let i = 0; i < 3; i++) await submit(`rl${i}@agencia.dev`, IP(4));
+      await submit('rl3@agencia.dev', IP(4)); await submit('rl4@agencia.dev', IP(4));
+      await expectError(() => submit('rl5@agencia.dev', IP(4)), /rate_limited/);
+      const cols = (await db.query(`select column_name from information_schema.columns where table_name in ('waitlist_leads','waitlist_tokens') and column_name ~ 'ip'`)).rows;
+      eq(cols.length, 0, 'sin columnas de IP en los leads');
+    });
+
+    await check('WL-2 deny-by-default: anon y usuarios no leen ni escriben; solo admin lee; tokens ilegibles para todos', async () => {
+      await expectError(() => as(null, `select * from waitlist_leads`), /permission denied/);
+      for (const who of [u.coach, u.agent]) eq((await as(who, `select count(*)::int n from waitlist_leads`)).rows[0].n, 0, 'usuario no admin: 0 filas');
+      for (const who of [null, u.coach, u.agent]) {
+        await expectError(() => as(who, `select * from waitlist_tokens`), /permission denied/);
+        await expectError(() => as(who, `insert into waitlist_leads (email, email_hash, consent_version) values ('a@b.co', repeat('a',64), 'x')`), /permission denied/);
+      }
+      eq((await as(u.admin, `select count(*)::int n from waitlist_leads`)).rows[0].n > 0, true, 'admin lee');
+      await expectError(() => as(u.admin, `select * from waitlist_tokens`), /permission denied/);
+      await expectError(() => as(u.admin, `update waitlist_leads set status = 'confirmed'`), /permission denied/);
+      eq((await db.query(`select has_function_privilege('anon', 'public.waitlist_issue_tokens(uuid)', 'execute') p`)).rows[0].p, false, 'anon no emite tokens');
+      eq((await db.query(`select has_function_privilege('anon', 'public.waitlist_mark_email(uuid,text)', 'execute') p`)).rows[0].p, false, 'anon no marca envíos');
+      await expectError(() => as(u.coach, `select * from waitlist_issue_tokens(gen_random_uuid())`), /forbidden/);
+      eq((await as(u.coach, `select pending from waitlist_admin_counts()`)).rows[0].pending, '0', 'contadores vacíos para no admin');
+    });
+
+    await check('WL-3 doble opt-in: no se confirma sin token; token válido una sola vez; caducado y reutilizado fallan', async () => {
+      const id = await submit('doi@agencia.dev', IP(5));
+      eq((await as(null, `select status from waitlist_confirm('nada')`)).rows[0].status, 'invalid');
+      eq((await as(null, `select status from waitlist_confirm(repeat('0', 64))`)).rows[0].status, 'invalid');
+      const t = await issue(id);
+      eq(/^[a-f0-9]{64}$/.test(t.confirm_token), true); eq(t.email, 'doi@agencia.dev');
+      await expectError(() => issue(id), /too_soon/);
+      eq((await as(null, `select waitlist_token_status($1) s`, [t.confirm_token])).rows[0].s, 'valid');
+      eq((await db.query(`select status from waitlist_leads where id = $1`, [id])).rows[0].status, 'pending', 'ver el enlace no confirma');
+      const c = (await as(null, `select * from waitlist_confirm($1)`, [t.confirm_token])).rows[0];
+      eq(c.status, 'confirmed'); eq(/^[a-f0-9]{64}$/.test(c.guide_token), true);
+      eq((await as(null, `select status from waitlist_confirm($1)`, [t.confirm_token])).rows[0].status, 'used', 'un solo uso');
+      eq((await as(null, `select waitlist_guide_access($1) ok`, [c.guide_token])).rows[0].ok, true, 'guía con token confirmado');
+      eq((await as(null, `select waitlist_guide_access($1) ok`, [t.confirm_token])).rows[0].ok, false, 'el token de confirmar no abre la guía');
+      eq((await submit('doi@agencia.dev', IP(5))), id, 'reenviar el formulario no despublica un confirmado');
+      eq((await db.query(`select status from waitlist_leads where id = $1`, [id])).rows[0].status, 'confirmed');
+      // Caducado (48 h).
+      const id2 = await submit('caduca@agencia.dev', IP(6));
+      const t2 = await issue(id2);
+      await db.query(`update waitlist_tokens set expires_at = now() - interval '1 minute' where lead_id = $1 and purpose = 'confirm'`, [id2]);
+      eq((await as(null, `select waitlist_token_status($1) s`, [t2.confirm_token])).rows[0].s, 'expired');
+      eq((await as(null, `select status from waitlist_confirm($1)`, [t2.confirm_token])).rows[0].status, 'expired');
+      eq((await db.query(`select status from waitlist_leads where id = $1`, [id2])).rows[0].status, 'pending');
+      // Reenvío de admin: anula el enlace anterior.
+      const t3 = (await as(u.admin, `select * from waitlist_issue_tokens($1)`, [id2])).rows[0];
+      eq((await as(null, `select status from waitlist_confirm($1)`, [t2.confirm_token])).rows[0].status, 'invalid', 'enlace anterior anulado');
+      eq((await as(null, `select status from waitlist_confirm($1)`, [t3.confirm_token])).rows[0].status, 'confirmed');
+      // Estado real del envío.
+      await asService(`select waitlist_mark_email($1, 'not_configured')`, [await submit('nocfg@agencia.dev', IP(7))]);
+      eq((await db.query(`select email_status from waitlist_leads where email = 'nocfg@agencia.dev'`)).rows[0].email_status, 'not_configured');
+      await expectError(() => as(u.coach, `select waitlist_mark_email(gen_random_uuid(), 'sent')`), /forbidden/);
+    });
+
+    await check('WL-4 baja de un clic sin sesión: borra los datos no necesarios, deja el hash y excluye de la difusión', async () => {
+      const id = await submit('baja@agencia.dev', IP(8));
+      const t = await issue(id);
+      eq((await as(null, `select waitlist_unsubscribe('x') r`)).rows[0].r, 'invalid');
+      eq((await as(null, `select waitlist_unsubscribe($1) r`, [t.unsubscribe_token])).rows[0].r, 'unsubscribed');
+      const row = (await db.query(`select * from waitlist_leads where id = $1`, [id])).rows[0];
+      eq(row.status, 'unsubscribed');
+      for (const k of ['email', 'full_name', 'agency_name', 'country', 'athletes_band', 'sports']) eq(row[k], null, k);
+      eq(/^[a-f0-9]{64}$/.test(row.email_hash), true, 'queda el hash');
+      eq((await db.query(`select count(*)::int n from outreach_suppressions where email_hash = $1`, [row.email_hash])).rows[0].n, 1, 'exclusión');
+      eq((await as(null, `select waitlist_unsubscribe($1) r`, [t.unsubscribe_token])).rows[0].r, 'already');
+      eq((await as(null, `select status from waitlist_confirm($1)`, [t.confirm_token])).rows[0].status, 'invalid', 'tras la baja no se confirma');
+      eq((await asService(`select count(*)::int n from waitlist_issue_tokens($1)`, [id])).rows[0].n, 0, 'tras la baja no se envía');
+      // La baja también funciona con el enlace de la guía.
+      const id2 = await submit('baja2@agencia.dev', IP(9));
+      const g = (await as(null, `select * from waitlist_confirm($1)`, [(await issue(id2)).confirm_token])).rows[0].guide_token;
+      eq((await as(null, `select waitlist_unsubscribe($1) r`, [g])).rows[0].r, 'unsubscribed');
+      eq((await as(null, `select waitlist_guide_access($1) ok`, [g])).rows[0].ok, false, 'sin guía tras la baja');
+    });
+
+    await check('WL-5 retención: pendientes 30 días, confirmados 12 meses sin actividad, bajas 30 días; eventos sin PII', async () => {
+      const p = await submit('viejo@agencia.dev', IP(10), true, { analytics: true });
+      await db.query(`update waitlist_leads set created_at = now() - interval '31 days' where id = $1`, [p]);
+      const c = await submit('inactivo@agencia.dev', IP(10));
+      await as(null, `select * from waitlist_confirm($1, true)`, [(await issue(c)).confirm_token]);
+      await db.query(`update waitlist_leads set last_activity_at = now() - interval '13 months' where id = $1`, [c]);
+      await expectError(() => as(u.coach, `select run_retention()`), /admin_only/);
+      const r = (await as(u.admin, `select run_retention() r`)).rows[0].r;
+      eq(r.waitlist_pending >= 1 && r.waitlist_inactive >= 1, true, JSON.stringify(r));
+      eq((await db.query(`select count(*)::int n from waitlist_leads where id in ($1, $2)`, [p, c])).rows[0].n, 0);
+      const ev = (await db.query(`select event, user_id, props from product_events where event in ('lead_created','lead_confirmed')`)).rows;
+      eq(ev.length >= 2 && ev.every((e) => e.user_id === null && Object.keys(e.props).length === 0), true, 'eventos sin PII');
+    });
+  }
+
   results.push('\nFamilia: avisos del vínculo, conversaciones congeladas, «Esto me incomoda» y tipo de cambio');
   {
     const mk = async (name, role, age) => {

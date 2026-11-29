@@ -1,7 +1,7 @@
 <!-- Generado por scripts/erd/generate.mjs a partir de las migraciones. No editar a mano: `npm run erd`. -->
 # 13 · IA, academia, analítica y auditoría
 
-Tablas: **21** · RLS activada en 21/21.
+Tablas: **24** · RLS activada en 24/24.
 Se relaciona con: `auth_users`, `organizations` (05), `profiles` (01), `safety_cases` (11).
 
 ## AS-IS · Modelo actual
@@ -37,6 +37,7 @@ erDiagram
   AUTH_USERS ||--o{ REFERRAL_CODES : "user_id"
   AUTH_USERS ||--o{ REFERRALS : "referred_user"
   AUTH_USERS ||--o{ REFERRALS : "referrer_id"
+  WAITLIST_LEADS ||--o{ WAITLIST_TOKENS : "lead_id"
   ACADEMY_ATTEMPTS {
     uuid id PK
     uuid user_id FK
@@ -219,6 +220,41 @@ erDiagram
     text code
     timestamptz created_at
   }
+  WAITLIST_ATTEMPTS {
+    int8 id PK
+    text ip_hash
+    timestamptz created_at
+  }
+  WAITLIST_LEADS {
+    uuid id PK
+    text status
+    text email
+    text email_hash
+    text full_name
+    text agency_name
+    text country
+    text athletes_band
+    text_array sports
+    text locale
+    text consent_version
+    timestamptz consented_at
+    timestamptz confirmed_at
+    timestamptz unsubscribed_at
+    text email_status
+    timestamptz confirmation_sent_at
+    int4 confirmation_send_count
+    timestamptz last_activity_at
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  WAITLIST_TOKENS {
+    text token_hash PK
+    uuid lead_id FK
+    text purpose
+    timestamptz expires_at
+    timestamptz used_at
+    timestamptz created_at
+  }
 ```
 
 ## Inventario
@@ -246,6 +282,9 @@ erDiagram
 | `rate_limit_events` | Interna | — | persona (user_id) → se borra | 7 días | No: Contadores técnicos anti-spam (7 días) | KEEP |
 | `referral_codes` | Personal | — | persona (user_id) → se borra | Mientras exista la cuenta | Sí | KEEP |
 | `referrals` | Personal | — | persona (referred_user) → se borra<br>persona (referrer_id) → se borra | Mientras exista la cuenta | Sí | KEEP |
+| `waitlist_attempts` | Interna | — | No depende de personas | 24 horas | No: Hash con sal de la IP para el límite anti-spam; nunca la IP en claro | KEEP |
+| `waitlist_leads` | Personal | — | No depende de personas | Pendientes: 30 días · confirmados: 12 meses sin actividad · bajas: 30 días (solo hash); propuesta, decide Gala | No: Leads de agencias, no usuarios: el derecho de acceso lo atiende un admin (exportación CSV del panel) | KEEP |
+| `waitlist_tokens` | Interna | — | En cascada con `waitlist_leads` | 7 días tras caducar; se borran con el lead | No: Solo hashes sha256 de enlaces de confirmación, baja y guía | KEEP |
 
 - `feature_flags`: Interruptores de funcionalidad; no sustituyen permisos.
 - `metric_definitions`: Definición escrita y versionada de cada métrica.
@@ -254,6 +293,9 @@ erDiagram
 - `outreach_suppressions`: Lista de exclusión de la difusión.
 - `referral_codes`: Código de invitación (no para menores).
 - `referrals`: Una atribución por persona; quien invita solo ve el número.
+- `waitlist_attempts`: Límite de altas por hash de IP. Ilegible desde la API.
+- `waitlist_leads`: Lista de espera de agencias con doble opt-in (consentimiento, art. 6.1.a RGPD). Solo admins leen (RLS); el público solo usa funciones.
+- `waitlist_tokens`: Enlaces de un solo uso (confirmación 48 h). Ilegible desde la API.
 
 ## TO-BE · Modelo objetivo
 

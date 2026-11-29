@@ -6,6 +6,7 @@ import { PublicFooter, PublicHeader } from '@/components/PublicShell';
 import { AUDIENCES, audienceBySlug } from '@/content/audiences';
 import { getT } from '@/lib/i18n/server-t';
 import { publicMeta } from '@/lib/seo/page-meta';
+import { WaitlistForm } from '@/components/waitlist/WaitlistForm';
 
 /** Foto de la banda «Estadio» por público (solo fotos propias de /public/media). */
 const PARA_PHOTO: Record<string, string> = {
@@ -59,6 +60,16 @@ export default async function ForAudiencePage({ params }: { params: Promise<{ sl
           {tx(a.price)}{' '}<a href="/precios" className="font-semibold underline underline-offset-4">{tx('Ver todos los planes')}</a>
         </p>
         <p className="mt-6 text-sm text-muted">{tx('Además: oportunidades publicadas por organizaciones verificadas, guía oficial del proceso, calculadora del coste real y mensajes seguros.')}</p>
+        {slug === 'agentes' && (
+          <section id="lista-de-espera" aria-labelledby="para-wl" className="mt-14 grid gap-6 rounded-[var(--radius-card)] border border-line bg-surface p-6 lg:grid-cols-[1fr_1.5fr] sm:p-8" data-testid="agents-waitlist">
+            <div>
+              <p className="kicker">{tx('Piloto para agencias')}</p>
+              <h2 id="para-wl" className="mt-2 font-display text-2xl text-paper">{tx('Entra en la lista de espera del piloto')}</h2>
+              <p className="mt-3 text-muted">{tx('Baloncesto, fútbol y tenis, de Europa a la NCAA. Al confirmar tu email recibes la guía para agencias en 5 fases.')}</p>
+            </div>
+            <WaitlistForm locale={tx.locale} idPrefix="wl-agents" />
+          </section>
+        )}
         <div className="mt-10 flex flex-wrap gap-3">
           <ButtonLink href={a.primary.href} className="px-6 py-3">{tx(a.primary.label)}</ButtonLink>
           <ButtonLink href="/guia" variant="secondary" className="px-6 py-3">{tx('Leer la guía')}</ButtonLink>
