@@ -6,20 +6,22 @@ import { SubmitButton } from '@/components/SubmitButton';
 import { Button, inputClass } from '@/components/ui';
 import { postAthleteUpdate, requestPlan, saveAcademyAttempt, saveSearch, sendFeedback } from '@/app/actions/growth';
 import type { Question } from '@/content/academy';
+import { useT } from '@/lib/i18n/client';
 
 export function SaveSearchForm({ filters }: { filters: Record<string, string> }) {
   const [open, setOpen] = useState(false);
+  const tx = useT();
   if (!Object.keys(filters).length) return null;
   if (!open) {
-    return <Button variant="secondary" type="button" onClick={() => setOpen(true)}>Guardar búsqueda y recibir alertas</Button>;
+    return <Button variant="secondary" type="button" onClick={() => setOpen(true)}>{tx('Guardar búsqueda y recibir alertas')}</Button>;
   }
   return (
     <ActionForm action={saveSearch} className="flex flex-wrap items-center gap-2">
       {() => (
         <>
           {Object.entries(filters).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
-          <input name="label" required minLength={2} maxLength={80} placeholder="Nombre, p. ej. Bases 2027 con vídeo" aria-label="Nombre de la búsqueda" className={`${inputClass} w-72`} />
-          <SubmitButton pendingText="Guardando…">Guardar</SubmitButton>
+          <input name="label" required minLength={2} maxLength={80} placeholder={tx('Nombre, p. ej. Bases 2027 con vídeo')} aria-label={tx('Nombre de la búsqueda')} className={`${inputClass} w-72`} />
+          <SubmitButton pendingText={tx('Guardando…')}>{tx('Guardar')}</SubmitButton>
         </>
       )}
     </ActionForm>
@@ -51,18 +53,19 @@ export function AthleteUpdateForm() {
 }
 
 export function PlanRequestForm({ planCode, organizations = [] }: { planCode: string; organizations?: { id: string; name: string }[] }) {
+  const tx = useT();
   return (
     <ActionForm action={requestPlan} className="grid gap-2">
       {() => (
         <>
           <input type="hidden" name="plan_code" value={planCode} />
           {organizations.length > 0 && (
-            <select name="organization_id" aria-label="Organización" className={inputClass} defaultValue={organizations[0].id}>
+            <select name="organization_id" aria-label={tx('Organización')} className={inputClass} defaultValue={organizations[0].id}>
               {organizations.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
             </select>
           )}
-          <textarea name="message" rows={2} maxLength={1000} placeholder="Cuéntanos tu caso (opcional)" aria-label="Mensaje" className={inputClass} />
-          <SubmitButton pendingText="Enviando…">Solicitar</SubmitButton>
+          <textarea name="message" rows={2} maxLength={1000} placeholder={tx('Cuéntanos tu caso (opcional)')} aria-label={tx('Mensaje')} className={inputClass} />
+          <SubmitButton pendingText={tx('Enviando…')}>{tx('Solicitar')}</SubmitButton>
         </>
       )}
     </ActionForm>
@@ -70,18 +73,19 @@ export function PlanRequestForm({ planCode, organizations = [] }: { planCode: st
 }
 
 export function FeedbackForm({ page }: { page: string }) {
+  const tx = useT();
   return (
     <ActionForm action={sendFeedback} className="grid gap-2">
       {() => (
         <>
           <input type="hidden" name="page" value={page} />
-          <textarea name="message" required minLength={3} maxLength={2000} rows={3} placeholder="¿Qué te falta o qué no funciona?" aria-label="Comentario" className={inputClass} />
+          <textarea name="message" required minLength={3} maxLength={2000} rows={3} placeholder={tx('¿Qué te falta o qué no funciona?')} aria-label={tx('Comentario')} className={inputClass} />
           <div className="flex items-center gap-2">
-            <select name="rating" aria-label="Valoración" className={`${inputClass} w-40`} defaultValue="">
-              <option value="">Valoración</option>
+            <select name="rating" aria-label={tx('Valoración')} className={`${inputClass} w-40`} defaultValue="">
+              <option value="">{tx('Valoración')}</option>
               {[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{'★'.repeat(n)}</option>)}
             </select>
-            <SubmitButton pendingText="Enviando…">Enviar</SubmitButton>
+            <SubmitButton pendingText={tx('Enviando…')}>{tx('Enviar')}</SubmitButton>
           </div>
         </>
       )}

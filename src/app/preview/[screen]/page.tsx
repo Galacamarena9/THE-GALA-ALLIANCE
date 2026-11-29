@@ -1,3 +1,4 @@
+import { I18nProvider } from '@/lib/i18n/client';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { ShellPreview } from '../ShellPreview';
@@ -104,6 +105,12 @@ const demoPublicOpp: PublicOpportunity = {
   status: 'published', is_reviewed: false, updated_at: new Date().toISOString(),
   organizations: { name: 'Universidad de ejemplo', type: 'university', verification_status: 'verified', website: 'https://example.edu' },
 };
+/** La misma oportunidad ficticia para revisar el probador en inglés. */
+const demoPublicOppEn: PublicOpportunity = {
+  ...demoPublicOpp, title: "Partial women's basketball scholarship (example)", location: 'Ohio, USA', start_term: 'Fall 2027',
+  description: "Fictional example to review the design. We're looking for point guards and shooting guards who read the game well.\nIncludes on-campus housing.",
+  organizations: { ...demoPublicOpp.organizations, name: 'Example University' },
+};
 
 /**
  * Probador interno de pantallas con datos ficticios. Solo existe si ENABLE_PREVIEW=1
@@ -122,8 +129,10 @@ export default async function PreviewPage({ params, searchParams }: { params: Pr
   if (process.env.ENABLE_PREVIEW !== '1') notFound();
   const { screen } = await params;
   if (!(SCREENS as readonly string[]).includes(screen)) notFound();
-  const d = previewPortfolio;
+  // QA coach #18: el probador respeta el idioma (cookie tga_lang o navegador), como la app real.
   const tx = await getT();
+  const locale = tx.locale;
+  const d = previewPortfolio;
   if (screen.startsWith('shell-')) {
     const role = ({ 'shell-agent': 'agent', 'shell-athlete': 'athlete', 'shell-university': 'university', 'shell-operations': 'admin' } as const)[screen as 'shell-agent'];
     const people = role === 'agent' ? [...new Map(d.entries.map((e) => [e.athleteId, e])).values()].map((e) => ({ href: `/app/portfolio/${e.athleteId}`, label: e.name, kind: 'Atleta', desc: e.sportName ?? '' })) : [];
@@ -133,7 +142,8 @@ export default async function PreviewPage({ params, searchParams }: { params: Pr
     return <OutreachResponseView token={'a'.repeat(64)} preview={{ organizationName: 'Agencia de ejemplo', status: 'invited', valid: true }} ask="accept" done={screen === 'difusion-hecho' ? 'accepted' : null} demo />;
   }
   return (
-    <div className="min-h-dvh bg-ink px-5 py-8 sm:px-8 lg:px-10">
+    <I18nProvider locale={locale}>
+    <div className="min-h-dvh bg-ink px-5 py-8 sm:px-8 lg:px-10" lang={locale}>
       <div className="mx-auto max-w-6xl">
         {screen === 'agent-inbox' && <AgentInboxView groups={previewInbox()} />}
         {(screen === 'agent-thread' || screen === 'agent-thread-revoked') && (
@@ -220,18 +230,19 @@ export default async function PreviewPage({ params, searchParams }: { params: Pr
           <div className="space-y-6">
             <RoleHero
               role={screen === 'athlete-home' ? 'athlete' : 'coach'}
+              locale={locale}
               firstName={screen === 'athlete-home' ? 'Lucía' : 'Marta'}
-              status="2 pasos por completar"
-              next={{ label: screen === 'athlete-home' ? 'Apúntate a tu primera beca' : 'Explora el escaparate de atletas', href: '#' }}
-              stats={screen === 'athlete-home' ? [{ label: 'Passport listo', value: 82, suffix: '%' }, { label: 'Primeros pasos', value: 3, note: 'de 5' }, { label: 'Avisos sin leer', value: 2 }] : [{ label: 'Primeros pasos', value: 2, note: 'de 4' }, { label: 'Avisos sin leer', value: 1 }]}
+              status={tx('2 pasos por completar')}
+              next={{ label: screen === 'athlete-home' ? tx('Apúntate a tu primera beca') : tx('Explora el escaparate de atletas'), href: '#' }}
+              stats={screen === 'athlete-home' ? [{ label: tx('Passport listo'), value: 82, suffix: '%' }, { label: tx('Primeros pasos'), value: 3, note: tx('de 5') }, { label: tx('Avisos sin leer'), value: 2 }] : [{ label: tx('Primeros pasos'), value: 2, note: tx('de 4') }, { label: tx('Avisos sin leer'), value: 1 }]}
             />
-            <ShortcutTiles items={ROLE_SHORTCUTS[screen === 'athlete-home' ? 'athlete' : 'coach']!} />
+            <ShortcutTiles items={ROLE_SHORTCUTS[screen === 'athlete-home' ? 'athlete' : 'coach']!} locale={locale} />
             {screen === 'athlete-home' && <div className="flex items-center gap-5 rounded-[var(--radius-card)] border border-line bg-surface p-6"><ProgressRing value={82} label="Passport listo" /><p className="font-display text-[28px] font-bold uppercase text-paper">En marcha</p></div>}
             {screen === 'athlete-home' && <PlanUnlocks plan="family_core" />}
             {screen === 'coach-home' && (
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {([['Lucía Ferrer', 'basketball', 'ES', 'Base', 2027, 178], ['Marco Sanz', 'soccer', 'IT', 'Delantero', 2028, 183], ['Inés Costa', 'tennis', 'PT', 'Individual', 2027, 171]] as const).map(([n, sp, cc, pos, gy, h], i) => (
-                  <AthleteCard key={n} a={{ user_id: `demo-${i}`, display_name: n, country: cc, headline: 'Ejemplo ficticio para revisar el diseño.', sport_id: sp, primary_position_id: null, graduation_year: gy, height_cm: h, current_team: 'Club de ejemplo', competitive_level: null, target_divisions: ['ncaa_d1'], open_to_opportunities: true, has_video: i !== 1 }} sportName={sp === 'basketball' ? 'Baloncesto' : sp === 'soccer' ? 'Fútbol' : 'Tenis'} positionName={pos} />
+                  <AthleteCard key={n} locale={locale} a={{ user_id: `demo-${i}`, display_name: n, country: cc, headline: tx('Ejemplo ficticio para revisar el diseño.'), sport_id: sp, primary_position_id: null, graduation_year: gy, height_cm: h, current_team: tx('Club de ejemplo'), competitive_level: null, target_divisions: ['ncaa_d1'], open_to_opportunities: true, has_video: i !== 1 }} sportName={tx(sp === 'basketball' ? 'Baloncesto' : sp === 'soccer' ? 'Fútbol' : 'Tenis')} positionName={tx(pos)} />
                 ))}
               </div>
             )}
@@ -240,7 +251,7 @@ export default async function PreviewPage({ params, searchParams }: { params: Pr
         {screen === 'athlete-pipeline' && <PageHeader kicker="Recruiting" title="Mi pipeline" />}
         {screen === 'athlete-pipeline' && <PipelineView rows={previewPipeline} f={{ view: 'board', sort: 'urgency' }} athlete="" params={{}} editable />}
         {screen === 'command-center' && <AthleteCommandCenter d={previewCommandCenter} firstName="Lucía" isMinor={false} />}
-        {screen === 'passport' && <PassportView d={demoPassport} mode="owner" />}
+        {screen === 'passport' && <PassportView d={demoPassport} mode="owner" locale={locale} />}
         {screen === 'galamatch' && (() => {
           const m = galaMatch(
             { sport_id: 'basketball', primary_position_id: 1, secondary_position_id: 2, graduation_year: 2027, pathways: ['ncaa_d1', 'ncaa_d2'], countries: ['US'], regions: ['Florida'], intended_majors: ['Business'], school_size: 'medium', sport_level: 'competitive', campus_setting: 'urban', scholarship_need: 'partial', annual_budget_usd: 30000, gpa: 8.7, gpa_scale: 10, education_system: 'es', has_english_certificate: false, has_highlight: true, has_full_game: false, verified_stats: 0 },
@@ -248,9 +259,9 @@ export default async function PreviewPage({ params, searchParams }: { params: Pr
           );
           return (<div className="space-y-6"><div className="flex items-center gap-4"><MatchScore m={m} size="lg" /><div><p className="font-display text-3xl font-bold uppercase text-paper">Universidad Ficticia</p><ConfidenceBadge m={m} /><div className="mt-2"><DimensionChips m={m} /></div></div></div><MatchBreakdownV2 m={m} /></div>);
         })()}
-        {screen === 'club-trials' && <div className="mx-auto max-w-xl"><PageHeader kicker="Recruiting" title="Trials" description="Próximos trials, candidaturas por revisar y seguimiento después de cada prueba." /><TrialsBoard trials={previewTrials} /></div>}
-        {screen === 'trial-club' && <div className="mx-auto max-w-xl space-y-4"><TrialPanel {...previewTrialPanel} me={null} asClub asFamily={false} preview={false} filterHref={(f) => `/preview/trial-club?pf=${f}`} /></div>}
-        {screen === 'trial-athlete' && <div className="mx-auto max-w-xl space-y-4"><TrialPanel {...previewTrialPanel} me="00000000-0000-0000-0000-00000000a001" registrations={[]} applications={[]} asClub={false} asFamily={false} preview={false} /></div>}
+        {screen === 'club-trials' && <div className="mx-auto max-w-xl"><PageHeader kicker="Recruiting" title="Trials" description={tx('Próximos trials, candidaturas por revisar y seguimiento después de cada prueba.')} /><TrialsBoard trials={previewTrials} locale={locale} /></div>}
+        {screen === 'trial-club' && <div className="mx-auto max-w-xl space-y-4"><TrialPanel {...previewTrialPanel} locale={locale} me={null} asClub asFamily={false} preview={false} filterHref={(f) => `/preview/trial-club?pf=${f}`} /></div>}
+        {screen === 'trial-athlete' && <div className="mx-auto max-w-xl space-y-4"><TrialPanel {...previewTrialPanel} locale={locale} me="00000000-0000-0000-0000-00000000a001" registrations={[]} applications={[]} asClub={false} asFamily={false} preview={false} /></div>}
         {screen === 'program-athlete' && <div className="mx-auto max-w-xl space-y-4"><ProgramPanel {...previewProgram} me="00000000-0000-0000-0000-00000000a001" applications={[]} asClub={false} asFamily /></div>}
         {screen === 'family-trials' && <div className="mx-auto max-w-xl"><FamilyTrialCenter items={previewFamilyTrials} /></div>}
         {screen === 'family-welcome' && <FamilyOnboarding name={previewFamilyLinks[0].name} scopes={previewFamilyLinks[0].scopes} />}
@@ -265,7 +276,7 @@ export default async function PreviewPage({ params, searchParams }: { params: Pr
         {screen === 'family-costs-eur' && <CostComparison scenarios={previewScenarios} budget={{ amount: 15000, currency: 'USD' }} fx={{ eurPerUsd: 0.9, date: '2026-11-20', source: 'Ejemplo ficticio' }} canDelete={false} />}
         {screen === 'thread-minor-paused' && <div className="space-y-4"><ThreadPausedNotice side="athlete" /><DiscomfortButton requestId="00000000-0000-0000-0000-000000000000" /></div>}
         {screen === 'thread-org-paused' && <ThreadPausedNotice side="organization" />}
-        {screen === 'opportunity' && <PublicOpportunityView o={demoPublicOpp} sport="Baloncesto" positions={['Base', 'Escolta']} />}
+        {screen === 'opportunity' && <PublicOpportunityView o={locale === 'en' ? demoPublicOppEn : demoPublicOpp} sport={tx('Baloncesto')} positions={[tx('Base'), tx('Escolta')]} locale={locale} />}
         {screen === 'match' && (
           <div className="grid gap-5 md:grid-cols-2">
             {[demoFull, demoThin].map((m, i) => <section key={i} className="rounded-[var(--radius-card)] border border-line bg-surface p-6"><MatchBreakdown match={m} editHref="#" /></section>)}
@@ -284,5 +295,6 @@ export default async function PreviewPage({ params, searchParams }: { params: Pr
         {screen.startsWith('portfolio') && <AthletesCrm rows={screen === 'portfolio-100' ? previewCrmRows(100) : screen === 'portfolio-empty' ? [] : previewCrmRows()} initial={DEFAULT_CRM} agency={{ name: 'Norte Sports Management', verified: true }} importPanel={<PortfolioImport agencyId="00000000-0000-4000-8000-000000000001" agencyName="Norte Sports Management" invites={screen === 'portfolio-empty' ? [] : PREVIEW_INVITES} />} />}
       </div>
     </div>
+    </I18nProvider>
   );
 }

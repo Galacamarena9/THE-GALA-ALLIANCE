@@ -51,20 +51,21 @@ export const COST_TYPE_LABEL: Record<string, string> = {
   insurance: 'Seguro', transport: 'Transporte', other: 'Otro',
 };
 const PERIOD_LABEL: Record<string, string> = { one_off: '', per_month: ' / mes', per_term: ' / trimestre', per_season: ' / temporada', per_year: ' / año' };
+const PERIOD_LABEL_EN: Record<string, string> = { one_off: '', per_month: ' / month', per_term: ' / term', per_season: ' / season', per_year: ' / year' };
 
-export function money(amount: number, currency: string) {
+export function money(amount: number, currency: string, locale: 'es' | 'en' = 'es') {
   try {
-    return new Intl.NumberFormat('es-ES', { style: 'currency', currency, maximumFractionDigits: 2 }).format(amount);
+    return new Intl.NumberFormat(locale === 'en' ? 'en-US' : 'es-ES', { style: 'currency', currency, maximumFractionDigits: 2 }).format(amount);
   } catch {
     return `${amount} ${currency}`;
   }
 }
 
 /** Línea de un componente: «150,00 €», «Incluido» o «Importe sin indicar». */
-export function costLine(c: CostComponent) {
-  if (c.included) return 'Incluido';
-  if (c.amount == null || !c.currency) return 'Importe sin indicar';
-  return `${money(Number(c.amount), c.currency)}${PERIOD_LABEL[c.period ?? 'one_off'] ?? ''}`;
+export function costLine(c: CostComponent, locale: 'es' | 'en' = 'es') {
+  if (c.included) return locale === 'en' ? 'Included' : 'Incluido';
+  if (c.amount == null || !c.currency) return locale === 'en' ? 'Amount not provided' : 'Importe sin indicar';
+  return `${money(Number(c.amount), c.currency, locale)}${(locale === 'en' ? PERIOD_LABEL_EN : PERIOD_LABEL)[c.period ?? 'one_off'] ?? ''}`;
 }
 
 /**
@@ -93,15 +94,17 @@ export function knownRequiredCost(price: PriceStatus | null | undefined, compone
 const FIRST_CYCLE: Record<string, string> = { per_month: 'primer mes', per_term: 'primer trimestre', per_season: 'primera temporada', per_year: 'primer año' };
 
 /** Resumen para tarjetas: «Gratis», «150,00 €» o «Coste sin indicar». Nunca «0 €». */
-export function priceLabel(price: PriceStatus | null | undefined, components: CostComponent[] = []) {
-  if (price === 'free') return 'Gratis';
-  if (!price || price === 'price_not_provided') return 'Coste sin indicar';
+export function priceLabel(price: PriceStatus | null | undefined, components: CostComponent[] = [], locale: 'es' | 'en' = 'es') {
+  const en = locale === 'en';
+  if (price === 'free') return en ? 'Free' : 'Gratis';
+  if (!price || price === 'price_not_provided') return en ? 'Cost not provided' : 'Coste sin indicar';
   const k = knownRequiredCost(price, components);
-  return k.total != null && k.currency ? money(k.total, k.currency) : 'De pago · importe incompleto';
+  return k.total != null && k.currency ? money(k.total, k.currency, locale) : en ? 'Paid · amount incomplete' : 'De pago · importe incompleto';
 }
 
 /** Plazas: «15 confirmadas · 5 libres» solo con capacidad confirmada; si no, solo las confirmadas. */
-export function capacityLabel(capacity: number | null | undefined, confirmed: number) {
+export function capacityLabel(capacity: number | null | undefined, confirmed: number, locale: 'es' | 'en' = 'es') {
+  if (locale === 'en') return capacity == null ? `${confirmed} confirmed` : `${confirmed} confirmed · ${Math.max(capacity - confirmed, 0)} open`;
   if (capacity == null) return `${confirmed} confirmadas`;
   return `${confirmed} confirmadas · ${Math.max(capacity - confirmed, 0)} libres`;
 }
@@ -111,13 +114,14 @@ export function capacityLabel(capacity: number | null | undefined, confirmed: nu
  * Fecha y hora EN LA ZONA DEL EVENTO, etiquetada: «12 jun 2027 · 10:00 (Europe/Madrid)».
  * Un atleta en EE. UU. ve la hora de Madrid con su zona, sin conversiones silenciosas.
  */
-export function eventWhen(startAt: string | null | undefined, timezone: string | null | undefined) {
-  if (!startAt) return 'Fecha sin indicar';
+export function eventWhen(startAt: string | null | undefined, timezone: string | null | undefined, locale: 'es' | 'en' = 'es') {
+  if (!startAt) return locale === 'en' ? 'Date not provided' : 'Fecha sin indicar';
   const tz = timezone ?? 'UTC';
+  const loc = locale === 'en' ? 'en-US' : 'es-ES';
   try {
     const d = new Date(startAt);
-    const date = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', year: 'numeric', timeZone: tz }).format(d);
-    const time = new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: tz }).format(d);
+    const date = new Intl.DateTimeFormat(loc, { day: 'numeric', month: 'short', year: 'numeric', timeZone: tz }).format(d);
+    const time = new Intl.DateTimeFormat(loc, { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: tz }).format(d);
     return `${date} · ${time} (${tz})`;
   } catch {
     return startAt;

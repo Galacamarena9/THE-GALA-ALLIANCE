@@ -1,3 +1,4 @@
+import { getLocale } from '@/lib/i18n/server';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { requireSession } from '@/lib/session';
@@ -18,5 +19,5 @@ export default async function AppGuideChapter({ params }: { params: Promise<{ sl
   const { slug } = await params;
   const chapter = guideChapter(slug);
   if (!chapter) notFound();
-  return <GuideArticle chapter={chapter} base="/app/guia" />;
+  return <GuideArticle chapter={chapter} base="/app/guia" locale={await getLocale()} />;
 }

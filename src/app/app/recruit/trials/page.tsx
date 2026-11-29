@@ -83,7 +83,7 @@ export default async function ClubTrialsPage({ searchParams }: { searchParams: P
               ))}
             </nav>
             {failed ? <Notice tone="danger">{tx('No se han podido cargar los trials. Vuelve a intentarlo.')}</Notice>
-          : shown.length ? <TrialsBoard trials={shown} past={tab === 'past'} />
+          : shown.length ? <TrialsBoard trials={shown} past={tab === 'past'} locale={tx.locale} />
               : <EmptyState title={tab === 'applications' ? tx('No hay candidaturas pendientes') : tab === 'past' ? tx('Aún no hay trials pasados') : tx('No hay trials próximos')}>
                   {tab === 'upcoming' ? <>{tx('Publica un trial o un programa desde')}{' '}<Link href="/app/opportunities/new" className="text-brass underline">{tx('Nueva oportunidad')}</Link>.</> : tx('Aparecerán aquí cuando existan.')}
                 </EmptyState>}

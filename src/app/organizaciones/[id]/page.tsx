@@ -9,6 +9,7 @@ import { ORG_TYPE_LABEL, ORG_TYPE_LABEL_EN } from '@/lib/domain/labels';
 import { getT } from '@/lib/i18n/server-t';
 import { siteUrl } from '@/lib/env';
 import type { OrgType } from '@/lib/types';
+import { I18nProvider } from '@/lib/i18n/client';
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -35,8 +36,9 @@ export default async function PublicOrganizationPage({ params }: Props) {
   const { org, opportunities } = r;
   const base = siteUrl();
   return (
-    <>
-      <PublicHeader />
+    <I18nProvider locale={tx.locale}>
+    <div lang={tx.locale}>
+      <PublicHeader locale={tx.locale} />
       <main id="main-content" className="mx-auto max-w-6xl px-5 py-10 sm:px-8">
         <JsonLd data={{
           '@context': 'https://schema.org', '@type': ['university', 'college'].includes(org.type) ? 'CollegeOrUniversity' : 'SportsOrganization', name: org.name, url: `${base}/organizaciones/${org.id}`,
@@ -50,7 +52,8 @@ export default async function PublicOrganizationPage({ params }: Props) {
         ] }} />
         <OrganizationPublicView org={org} opportunities={opportunities} tx={tx} locale={tx.locale} />
       </main>
-      <PublicFooter />
-    </>
+      <PublicFooter locale={tx.locale} />
+    </div>
+    </I18nProvider>
   );
 }

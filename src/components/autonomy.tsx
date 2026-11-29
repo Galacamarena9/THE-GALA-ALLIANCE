@@ -8,6 +8,7 @@ import { inputClass } from '@/components/ui';
 import { addCustomDocument, addExternalOffer, createRosterInvite, deleteMyAccount, recordDocumentUpload } from '@/app/actions/autonomy';
 import { createBrowserSupabase } from '@/lib/supabase/client';
 import { DOC_KIND_LABEL, DOC_KINDS } from '@/content/documents';
+import { useT } from '@/lib/i18n/client';
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const ALLOWED = ['application/pdf', 'image/jpeg', 'image/png'];
@@ -68,16 +69,17 @@ export function CustomDocumentForm({ athleteId }: { athleteId: string }) {
 }
 
 export function RosterInviteForm({ organizationId, defaultSeason }: { organizationId: string; defaultSeason: string }) {
+  const tx = useT();
   return (
     <ActionForm action={createRosterInvite} className="flex flex-wrap items-end gap-2">
       {() => (
         <>
           <input type="hidden" name="organization_id" value={organizationId} />
           <label className="grid gap-1 text-xs text-faint">
-            Temporada
+            {tx('Temporada')}
             <input name="season" required defaultValue={defaultSeason} pattern="\d{4}-\d{2,4}" className={`${inputClass} w-32`} />
           </label>
-          <SubmitButton pendingText="Creando…">Crear enlace de roster</SubmitButton>
+          <SubmitButton pendingText={tx('Creando…')}>{tx('Crear enlace de roster')}</SubmitButton>
         </>
       )}
     </ActionForm>

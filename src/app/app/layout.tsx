@@ -15,6 +15,7 @@ import { UserMenu } from './UserMenu';
 import { createClient } from '@/lib/supabase/server';
 import { enforceMfaChallenge } from '@/lib/mfa';
 import { getLocale } from '@/lib/i18n/server';
+import { makeT } from '@/lib/i18n/t';
 import { localizeMode } from '@/lib/domain/navigation';
 import { I18nProvider } from '@/lib/i18n/client';
 
@@ -39,11 +40,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const locale = await getLocale();
   const mode = localizeMode(navModeFor({ roles: session.roles, primaryRole: primary, isMinor: session.isMinor, clubStaff }), locale);
   const moreLabel = locale === 'en' ? 'More' : 'Más';
+  const tx = makeT(locale);
   // Búsqueda global del agente: sus atletas por nombre (misma proyección y RLS que la cartera; nada más).
   const people: SearchEntity[] = mode.id === 'agent'
     ? [...new Map((await loadPortfolio(session.userId)).entries.map((e) => [e.athleteId, e])).values()].map((e) => ({
-        href: `/app/portfolio/${e.athleteId}`, label: e.name, kind: 'Atleta',
-        desc: [e.sportName, e.positionName, e.graduationYear, e.status === 'active' ? 'Representado' : null].filter(Boolean).join(' · '),
+        href: `/app/portfolio/${e.athleteId}`, label: e.name, kind: tx('Atleta'),
+        desc: [e.sportName, e.positionName, e.graduationYear, e.status === 'active' ? tx('Representado') : null].filter(Boolean).join(' · '),
       }))
     : [];
   const { count: unread } = await supabase
@@ -69,21 +71,21 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               <Bell className="h-5 w-5" aria-hidden strokeWidth={1.8} />
               {!!unread && <span className="absolute right-0.5 top-0.5 min-w-4 rounded-full bg-brass px-1 text-center text-xs font-bold leading-4 text-ink">{unread > 9 ? '9+' : unread}</span>}
             </Link>
-            <UserMenu name={session.displayName} roles={session.roles.map(roleLabel).join(' · ')} profileHref={profileHref(session.roles)} signOut={signOut} locale={locale} />
+            <UserMenu name={session.displayName} roles={session.roles.map((r) => tx(roleLabel(r))).join(' · ')} profileHref={profileHref(session.roles)} signOut={signOut} locale={locale} />
           </div>
         </div>
       </header>
 
       <div className="flex">
         {/* Tablet: raíl compacto de iconos con los mismos destinos. */}
-        <aside className="night-scope sticky top-16 hidden h-[calc(100dvh-4rem)] w-[72px] shrink-0 bg-night py-4 md:block lg:hidden" aria-label="Navegación compacta">
+        <aside className="night-scope sticky top-16 hidden h-[calc(100dvh-4rem)] w-[72px] shrink-0 bg-night py-4 md:block lg:hidden" aria-label={tx('Navegación compacta')}>
           <Suspense><Sidebar mode={mode} compact moreLabel={moreLabel} /></Suspense>
         </aside>
         <aside className="night-scope sticky top-16 hidden h-[calc(100dvh-4rem)] w-[260px] shrink-0 overflow-y-auto bg-night px-3 py-6 lg:block">
           <Suspense><Sidebar mode={mode} moreLabel={moreLabel} /></Suspense>
           <div className="mx-3 mt-8 rounded-2xl bg-surface p-4">
-            <p className="text-sm font-bold text-paper">¿No sabes por dónde empezar?</p>
-            <p className="mt-1 text-xs leading-relaxed text-muted">Pulsa <kbd className="rounded border border-line-strong px-1 text-xs">Ctrl K</kbd> y escribe lo que quieres hacer, o pregunta a Gala IA.</p>
+            <p className="text-sm font-bold text-paper">{tx('¿No sabes por dónde empezar?')}</p>
+            <p className="mt-1 text-xs leading-relaxed text-muted">{tx('Pulsa')} <kbd className="rounded border border-line-strong px-1 text-xs">Ctrl K</kbd> {tx('y escribe lo que quieres hacer, o pregunta a Gala IA.')}</p>
           </div>
         </aside>
         <main id="main-content" className="min-w-0 flex-1 px-5 pb-28 pt-6 sm:px-8 md:pb-12 lg:px-10">

@@ -1,3 +1,4 @@
+import { getLocale } from '@/lib/i18n/server';
 import type { Metadata } from 'next';
 import { formatHeight } from '@/lib/i18n/format';
 import Link from 'next/link';
@@ -29,6 +30,7 @@ function href(list: string | null, extra: Record<string, string | null> = {}) {
 }
 
 export default async function ListsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const locale = await getLocale();
   const session = await requireSession(['university', 'coach', 'agent', 'brand']);
   // Un solo sistema de listas para la organización: manda el del equipo (shortlists). Las listas personales no se
   // borran: desde las shortlists se pueden copiar a una lista del equipo. Agentes y marcas siguen aquí.
@@ -175,7 +177,7 @@ export default async function ListsPage({ searchParams }: { searchParams: Promis
                       <div className="mt-3 flex flex-wrap gap-1.5">
                         {a.has_video && <Badge tone="brass">Vídeo</Badge>}
                         {a.open_to_opportunities && <Badge tone="ok">Abierto a ofertas</Badge>}
-                        {a.height_cm && <Badge>{formatHeight(a.height_cm, 'es')}</Badge>}
+                        {a.height_cm && <Badge>{formatHeight(a.height_cm, locale)}</Badge>}
                       </div>
 
                       <form action={updateSavedNote} className="mt-4 space-y-2">

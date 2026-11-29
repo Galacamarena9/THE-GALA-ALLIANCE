@@ -1,4 +1,3 @@
-import { getT } from '@/lib/i18n/server-t';
 import { READINESS_LABEL } from '@/lib/domain/readiness';
 import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
@@ -9,7 +8,9 @@ import { requireSession, type SessionContext } from '@/lib/session';
 import { createClient } from '@/lib/supabase/server';
 import { loadPassport } from '@/lib/data/athlete';
 import { familyPlan } from '@/lib/data/family';
-import { PERSONAL_SERVICES, WORKSPACE_HOME } from '@/lib/domain/navigation';
+import { PERSONAL_SERVICES, WORKSPACE_HOME, localizeNavItem } from '@/lib/domain/navigation';
+import { getT } from '@/lib/i18n/server-t';
+import { dateLocale, type T } from '@/lib/i18n/t';
 import { roleHome } from '@/lib/domain/roles';
 import { NavIcon } from '@/components/NavIcon';
 import { Card, CardTitle } from '@/components/ui';
@@ -24,12 +25,15 @@ import { loadAthleteDashboard } from '@/lib/data/dashboard';
 import { AthleteCommandCenter } from '@/components/dashboard/AthleteCommandCenter';
 import { logEvent } from '@/lib/events';
 
-export const metadata: Metadata = { title: 'Inicio' };
+export async function generateMetadata(): Promise<Metadata> {
+  const tx = await getT();
+  return { title: tx('Inicio') };
+}
 
 interface Step { label: string; href: string; done?: boolean }
 
 /** Primeros pasos por tipo de usuario: lo mínimo para sacar valor el primer día. */
-async function stepsFor(session: SessionContext): Promise<{ steps: Step[]; score: number | null }> {
+async function stepsFor(session: SessionContext, tx: T): Promise<{ steps: Step[]; score: number | null }> {
   const supabase = await createClient();
   const r = session.roles;
   if (r.includes('athlete')) {
@@ -42,11 +46,11 @@ async function stepsFor(session: SessionContext): Promise<{ steps: Step[]; score
     return {
       score: p.readiness.score,
       steps: [
-        { label: 'Completa tu Passport (deporte, vídeo, notas e idiomas)', href: '/app/athlete/passport', done: p.readiness.score >= 80 },
-        { label: 'Apúntate a tu primera beca', href: '/app/opportunities', done: (apps ?? 0) > 0 },
-        { label: 'Crea tu checklist de documentos', href: '/app/documents', done: (docs ?? 0) > 0 },
-        { label: 'Invita a tu familia para que te acompañe', href: '/app/settings', done: (family ?? 0) > 0 },
-        { label: 'Haz un test de la Academia SAT/TOEFL', href: '/app/academia' },
+        { label: tx('Completa tu Passport (deporte, vídeo, notas e idiomas)'), href: '/app/athlete/passport', done: p.readiness.score >= 80 },
+        { label: tx('Apúntate a tu primera beca'), href: '/app/opportunities', done: (apps ?? 0) > 0 },
+        { label: tx('Crea tu checklist de documentos'), href: '/app/documents', done: (docs ?? 0) > 0 },
+        { label: tx('Invita a tu familia para que te acompañe'), href: '/app/settings', done: (family ?? 0) > 0 },
+        { label: tx('Haz un test de la Academia SAT/TOEFL'), href: '/app/academia' },
       ],
     };
   }
@@ -55,10 +59,10 @@ async function stepsFor(session: SessionContext): Promise<{ steps: Step[]; score
     return {
       score: null,
       steps: [
-        { label: 'Vincúlate con tu hijo o hija (con su aprobación)', href: '/app/family', done: (count ?? 0) > 0 },
-        { label: 'Calcula el coste real a 4 años', href: '/app/calculator' },
-        { label: 'Prepara la documentación del proceso', href: '/app/documents' },
-        { label: 'Lee la guía oficial del proceso', href: '/app/guia' },
+        { label: tx('Vincúlate con tu hijo o hija (con su aprobación)'), href: '/app/family', done: (count ?? 0) > 0 },
+        { label: tx('Calcula el coste real a 4 años'), href: '/app/calculator' },
+        { label: tx('Prepara la documentación del proceso'), href: '/app/documents' },
+        { label: tx('Lee la guía oficial del proceso'), href: '/app/guia' },
       ],
     };
   }
@@ -70,34 +74,34 @@ async function stepsFor(session: SessionContext): Promise<{ steps: Step[]; score
     return {
       score: null,
       steps: [
-        { label: 'Registra tu organización con el correo de tu dominio oficial', href: '/app/organization', done: (orgs ?? []).length > 0 },
-        { label: 'Verificación de la organización', href: '/app/organization', done: verified },
-        { label: r.includes('brand') ? 'Publica tu primera campaña' : 'Explora el escaparate de atletas', href: r.includes('brand') ? '/app/campaigns?view=mine' : recruitFlow ? '/app/recruit/discover' : '/app/discover' },
-        { label: 'Guarda una búsqueda con alertas', href: recruitFlow ? '/app/recruit/discover' : '/app/discover' },
+        { label: tx('Registra tu organización con el correo de tu dominio oficial'), href: '/app/organization', done: (orgs ?? []).length > 0 },
+        { label: tx('Verificación de la organización'), href: '/app/organization', done: verified },
+        { label: r.includes('brand') ? tx('Publica tu primera campaña') : tx('Explora el escaparate de atletas'), href: r.includes('brand') ? '/app/campaigns?view=mine' : recruitFlow ? '/app/recruit/discover' : '/app/discover' },
+        { label: tx('Guarda una búsqueda con alertas'), href: recruitFlow ? '/app/recruit/discover' : '/app/discover' },
       ],
     };
   }
-  return { score: null, steps: [{ label: 'Revisa el panel de mando', href: '/app/admin/panel' }] };
+  return { score: null, steps: [{ label: tx('Revisa el panel de mando'), href: '/app/admin/panel' }] };
 }
 
 /** Lo nuevo para cada actor: la cifra que más le importa al abrir la app, con su enlace. Datos reales filtrados por RLS. */
-async function roleSignal(session: SessionContext, supabase: Awaited<ReturnType<typeof createClient>>, role: string | undefined) {
+async function roleSignal(session: SessionContext, supabase: Awaited<ReturnType<typeof createClient>>, role: string | undefined, tx: T) {
   const weekAgo = isoDaysAgo(7);
   if (role === 'athlete') {
     const { count } = await supabase.from('recruiting_link_views').select('id, recruiting_links!inner(athlete_id)', { count: 'exact', head: true }).eq('recruiting_links.athlete_id', session.userId).gte('viewed_at', weekAgo);
-    return { label: 'Aperturas de tu enlace (7 días)', value: count ?? 0, href: '/app/share', cta: (n: number) => `Mira quién ha abierto tu perfil (${n})` };
+    return { label: tx('Aperturas de tu enlace (7 días)'), value: count ?? 0, href: '/app/share', cta: (n: number) => tx(`Mira quién ha abierto tu perfil (${n})`) };
   }
   if (role === 'parent') {
     const { count } = await supabase.from('contact_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending_guardian');
-    return { label: 'Contactos por aprobar', value: count ?? 0, href: '/app/family', cta: (n: number) => `Revisa ${n} solicitud${n > 1 ? 'es' : ''} de contacto` };
+    return { label: tx('Contactos por aprobar'), value: count ?? 0, href: '/app/family', cta: (n: number) => tx(`Revisa ${n} solicitud${n > 1 ? 'es' : ''} de contacto`) };
   }
   if (role === 'university' || role === 'coach') {
     const { count } = await supabase.from('applications').select('id', { count: 'exact', head: true }).eq('status', 'applied');
-    return { label: 'Candidaturas nuevas', value: count ?? 0, href: '/app/applications', cta: (n: number) => `Revisa ${n} candidatura${n > 1 ? 's' : ''} nueva${n > 1 ? 's' : ''}` };
+    return { label: tx('Candidaturas nuevas'), value: count ?? 0, href: '/app/applications', cta: (n: number) => tx(`Revisa ${n} candidatura${n > 1 ? 's' : ''} nueva${n > 1 ? 's' : ''}`) };
   }
   if (role === 'brand') {
     const { count } = await supabase.from('campaign_applications').select('id', { count: 'exact', head: true }).eq('status', 'applied');
-    return { label: 'Candidaturas a tus campañas', value: count ?? 0, href: '/app/campaigns?view=mine', cta: (n: number) => `Revisa ${n} candidatura${n > 1 ? 's' : ''}` };
+    return { label: tx('Candidaturas a tus campañas'), value: count ?? 0, href: '/app/campaigns?view=mine', cta: (n: number) => tx(`Revisa ${n} candidatura${n > 1 ? 's' : ''}`) };
   }
   return null;
 }
@@ -123,14 +127,14 @@ export default async function HomePage() {
       );
     }
   }
-  const supabase = await createClient();
   const tx = await getT();
+  const supabase = await createClient();
   const [{ steps, score }, plan, { data: activity }, { count: unreadCount }, signal] = await Promise.all([
-    stepsFor(session),
+    stepsFor(session, tx),
     session.roles.some((r) => r === 'athlete' || r === 'parent') ? familyPlan([session.userId]) : Promise.resolve(null),
     supabase.from('notifications').select('id, title, body, link, created_at, read_at').eq('user_id', session.userId).order('created_at', { ascending: false }).limit(5),
     supabase.from('notifications').select('id', { count: 'exact', head: true }).eq('user_id', session.userId).is('read_at', null),
-    roleSignal(session, supabase, primary),
+    roleSignal(session, supabase, primary, tx),
   ]);
   const done = steps.filter((s) => s.done).length;
   const nextStep = steps.find((s) => !s.done);
@@ -139,28 +143,30 @@ export default async function HomePage() {
   // el inicio genérico solo existe para arrancar, no para repetir el menú.
   const workspace = primary ? WORKSPACE_HOME[primary] : undefined;
   if (workspace && done === steps.length && !(signal && signal.value > 0)) redirect(workspace);
-  const mine = primary ? { items: PERSONAL_SERVICES[primary] } : null;
+  const mine = primary ? { items: tx.locale === 'en' ? PERSONAL_SERVICES[primary].map(localizeNavItem) : PERSONAL_SERVICES[primary] } : null;
+  const pending = steps.length - done;
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <RoleHero
         role={primary ?? 'athlete'}
+        locale={tx.locale}
         firstName={session.displayName.split(' ')[0]}
-        status={done === steps.length ? 'Todo al día' : `${steps.length - done} paso${steps.length - done > 1 ? 's' : ''} por completar`}
-        next={signal && signal.value > 0 ? { label: signal.cta(signal.value), href: signal.href } : nextStep ? { label: nextStep.label, href: nextStep.href } : primary ? { label: 'Ir a mi espacio', href: roleHome(primary) } : undefined}
+        status={done === steps.length ? tx('Todo al día') : tx(`${pending} paso${pending > 1 ? 's' : ''} por completar`)}
+        next={signal && signal.value > 0 ? { label: signal.cta(signal.value), href: signal.href } : nextStep ? { label: nextStep.label, href: nextStep.href } : primary ? { label: tx('Ir a mi espacio'), href: roleHome(primary) } : undefined}
         stats={[
           ...(score != null ? [{ label: tx(READINESS_LABEL), value: score, suffix: '%' }] : []),
           ...(signal ? [{ label: signal.label, value: signal.value, href: signal.href }] : []),
-          { label: 'Primeros pasos', value: done, note: `de ${steps.length}` },
-          { label: 'Avisos sin leer', value: unread },
+          { label: tx('Primeros pasos'), value: done, note: tx(`de ${steps.length}`) },
+          { label: tx('Avisos sin leer'), value: unread },
         ]}
       />
 
       {done < steps.length && (
         <Reveal delay={60}>
           <Card>
-            <CardTitle kicker="Para empezar" action={<span className="text-sm text-muted">{done} de {steps.length}</span>}>Tus primeros pasos</CardTitle>
-            <ol className="grid gap-3 sm:grid-cols-2" aria-label="Primeros pasos">
+            <CardTitle kicker={tx('Para empezar')} action={<span className="text-sm text-muted">{tx(`${done} de ${steps.length}`)}</span>}>{tx('Tus primeros pasos')}</CardTitle>
+            <ol className="grid gap-3 sm:grid-cols-2" aria-label={tx('Primeros pasos')}>
               {steps.map((s, i) => {
                 const current = !s.done && s === nextStep;
                 return (
@@ -181,7 +187,7 @@ export default async function HomePage() {
 
       {mine && (
         <section aria-labelledby="mine">
-          <h2 id="mine" className="mb-3 text-[13px] font-semibold text-faint">Lo que más vas a usar</h2>
+          <h2 id="mine" className="mb-3 text-[13px] font-semibold text-faint">{tx('Lo que más vas a usar')}</h2>
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {mine.items.filter((i) => !i.more).slice(0, 4).map((s) => (
               <li key={s.href}>
@@ -199,26 +205,26 @@ export default async function HomePage() {
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
         <Card className="paper-grain"><AskGala compact /></Card>
         <Card>
-          <CardTitle kicker="Avisos" action={<Link href="/app/notifications" className="text-sm font-semibold text-brass">Todos</Link>}>Lo último</CardTitle>
+          <CardTitle kicker={tx('Avisos')} action={<Link href="/app/notifications" className="text-sm font-semibold text-brass">{tx('Todos')}</Link>}>{tx('Lo último')}</CardTitle>
           {activity?.length ? (
             <ul className="space-y-3">
               {activity.slice(0, 4).map((n) => (
                 <li key={n.id} className="text-sm">
                   <Link href={n.link ?? '/app/notifications'} className="group block">
                     <span className={`block ${n.read_at ? 'text-muted' : 'font-medium text-paper'} group-hover:text-brass`}>{n.title}</span>
-                    <span className="block text-xs text-faint">{new Date(n.created_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}</span>
+                    <span className="block text-xs text-faint">{new Date(n.created_at).toLocaleDateString(dateLocale(tx.locale), { day: 'numeric', month: 'short' })}</span>
                   </Link>
                 </li>
               ))}
             </ul>
-          ) : <p className="text-sm text-muted">Aquí verás respuestas, cambios de estado y avisos.</p>}
+          ) : <p className="text-sm text-muted">{tx('Aquí verás respuestas, cambios de estado y avisos.')}</p>}
         </Card>
       </div>
 
       {plan && plan === 'free' && <PlanUnlocks plan={plan} askFamily={paysThroughFamily(session)} />}
 
       <details className="rounded-[var(--radius-card)] border border-line bg-surface p-5">
-        <summary className="cursor-pointer text-sm font-semibold text-paper">¿Algo que mejorar? Cuéntanoslo</summary>
+        <summary className="cursor-pointer text-sm font-semibold text-paper">{tx('¿Algo que mejorar? Cuéntanoslo')}</summary>
         <div className="mt-3"><FeedbackForm page="/app" /></div>
       </details>
     </div>

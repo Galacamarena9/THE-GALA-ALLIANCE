@@ -15,18 +15,20 @@ import { ActionForm } from '@/components/ActionForm';
 import { SubmitButton } from '@/components/SubmitButton';
 import { Button, Field, Notice, inputClass } from '@/components/ui';
 import { DIVISION_LABEL, LINK_KIND_LABEL } from '@/lib/domain/labels';
+import { useT } from '@/lib/i18n/client';
 
 export function ApplyOpportunityForm({ opportunityId, warning }: { opportunityId: string; warning?: string }) {
+  const tx = useT();
   return (
     <ActionForm action={applyToOpportunity} className="space-y-3">
       {() => (
         <>
           <input type="hidden" name="opportunity_id" value={opportunityId} />
-          {warning && <Notice tone="warn">{warning}</Notice>}
-          <Field label="Mensaje para el equipo (opcional)" htmlFor="athlete_message" hint="Por qué encajas, tu disponibilidad, enlace a un partido completo…">
+          {warning && <Notice tone="warn">{tx(warning)}</Notice>}
+          <Field label={tx('Mensaje para el equipo (opcional)')} htmlFor="athlete_message" hint={tx('Por qué encajas, tu disponibilidad, enlace a un partido completo…')}>
             <textarea id="athlete_message" name="athlete_message" rows={3} maxLength={2000} className={inputClass} />
           </Field>
-          <SubmitButton pendingText="Enviando…">Aplicar con mi Passport</SubmitButton>
+          <SubmitButton pendingText={tx('Enviando…')}>{tx('Aplicar con mi Passport')}</SubmitButton>
         </>
       )}
     </ActionForm>
@@ -35,22 +37,23 @@ export function ApplyOpportunityForm({ opportunityId, warning }: { opportunityId
 
 export function ContactRequestForm({ organizations, athleteId, isMinor }: { organizations: { id: string; name: string }[]; athleteId: string; isMinor: boolean }) {
   const [open, setOpen] = useState(false);
-  if (!organizations.length) return <p className="text-xs text-faint">Para contactar necesitas una organización verificada.</p>;
-  if (!open) return <Button variant="secondary" onClick={() => setOpen(true)}>Solicitar contacto</Button>;
+  const tx = useT();
+  if (!organizations.length) return <p className="text-xs text-faint">{tx('Para contactar necesitas una organización verificada.')}</p>;
+  if (!open) return <Button variant="secondary" onClick={() => setOpen(true)}>{tx('Solicitar contacto')}</Button>;
   return (
     <ActionForm action={requestContact} className="space-y-3 rounded-xl border border-line bg-ink/40 p-4">
       {() => (
         <>
           <input type="hidden" name="athlete_id" value={athleteId} />
-          <Field label="En nombre de" htmlFor="organization_id">
+          <Field label={tx('En nombre de')} htmlFor="organization_id">
             <select id="organization_id" name="organization_id" className={inputClass}>
               {organizations.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
             </select>
           </Field>
-          <Field label="Mensaje" htmlFor="message" hint={isMinor ? 'Es menor: su familia verá y aprobará tu solicitud antes que nadie.' : 'Preséntate y explica por qué te interesa.'}>
+          <Field label={tx('Mensaje')} htmlFor="message" hint={isMinor ? tx('Es menor: su familia verá y aprobará tu solicitud antes que nadie.') : tx('Preséntate y explica por qué te interesa.')}>
             <textarea id="message" name="message" rows={4} minLength={20} maxLength={1500} required className={inputClass} />
           </Field>
-          <SubmitButton pendingText="Enviando…">Enviar solicitud</SubmitButton>
+          <SubmitButton pendingText={tx('Enviando…')}>{tx('Enviar solicitud')}</SubmitButton>
         </>
       )}
     </ActionForm>
@@ -59,14 +62,15 @@ export function ContactRequestForm({ organizations, athleteId, isMinor }: { orga
 
 export function MessageForm({ requestId, isMinor }: { requestId: string; isMinor: boolean }) {
   const [state, action] = useActionState<FormState, FormData>(sendMessage, undefined);
+  const tx = useT();
   return (
     <form action={action} className="space-y-2">
       <input type="hidden" name="request_id" value={requestId} />
-      {state?.error && <Notice tone="danger">{state.error}</Notice>}
-      <textarea name="body" rows={3} maxLength={2000} required aria-label="Mensaje" placeholder="Escribe tu mensaje…" className={inputClass} />
+      {state?.error && <Notice tone="danger">{tx(state.error)}</Notice>}
+      <textarea name="body" rows={3} maxLength={2000} required aria-label={tx('Mensaje')} placeholder={tx('Escribe tu mensaje…')} className={inputClass} />
       <div className="flex items-center justify-between gap-3">
-        <p className="text-xs text-faint">{isMinor ? 'Conversación con un menor: la familia la ve y no se permiten datos de contacto personales.' : 'No compartas datos bancarios ni documentos por mensaje.'}</p>
-        <SubmitButton pendingText="Enviando…">Enviar</SubmitButton>
+        <p className="text-xs text-faint">{isMinor ? tx('Conversación con un menor: la familia la ve y no se permiten datos de contacto personales.') : tx('No compartas datos bancarios ni documentos por mensaje.')}</p>
+        <SubmitButton pendingText={tx('Enviando…')}>{tx('Enviar')}</SubmitButton>
       </div>
     </form>
   );
@@ -86,26 +90,27 @@ export function ReportButton({ entityType, entityId, label = 'Denunciar', reason
   entityType: string; entityId: string; label?: string; reasons?: readonly (readonly [string, string])[];
 }) {
   const [open, setOpen] = useState(false);
-  if (!open) return <button onClick={() => setOpen(true)} className="text-xs text-faint underline-offset-2 hover:text-danger hover:underline">{label}</button>;
+  const tx = useT();
+  if (!open) return <button onClick={() => setOpen(true)} className="text-xs text-faint underline-offset-2 hover:text-danger hover:underline">{tx(label)}</button>;
   return (
     <ActionForm action={reportContent} className="mt-2 space-y-3 rounded-xl border border-line bg-ink/60 p-4">
       {() => (
         <>
           <input type="hidden" name="entity_type" value={entityType} />
           <input type="hidden" name="entity_id" value={entityId} />
-          <Field label="Motivo" htmlFor={`reason-${entityId}`}>
+          <Field label={tx('Motivo')} htmlFor={`reason-${entityId}`}>
             <select id={`reason-${entityId}`} name="reason" className={inputClass}>
-              {reasons.map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              {reasons.map(([k, v]) => <option key={k} value={k}>{tx(v)}</option>)}
             </select>
           </Field>
-          <Field label="Detalles (opcional)" htmlFor={`details-${entityId}`}>
+          <Field label={tx('Detalles (opcional)')} htmlFor={`details-${entityId}`}>
             <textarea id={`details-${entityId}`} name="details" rows={2} maxLength={2000} className={inputClass} />
           </Field>
           <div className="flex gap-2">
-            <SubmitButton variant="danger" pendingText="Enviando…">Enviar denuncia</SubmitButton>
-            <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancelar</Button>
+            <SubmitButton variant="danger" pendingText={tx('Enviando…')}>{tx('Enviar denuncia')}</SubmitButton>
+            <Button type="button" variant="ghost" onClick={() => setOpen(false)}>{tx('Cancelar')}</Button>
           </div>
-          <p className="text-xs text-faint">Si hay un riesgo inmediato para un menor, llama al 112.</p>
+          <p className="text-xs text-faint">{tx('Si hay un riesgo inmediato para un menor, llama al 112.')}</p>
         </>
       )}
     </ActionForm>
