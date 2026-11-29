@@ -1,10 +1,17 @@
 import type { Metadata } from 'next';
+import { PageHeader } from '@/components/ui';
 import { notFound } from 'next/navigation';
 import { ButtonLink } from '@/components/ui';
 import { PublicFooter, PublicHeader } from '@/components/PublicShell';
 import { AUDIENCES, audienceBySlug } from '@/content/audiences';
 import { getT } from '@/lib/i18n/server-t';
 import { publicMeta } from '@/lib/seo/page-meta';
+
+/** Foto de la banda «Estadio» por público (solo fotos propias de /public/media). */
+const PARA_PHOTO: Record<string, string> = {
+  atletas: '/media/hero-athletes-sm.webp', familias: '/media/founder-entrance-sm.webp', universidades: '/media/university-campus-sm.webp',
+  coaches: '/media/club-training-sm.webp', clubes: '/media/club-training-sm.webp', agentes: '/media/agent-workspace-sm.webp', marcas: '/media/arena-bg-sm.webp',
+};
 
 export function generateStaticParams() {
   return AUDIENCES.map((a) => ({ slug: a.slug }));
@@ -28,13 +35,18 @@ export default async function ForAudiencePage({ params }: { params: Promise<{ sl
     <div lang={tx.locale}>
       <PublicHeader locale={tx.locale} />
       <main id="main-content" className="mx-auto max-w-6xl px-5 py-16 sm:px-8">
-        <p className="text-[13px] font-semibold text-brass">{tx(a.kicker)}</p>
-        <h1 className="mt-3 max-w-4xl text-[40px] leading-tight text-paper sm:text-6xl">{tx(a.title)}</h1>
-        <p className="mt-5 max-w-2xl text-lg text-muted">{tx(a.lead)}</p>
-        <div className="mt-8 flex flex-wrap gap-3">
-          <ButtonLink href={a.primary.href} className="px-6 py-3" data-testid="audience-primary">{tx(a.primary.label)}</ButtonLink>
-          {a.secondary && <ButtonLink href={a.secondary.href} variant="secondary" className="px-6 py-3">{tx(a.secondary.label)}</ButtonLink>}
-        </div>
+        <PageHeader
+          kicker={tx(a.kicker)}
+          title={tx(a.title)}
+          description={tx(a.lead)}
+          photo={PARA_PHOTO[slug] ?? '/media/hero-athletes-sm.webp'}
+          action={
+            <div className="flex flex-wrap gap-3">
+              <ButtonLink href={a.primary.href} className="px-6 py-3" data-testid="audience-primary">{tx(a.primary.label)}</ButtonLink>
+              {a.secondary && <ButtonLink href={a.secondary.href} variant="secondary" className="px-6 py-3">{tx(a.secondary.label)}</ButtonLink>}
+            </div>
+          }
+        />
         <div className="mt-12 grid gap-px overflow-hidden rounded-[var(--radius-card)] border border-line bg-line sm:grid-cols-2">
           <div className="bg-ink p-7"><p className="text-xs uppercase tracking-wide text-faint">{tx('Hoy')}</p><p className="mt-2 text-lg text-muted">{tx(a.problem)}</p></div>
           <div className="bg-surface p-7"><p className="text-xs uppercase tracking-wide text-brass">{tx('Con The Gala Alliance')}</p><p className="mt-2 text-lg text-paper">{tx(a.answer)}</p></div>
