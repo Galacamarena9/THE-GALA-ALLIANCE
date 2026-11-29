@@ -1,7 +1,9 @@
 import { I18nProvider } from '@/lib/i18n/client';
+import { PageHeader } from '@/components/ui';
 import { getT } from '@/lib/i18n/server-t';
 import { founderSeats } from '@/lib/domain/fee-attestation';
 import type { Metadata } from 'next';
+import { publicMeta } from '@/lib/seo/page-meta';
 import Link from 'next/link';
 import { PublicFooter, PublicHeader } from '@/components/PublicShell';
 import { ButtonLink } from '@/components/ui';
@@ -20,10 +22,12 @@ const signupHref = (p: Plan, withNext = false) =>
 
 export async function generateMetadata(): Promise<Metadata> {
   const tx = await getT();
-  return {
+  return publicMeta({
     title: tx('Planes y precios'),
-    description: tx('Gratis para atletas, para siempre. Servicios de pago único para familias y planes para organizaciones verificadas.'),
-  };
+    description: tx('Planes para agencias desde 79 €/mes con 30 días gratis y sin comisiones. Gratis para atletas, para siempre, y servicios opcionales de pago único para familias.'),
+    path: '/precios',
+    locale: tx.locale,
+  });
 }
 
 /** Agencias primero: es quien paga (QA web-admin #6). */
@@ -55,9 +59,7 @@ export default async function PricingPage() {
     <div className="relative" lang={tx.locale}>
       <PublicHeader locale={tx.locale} />
       <main id="main-content" className="mx-auto max-w-6xl px-5 py-14 sm:px-8">
-        <p className="text-xs font-medium uppercase tracking-[0.22em] text-brass">{tx('Planes y servicios')}</p>
-        <h1 className="mt-3 max-w-3xl text-4xl text-paper sm:text-5xl">{tx('Pagas por ayuda experta, nunca por que te vean')}</h1>
-        <p className="mt-5 max-w-2xl text-lg text-muted">{tx(VISIBILITY_PROMISE)}</p>
+        <PageHeader kicker={tx('Planes y servicios')} title={tx('Pagas por ayuda experta, nunca por que te vean')} description={tx(VISIBILITY_PROMISE)} photo="/media/arena-bg-sm.webp" />
 
         {GROUPS.map((g) => {
           const plans = PLANS.filter((p) => g.audiences.includes(p.audience));
@@ -134,7 +136,7 @@ export default async function PricingPage() {
           </ul>
         </section>
       </main>
-      <PublicFooter locale={tx.locale} />
+      <PublicFooter locale={tx.locale} audience="agent" />
     </div>
     </I18nProvider>
   );

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { publicMeta } from '@/lib/seo/page-meta';
 import { notFound } from 'next/navigation';
 import { PublicFooter, PublicHeader } from '@/components/PublicShell';
 import { JsonLd } from '@/components/seo/JsonLd';
@@ -23,12 +24,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const description = tx.locale === 'en'
     ? `Verified ${type.toLowerCase()}${r.org.city ? ` in ${r.org.city}` : ''}. ${n} open ${n === 1 ? 'opportunity' : 'opportunities'} on The Gala Alliance.`
     : `${type} verificada${r.org.city ? ` en ${r.org.city}` : ''}. ${n} oportunidad${n === 1 ? '' : 'es'} abierta${n === 1 ? '' : 's'} en The Gala Alliance.`;
-  return {
-    title, description,
-    alternates: { canonical: `/organizaciones/${id}` },
-    robots: n ? { index: true, follow: true } : { index: false, follow: true },
-    openGraph: { type: 'website', title, description },
-  };
+  return publicMeta({ title, description, path: `/organizaciones/${id}`, locale: tx.locale, robots: n ? { index: true, follow: true } : { index: false, follow: true } });
 }
 
 export default async function PublicOrganizationPage({ params }: Props) {
