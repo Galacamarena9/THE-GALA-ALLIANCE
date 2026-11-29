@@ -79,6 +79,24 @@ Cambios (rama `fix/agente-flujos`):
 Pruebas: unit 306/306; RLS 455/455 (nueva: marcas de lectura); tsc OK; build OK.
 Pendiente de Gala (L5): claves Stripe live; si quiere envío real de invitaciones por email (Resend) y que reclamar la invitación acepte la representación.
 
+## [Embudo de lanzamiento] 2026-11-29 · Lista de espera de agencias con doble opt-in, guía en 5 fases y baja de un clic
+
+### Hecho
+- Formulario público en `/lista-de-espera` y en `/para/agentes` (nombre, email, agencia, país, nº aproximado de atletas, deportes del
+  piloto). Casilla de consentimiento no premarcada con enlace a privacidad; honeypot + límite por hash de IP (nunca la IP en claro).
+- Migración `20261229000100_waitlist_leads.sql`: `waitlist_leads`, `waitlist_tokens`, `waitlist_attempts` (RLS deny-by-default, grants
+  explícitos), funciones SECURITY DEFINER (alta, emisión de tokens solo servidor/admin, confirmación 48 h de un solo uso, guía, baja),
+  eventos `lead_created`/`lead_confirmed` sin PII y retención en `run_retention()`.
+- Correo de confirmación por Resend con `List-Unsubscribe` de un clic; sin clave, el lead queda pendiente y el panel lo marca.
+- Guía `/guia-agencias` (imprimible) solo con contenido del repo; ventana NCAA marcada «pendiente de revisar».
+- Panel `/app/admin/lista-de-espera` (MFA): contadores, CSV de confirmados y reenvío.
+
+### Pruebas ejecutadas
+- Unitarias (incluye `waitlist.test.ts`), RLS (WL-1…WL-5), `tsc`, `next build`, e2e `embudo.spec.ts` + specs relacionados.
+
+### Decisiones L5 de Gala
+- Dominio de envío verificado en Resend (`EMAIL_FROM`), texto legal final y plazos de retención.
+
 ## [QA web · mensaje] 2026-11-27 · Marketing honesto, una propuesta por audiencia y un solo vocabulario de fases
 
 ### Hecho

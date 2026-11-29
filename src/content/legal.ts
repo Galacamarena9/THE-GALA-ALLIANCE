@@ -33,6 +33,7 @@ export const LEGAL: LegalDoc[] = [
           'Opportunity Passport: datos deportivos, académicos, idiomas, vídeo y enlaces que tú decides incluir, con visibilidad configurable por bloque.',
           'Actividad: candidaturas, mensajes con organizaciones verificadas y solicitudes de derechos.',
           'Presupuesto familiar: solo lo ven el atleta y su familia vinculada.',
+          'Lista de espera de agencias: nombre, email, agencia, país, número aproximado de atletas y deportes del piloto, para confirmar tu solicitud (doble opt-in), avisarte del lanzamiento y enviarte la guía para agencias. Base jurídica: consentimiento (art. 6.1.a), retirable con un clic en cada email. [Texto pendiente de revisión jurídica].',
         ],
       },
       {
@@ -64,6 +65,7 @@ export const LEGAL: LegalDoc[] = [
       { heading: 'Conservación', body: [
         'Mientras tu cuenta esté activa. Puedes borrarla tú mismo desde Privacidad y datos en cualquier momento.',
         'Borrado automático diario: eventos de uso a los 13 meses; notificaciones leídas a los 6 meses y cualquier notificación a los 12; novedades del atleta 30 días después de caducar; registros de uso de Gala IA a los 90 días; invitaciones caducadas a los 90 días; comentarios de mejora a los 24 meses.',
+        'Lista de espera de agencias: solicitudes sin confirmar, 30 días; confirmadas, 12 meses sin actividad; tras la baja se borran los datos y solo queda una huella cifrada del email para no volver a escribirte [plazos pendientes de decisión de la titular].',
         'Documentos subidos: hasta que los borres o borres tu cuenta. Registros de consentimiento y auditoría: se conservan desvinculados de tu identidad durante el plazo de prescripción de responsabilidades [plazo a validar por el asesor].',
       ] },
       { heading: 'Tus derechos', body: ['Acceso, rectificación, supresión, oposición, limitación y portabilidad desde Privacidad y datos (descarga en JSON y solicitudes con seguimiento). Respondemos en un mes. Puedes reclamar ante la Agencia Española de Protección de Datos (aepd.es).'] },
