@@ -30,6 +30,7 @@ interface StripeEvent {
   id: string;
   type: string;
   created: number;
+  livemode?: boolean;
   data: { object: Record<string, unknown> };
 }
 
@@ -50,6 +51,12 @@ export async function POST(req: Request) {
   if (!verifySignature(payload, req.headers.get('stripe-signature'), secret)) return new Response('bad signature', { status: 400 });
 
   const event = JSON.parse(payload) as StripeEvent;
+  // Launch Suite G6: un entorno solo acepta eventos de su modo (test en staging, live en producción).
+  const live = process.env.STRIPE_MODE === 'live';
+  if (Boolean(event.livemode) !== live) {
+    log('warn', 'stripe_webhook_mode_mismatch', { type: event.type, livemode: Boolean(event.livemode) });
+    return Response.json({ ignored: 'mode_mismatch' });
+  }
   const db = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
   if (DB_EVENTS.has(event.type)) {

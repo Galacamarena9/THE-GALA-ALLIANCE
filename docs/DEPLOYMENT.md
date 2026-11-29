@@ -25,7 +25,9 @@ Adaptado de las guías de Lovable (SELF_HOSTING y CUSTOM_DOMAIN_SETUP), que desc
 | `COLLEGE_SCORECARD_API_KEY` | Importar universidades (gratis en api.data.gov) |
 | `CONSENT_IP_SALT` | Hash de IP en el registro de cookies (valor aleatorio largo) |
 | `STRIPE_SECRET_KEY` | Cobro automático de Core y Elite (Stripe Checkout). Sin ella, el botón de pago pasa a "Solicitar" |
-| `STRIPE_WEBHOOK_SECRET` | Firma del webhook `https://<tu-dominio>/api/stripe/webhook` (eventos `checkout.session.completed` y `charge.refunded`) |
+| `STRIPE_WEBHOOK_SECRET` | Firma del webhook `https://<tu-dominio>/api/stripe/webhook` (eventos `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`, `charge.refunded`, `charge.dispute.created` y `charge.dispute.closed`) |
+| `STRIPE_MODE` | `test` (por defecto, staging) o `live` (solo producción con KYC y textos legales aprobados). El webhook ignora eventos del otro modo |
+| `NEXT_PUBLIC_SITE_ENV` | `production` solo en el dominio final; cualquier otro valor (staging, piloto) bloquea la indexación en `robots.txt` |
 | `SUPABASE_SECRET_KEY` | **Solo** para el webhook de Stripe (concede el plan sin sesión de usuario). Nunca con prefijo `NEXT_PUBLIC_` |
 
 La clave secreta de Supabase solo la usa `src/app/api/stripe/webhook/route.ts`, que verifica la firma de Stripe antes de escribir. Ninguna otra parte de la web la lee.
@@ -33,7 +35,7 @@ La clave secreta de Supabase solo la usa `src/app/api/stripe/webhook/route.ts`, 
 ### Stripe (cobro sin intervención)
 
 1. Stripe → Developers → API keys: copia la clave secreta (modo test primero) a `STRIPE_SECRET_KEY`.
-2. Stripe → Developers → Webhooks → Add endpoint: `https://<tu-dominio>/api/stripe/webhook`, eventos `checkout.session.completed` y `charge.refunded`. Copia el "Signing secret" a `STRIPE_WEBHOOK_SECRET`.
+2. Stripe → Developers → Webhooks → Add endpoint: `https://<tu-dominio>/api/stripe/webhook`, eventos `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`, `charge.refunded`, `charge.dispute.created` y `charge.dispute.closed`. Copia el "Signing secret" a `STRIPE_WEBHOOK_SECRET`.
 3. Prueba con la tarjeta `4242 4242 4242 4242`: tras pagar, la cuenta (y sus atletas vinculados) debe ver el plan en **Mi plan**.
 4. Activa en Stripe los recibos por email y los datos fiscales de la empresa antes de pasar a modo real.
 
