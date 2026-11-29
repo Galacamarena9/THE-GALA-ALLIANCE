@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { PageHeader } from '@/components/ui';
 import Link from 'next/link';
 import { ArrowRight, BadgeCheck, Lock, ShieldCheck } from 'lucide-react';
 import { PublicFooter, PublicHeader } from '@/components/PublicShell';
@@ -7,12 +8,13 @@ import { ButtonLink, EmptyState, cx } from '@/components/ui';
 import { createClient } from '@/lib/supabase/server';
 import { isSupabaseConfigured } from '@/lib/env';
 import { BRAND, VERTICALS, VERTICAL_STATUS_LABEL, VERTICAL_TYPES, type VerticalKey } from '@/content/brand';
+import { publicMeta } from '@/lib/seo/page-meta';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = publicMeta({
   title: 'Oportunidades deportivas verificadas',
   description: 'Becas en EE. UU., pruebas en clubes, academias y showcases publicados por organizaciones verificadas, con coste neto y sello de confianza.',
-  alternates: { canonical: '/oportunidades' },
-};
+  path: '/oportunidades',
+});
 
 const SELECT =
   'id, title, type, division, location, deadline, annual_cost_usd, aid_amount_usd, status, description, financial_source, is_reviewed, updated_at, organizations!inner(name, verification_status, website, type)';
@@ -62,13 +64,8 @@ export default async function PublicOpportunitiesPage({ searchParams }: { search
       <PublicHeader />
       <main id="main-content" className="px-6 pb-24 pt-14">
         <div className="mx-auto max-w-7xl">
-          <header className="max-w-3xl">
-            <p className="mb-3 text-sm font-semibold text-brass">Marketplace · {BRAND.network}</p>
-            <h1 className="font-display text-5xl font-bold uppercase leading-[0.92] text-paper md:text-6xl">Oportunidades reales, de organizaciones verificadas</h1>
-            <p className="mt-4 text-base leading-relaxed text-muted">
-              Cada oportunidad muestra su organización, su sello de confianza y el coste neto cuando está documentado. Tu encaje explicado aparece al crear tu {BRAND.passport}.
-            </p>
-          </header>
+          <PageHeader kicker={`Marketplace · ${BRAND.network}`} title={<>Oportunidades reales, de <em>organizaciones verificadas</em></>} photo="/media/university-campus-sm.webp"
+            description={`Cada oportunidad muestra su organización, su sello de confianza y el coste neto cuando está documentado. Tu encaje explicado aparece al crear tu ${BRAND.passport}.`} />
 
           <nav aria-label="Tipos de oportunidad" className="mt-8 flex flex-wrap gap-2">
             {[{ key: null, name: 'Todas' }, ...VERTICALS].map((v) => {

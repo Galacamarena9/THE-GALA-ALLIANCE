@@ -96,7 +96,7 @@ function AttentionRow({ i, today, lead }: { i: AttentionItem; today: string; lea
   );
 }
 
-/** Pipeline en 6 fases; cada fase lleva al tablero de procesos. */
+/** Pipeline en las 5 fases visibles (CASE_PHASES); cada fase lleva al tablero de procesos. */
 export function PipelineStrip({ stages, className }: { stages: { id: string; label: string; count: number }[]; className?: string }) {
   const max = Math.max(1, ...stages.map((s) => s.count));
   const total = stages.reduce((n, s) => n + s.count, 0);
@@ -135,7 +135,7 @@ export function AthletesPreview({ rows, total, today, className }: { rows: Athle
         <h2 id="ath-h" className="font-display text-xl text-paper">Mis atletas</h2>
         <Link href="/app/portfolio" className="inline-flex items-center gap-1 text-sm font-semibold text-brass hover:underline">Ver los {total} <ArrowRight className="h-4 w-4" aria-hidden /></Link>
       </div>
-      <table className="w-full text-left text-sm">
+      <table className="data-table w-full text-left text-sm">
         <caption className="sr-only">Tus atletas representados, primero los que necesitan atención</caption>
         <thead className="hidden text-xs text-muted lg:table-header-group">
           <tr className="border-b border-line">

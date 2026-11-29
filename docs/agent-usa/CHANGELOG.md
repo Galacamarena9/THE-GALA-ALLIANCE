@@ -79,6 +79,39 @@ Cambios (rama `fix/agente-flujos`):
 Pruebas: unit 306/306; RLS 455/455 (nueva: marcas de lectura); tsc OK; build OK.
 Pendiente de Gala (L5): claves Stripe live; si quiere envío real de invitaciones por email (Resend) y que reclamar la invitación acepte la representación.
 
+## [QA web · mensaje] 2026-11-27 · Marketing honesto, una propuesta por audiencia y un solo vocabulario de fases
+
+### Hecho
+- **Afirmaciones sin respaldo fuera** (QA web #10/#14/#15): /inversores sin «Opera sola… coste marginal tiende a cero»,
+  sin «Un LinkedIn del deporte», sin «Pagos automáticos integrados» ni «Ingresos desde el primer día con Stripe»
+  (el cobro online depende de los textos legales), sin «efecto red» ni «IA sin coste humano». La automatización que se
+  cita es la que existe en `20261113000800_autonomous_operations.sql`. La cifra NCAA de la portada enlaza a su fuente.
+- **Agencias = cliente**: /inversores y /para/familias ya no culpan a «agencias que cobran miles de euros»; la tesis es
+  «el sistema de trabajo de las agencias que llevan talento europeo a la NCAA» y el modelo dice «La agencia paga».
+- **Una página y un CTA por audiencia** (`src/content/audiences.ts`): /para/agentes, atletas, familias, **clubes** (nueva),
+  universidades, coaches y marcas, cada una con su alta con rol, su línea de precio y su CTA en el pie. Cabecera, pie,
+  menú móvil y sitemap usan esa lista (agencias primero). Portada: el botón destacado del hero es «Soy agencia».
+- **Demo y fixtures**: solo deportes del piloto (baloncesto, fútbol, tenis); Sofía Martín pasa de voleibol a fútbol.
+- **Fases**: canónico `CASE_PHASES` en `src/lib/domain/agency-cases.ts` (5 fases visibles); los 13 valores de
+  `CASE_STAGES` son «pasos» internos. `PIPELINE_BUCKETS` reutiliza `CASE_PHASES`. Precios, tablero, ficha 360, ficha del
+  proceso, formulario (pasos agrupados por fase) y vista del atleta dicen lo mismo. Sin cambios de BD.
+- **SEO**: `publicMeta()` (`src/lib/seo/page-meta.ts`) da title, description, canonical y og/twitter únicos con imagen y
+  alt a todas las páginas públicas; 404 con su título.
+- e2e nuevo `e2e/web-mensaje.spec.ts`; smoke incluye /para/clubes y /demo/agente.
+
+## [Diseño «Estadio» en todas las pantallas] 2026-11-27 · Bandas verdes con foto, fichas de cifras y tablas claras
+
+### Hecho
+- **Acceso** (/login, /signup, /forgot-password): en escritorio, panel «Estadio» con foto propia, titular de marca y chips; en móvil, igual que antes.
+- **Webs públicas**: /para/*, /precios, /oportunidades, /guia y /calculadora abren con la banda verde con foto (`PageHeader`).
+- **Passport y ficha pública**: sin negros fijos (#0a0a0c, #121216): tiles con tokens (`bg-surface`, `text-night`), cabecera con foto de estadio y la cifra principal destacada en flúor. `.passport` pasa a degradado verde (tarjeta del command center).
+- **Ficha 360**: cabecera en banda «Estadio» (`.stadium-open` para no recortar el menú «Más»).
+- **Fichas de cifras** (`.stat-tile`, `.is-hero`): uso del plan, difusión y trials (confirmados en verde con número flúor).
+- **Tablas**: clase `.data-table` (cabecera verde suave en mayúsculas) en las tablas de la app y la calculadora.
+- **Estados vacíos**: `EmptyState` con franja de foto propia y acción clara (afecta a todas las pantallas que lo usan).
+- **Bandeja/conversación**, **coste real**, **bienvenida de familia**, **alta (onboarding)**, **respuesta a la difusión** y **protección de menores** con bandas y tarjetas sin borde.
+- Sin migraciones ni cambios de lógica; solo fotos de `/public/media`. Comparativa: `/tmp/qa/diseno/comparativa.html`.
+
 ## [QA web-admin] 2026-11-26 · Menú móvil, MFA en todo el admin, dominio de organizaciones y camino de compra de agencias
 
 ### Hecho
@@ -174,6 +207,18 @@ Pendiente de Gala / compliance: validar con el abogado NCAA la regla tryout y la
 
 ### Pruebas ejecutadas
 - RLS 475/475 (7 nuevas FT-1…FT-7), unit 334/334, tsc, next build, e2e family + smoke (239 + 20 + 9 OK).
+
+## [QA coach-club] 2026-11-27 · Encontrar talento rápido: buscador pro, búsquedas guardadas, comparar con valores, un solo buscador y listas, organización pública
+Origen: QA coach NCAA / club europeo (`/tmp/qa/coach-club.md`, hallazgos 7, 9, 11, 12, 14 y 15). GALA MONSTER OS: 05 Engineering, revisa 06 QA. Riesgo L3 (fuera de producción); migración aditiva `20261227000100_coach_discover_pro.sql` (ROLLBACK en cabecera).
+Cambios (rama `feat/coach-club-pro`):
+- Discover (`/app/recruit/discover`): filtros de GPA mínimo (estimado 4.0), nivel de inglés (B1…C2), test de inglés, división objetivo, incorporación (Fall/Spring), «abierto a ofertas como las vuestras» y «contacto NCAA ya abierto»; orden por encaje (con necesidad), promoción o actividad reciente. Promoción −3…+5 (graduados europeos de 19-20). Badge «Contacto disponible / desde <fecha>» en cada tarjeta. Todo en `discover_athlete_ids` (security definer, lista cerrada, cada filtro solo sobre atletas que permiten filtrar ese bloque con `athlete_field_allows`; menores no filtrables por nota; nunca presupuesto familiar). El orden por encaje replica `needFit` en SQL con los permisos de «match».
+- Búsquedas guardadas: la tabla `org_saved_searches` (ya existía, RLS deny-by-default por organización) acepta las claves nuevas; «Guardar esta búsqueda» (privada o de staff) y tarjeta «Búsquedas guardadas» en Hoy del recruiting para relanzarlas. Sin emails.
+- Comparar: valores reales lado a lado (posición, promoción, altura, país, nivel, nota original + GPA est., inglés con test y nivel, ▶ highlight, estadísticas con ✓ de club, verificación), respetando `allow_compare`; `?org` respetado; tabla en escritorio y tarjetas en móvil.
+- Un solo buscador y un solo sistema de listas: para miembros de universidad/college/club/academia, `/app/discover` → `/app/recruit/discover` y `/app/lists` → `/app/recruit/shortlists` (agentes y marcas siguen igual). La ficha pública guarda en las shortlists del equipo. Las listas personales no se borran: se pueden copiar a una shortlist. «Listas personales» sale del menú de la organización.
+- `/organizaciones/[id]`: estilo Estadio (PageHeader) con tipo, división, conferencia, deportes, ubicación, descripción, apoyo internacional, oportunidades, verificación y CTA de staff, en ES/EN. Arreglo: la página daba 404 siempre porque pedía `org_status`, que anon no puede leer desde la fase 8; ahora usa `organization_is_public(id)`.
+- Actividad del panel: «Marta añadió una nota sobre Lucía» (quién y qué atleta).
+Pruebas: unit 335/335 (nuevo `recruit-search.test.ts`); RLS 474/474 (nuevas CC-1…CC-6); tsc OK; build OK; e2e `coach-club.spec.ts` 10/10 + navigation/smoke/discovery/phase4/phase9 299 OK.
+Pendiente de Gala (L5): emails/alertas de búsquedas guardadas; si «abierto a ofertas» debe usar también el estado «comprometido» del atleta (hoy no se expone a organizaciones).
 
 ## [Fase 8 auditoría] 2026-11-25 · Mínimo privilegio y pulido
 Origen: auditoría integral (hallazgos S7, U5–U8). GALA MONSTER OS: 05 Engineering, 06 QA, 03 Design consultado. Riesgo L4 (privilegios) en staging.
