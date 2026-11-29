@@ -12,7 +12,7 @@ export interface StatRow {
   team: string;
   competition: string;
   source: 'self_reported' | 'documented' | 'club_verified';
-  sport_stat_definitions: { code: string; label_es: string; unit: string | null; sort_order: number } | null;
+  sport_stat_definitions: { code: string; label_es: string; label_en?: string | null; unit: string | null; sort_order: number } | null;
 }
 
 /**
@@ -28,7 +28,7 @@ export async function loadPassport(athleteId: string) {
     supabase.from('athlete_academics').select('*').eq('athlete_id', athleteId).maybeSingle(),
     supabase
       .from('athlete_statistics')
-      .select('id, season, value, source, team, competition, sport_stat_definitions(code, label_es, unit, sort_order)')
+      .select('id, season, value, source, team, competition, sport_stat_definitions(code, label_es, label_en, unit, sort_order)')
       .eq('athlete_id', athleteId)
       .order('season', { ascending: false }),
     supabase.from('athlete_languages').select('language_code, level').eq('athlete_id', athleteId),

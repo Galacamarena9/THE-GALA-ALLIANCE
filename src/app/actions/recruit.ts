@@ -1,7 +1,6 @@
 'use server';
 
 import { getLocale } from '@/lib/i18n/server';
-import { getT } from '@/lib/i18n/server-t';
 import { must } from '@/lib/supabase/must';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -12,6 +11,7 @@ import { logEvent } from '@/lib/events';
 import { ASSIGNABLE_ROLES, INTERNAL_STAGES } from '@/lib/domain/recruit';
 import { currentRecruitOrg } from '@/lib/data/recruit';
 import type { FormState } from './auth';
+import { localized } from '@/lib/i18n/action-text';
 
 /**
  * Acciones del portal de recruiting. La autorización real está en la base de datos (org_can + RLS + triggers);
@@ -48,7 +48,7 @@ const needSchema = z.object({
 export async function saveNeed(_prev: FormState, formData: FormData): Promise<FormState> {
   await requireSession();
   const p = needSchema.safeParse(Object.fromEntries(formData));
-  if (!p.success) return { error: 'Revisa el título (3-120 caracteres) y el deporte.' };
+  if (!p.success) return localized({ error: 'Revisa el título (3-120 caracteres) y el deporte.' });
   const d = p.data;
   const row = {
     organization_id: d.org, program_id: d.program_id, title: d.title, sport_id: d.sport_id,
@@ -60,10 +60,10 @@ export async function saveNeed(_prev: FormState, formData: FormData): Promise<Fo
   };
   const supabase = await createClient();
   const { error } = d.id ? await supabase.from('recruiting_needs').update(row).eq('id', d.id) : await supabase.from('recruiting_needs').insert(row);
-  if (error) return { error: friendly(error.message) };
+  if (error) return localized({ error: friendly(error.message) });
   if (!d.id) await logEvent('recruiting_need_created');
   refresh('/app/recruit/needs');
-  return { ok: true, message: 'Necesidad guardada (privada para tu staff)' };
+  return localized({ ok: true, message: 'Necesidad guardada (privada para tu staff)' });
 }
 export async function setNeedStatus(formData: FormData) {
   await requireSession();
@@ -77,31 +77,31 @@ export async function setNeedStatus(formData: FormData) {
 export async function createShortlist(_prev: FormState, formData: FormData): Promise<FormState> {
   const session = await requireSession();
   const p = z.object({ org: uuid, name: z.string().trim().min(2).max(80), visibility: z.enum(['private', 'shared', 'program', 'team']), program_id: optUuid, need_id: optUuid }).safeParse(Object.fromEntries(formData));
-  if (!p.success) return { error: 'Pon un nombre (2-80 caracteres).' };
-  if (p.data.visibility === 'program' && !p.data.program_id) return { error: 'Elige el programa para compartirla con su staff.' };
+  if (!p.success) return localized({ error: 'Pon un nombre (2-80 caracteres).' });
+  if (p.data.visibility === 'program' && !p.data.program_id) return localized({ error: 'Elige el programa para compartirla con su staff.' });
   const supabase = await createClient();
   const { error } = await supabase.from('org_shortlists').insert({ organization_id: p.data.org, name: p.data.name, visibility: p.data.visibility, program_id: p.data.program_id, need_id: p.data.need_id, owner_id: session.userId });
-  if (error) return { error: friendly(error.message) };
+  if (error) return localized({ error: friendly(error.message) });
   refresh('/app/recruit/shortlists', '/app/recruit/discover');
-  return { ok: true, message: 'Shortlist creada' };
+  return localized({ ok: true, message: 'Shortlist creada' });
 }
 
 /** Añadir a shortlist: confirma solo cuando el servidor lo ha guardado. Devuelve un resultado para la interfaz. */
 export async function addToShortlist(input: { list: string; athlete: string; fit?: number | null }) {
   await requireSession();
   const p = z.object({ list: uuid, athlete: uuid, fit: z.number().int().min(0).max(100).nullable().optional() }).safeParse(input);
-  if (!p.success) return { ok: false, message: 'Datos no válidos.' };
+  if (!p.success) return localized({ ok: false, message: 'Datos no válidos.' });
   const supabase = await createClient();
   const { data: list } = await supabase.from('org_shortlists').select('organization_id, name').eq('id', p.data.list).maybeSingle();
-  if (!list) return { ok: false, message: 'Shortlist no encontrada.' };
+  if (!list) return localized({ ok: false, message: 'Shortlist no encontrada.' });
   const { error } = await supabase.from('org_shortlist_members').insert({ shortlist_id: p.data.list, organization_id: list.organization_id, athlete_id: p.data.athlete, fit_at_add: p.data.fit ?? null });
   if (error) {
-    if (error.code === '23505') return { ok: true, message: `Ya estaba en ${list.name}`, already: true };
-    return { ok: false, message: friendly(error.message) };
+    if (error.code === '23505') return localized({ ok: true, message: `Ya estaba en ${list.name}`, already: true });
+    return localized({ ok: false, message: friendly(error.message) });
   }
   await logEvent('athlete_shortlisted');
   refresh(`/app/recruit/shortlists/${p.data.list}`, '/app/recruit/shortlists');
-  return { ok: true, message: `Añadido a ${list.name}` };
+  return localized({ ok: true, message: `Añadido a ${list.name}` });
 }
 
 export async function updateShortlistMember(formData: FormData) {
@@ -141,16 +141,16 @@ export async function archiveShortlist(formData: FormData) {
 export async function startRecruiting(_prev: FormState, formData: FormData): Promise<FormState> {
   await requireSession();
   const p = z.object({ org: uuid, athlete: uuid, need_id: optUuid, program_id: optUuid, opportunity_id: optUuid, confirm: z.literal('yes') }).safeParse(Object.fromEntries(formData));
-  if (!p.success) return { error: 'Confirma que quieres iniciar el proceso.' };
+  if (!p.success) return localized({ error: 'Confirma que quieres iniciar el proceso.' });
   const supabase = await createClient();
   const { data: existing } = await supabase.from('org_candidates').select('id, internal_stage, archived_at').eq('organization_id', p.data.org).eq('athlete_id', p.data.athlete).maybeSingle();
-  if (existing && !existing.archived_at && !['new', 'review', 'shortlisted'].includes(existing.internal_stage)) return { ok: true, message: 'Ya tenía un proceso activo: no se ha duplicado.' };
+  if (existing && !existing.archived_at && !['new', 'review', 'shortlisted'].includes(existing.internal_stage)) return localized({ ok: true, message: 'Ya tenía un proceso activo: no se ha duplicado.' });
   const row = { organization_id: p.data.org, athlete_id: p.data.athlete, need_id: p.data.need_id, program_id: p.data.program_id, opportunity_id: p.data.opportunity_id, internal_stage: 'active', source: 'shortlist', archived_at: null };
   const { error } = existing ? await supabase.from('org_candidates').update(row).eq('id', existing.id) : await supabase.from('org_candidates').insert(row);
-  if (error) return { error: friendly(error.message) };
+  if (error) return localized({ error: friendly(error.message) });
   await logEvent('candidate_stage_changed', { stage: 'active' });
   refresh('/app/recruit/candidates', `/app/recruit/candidates/${p.data.athlete}`);
-  return { ok: true, message: 'Proceso de recruiting creado. El atleta sigue en la shortlist.' };
+  return localized({ ok: true, message: 'Proceso de recruiting creado. El atleta sigue en la shortlist.' });
 }
 
 export async function addCandidate(formData: FormData) {
@@ -189,13 +189,13 @@ export async function bulkCandidates(formData: FormData) {
 export async function addOrgNote(_prev: FormState, formData: FormData): Promise<FormState> {
   const session = await requireSession();
   const p = z.object({ org: uuid, athlete: uuid, body: z.string().trim().min(1).max(2000) }).safeParse(Object.fromEntries(formData));
-  if (!p.success) return { error: 'Escribe la nota (máx. 2000 caracteres).' };
+  if (!p.success) return localized({ error: 'Escribe la nota (máx. 2000 caracteres).' });
   const supabase = await createClient();
   const { error } = await supabase.from('org_notes').insert({ organization_id: p.data.org, athlete_id: p.data.athlete, author_id: session.userId, body: p.data.body });
-  if (error) return { error: error.message.includes('unsafe_content') ? 'La nota no puede contener código ni enlaces ejecutables.' : friendly(error.message) };
+  if (error) return localized({ error: error.message.includes('unsafe_content') ? 'La nota no puede contener código ni enlaces ejecutables.' : friendly(error.message) });
   await logEvent('note_added');
   refresh(`/app/recruit/candidates/${p.data.athlete}`);
-  return { ok: true, message: 'Nota interna guardada' };
+  return localized({ ok: true, message: 'Nota interna guardada' });
 }
 export async function deleteOrgNote(formData: FormData) {
   await requireSession();
@@ -208,12 +208,12 @@ export async function deleteOrgNote(formData: FormData) {
 export async function addOrgTask(_prev: FormState, formData: FormData): Promise<FormState> {
   await requireSession();
   const p = z.object({ org: uuid, athlete: optUuid, title: z.string().trim().min(2).max(160), due_date: optDate, assignee: optUuid, priority: z.enum(['high', 'normal', 'low']).default('normal') }).safeParse(Object.fromEntries(formData));
-  if (!p.success) return { error: 'Escribe la tarea (2-160 caracteres).' };
+  if (!p.success) return localized({ error: 'Escribe la tarea (2-160 caracteres).' });
   const supabase = await createClient();
   const { error } = await supabase.from('org_tasks').insert({ organization_id: p.data.org, athlete_id: p.data.athlete, title: p.data.title, due_date: p.data.due_date, assignee_id: p.data.assignee, priority: p.data.priority });
-  if (error) return { error: friendly(error.message) };
+  if (error) return localized({ error: friendly(error.message) });
   refresh('/app/recruit/tasks', ...(p.data.athlete ? [`/app/recruit/candidates/${p.data.athlete}`] : []));
-  return { ok: true, message: 'Tarea creada' };
+  return localized({ ok: true, message: 'Tarea creada' });
 }
 export async function toggleOrgTask(formData: FormData) {
   await requireSession();
@@ -227,14 +227,14 @@ export async function toggleOrgTask(formData: FormData) {
 export async function requestInfo(_prev: FormState, formData: FormData): Promise<FormState> {
   const session = await requireSession();
   const p = z.object({ org: uuid, athlete: uuid, kind: z.enum(['full_game_video', 'transcript', 'english_certificate', 'statistic', 'document', 'other']), message: z.string().trim().min(10).max(1000) }).safeParse(Object.fromEntries(formData));
-  if (!p.success) return { error: 'Explica qué necesitas (10-1000 caracteres).' };
+  if (!p.success) return localized({ error: 'Explica qué necesitas (10-1000 caracteres).' });
   const supabase = await createClient();
   const { error } = await supabase.from('info_requests').insert({ organization_id: p.data.org, athlete_id: p.data.athlete, requested_by: session.userId, kind: p.data.kind, message: p.data.message });
-  if (error?.message.includes('ncaa_contact_window_closed')) return { error: (await getT())(NCAA_CLOSED) };
-  if (error) return { error: error.code === '23505' ? 'Ya hay una solicitud abierta de este tipo.' : friendly(error.message) };
+  if (error?.message.includes('ncaa_contact_window_closed')) return localized({ error: NCAA_CLOSED });
+  if (error) return localized({ error: error.code === '23505' ? 'Ya hay una solicitud abierta de este tipo.' : friendly(error.message) });
   await logEvent('document_requested', { kind: p.data.kind });
   refresh(`/app/recruit/candidates/${p.data.athlete}`);
-  return { ok: true, message: 'Solicitud enviada. El atleta (o su familia, si es menor) decide.' };
+  return localized({ ok: true, message: 'Solicitud enviada. El atleta (o su familia, si es menor) decide.' });
 }
 
 /** Abrir un documento compartido: comprueba la concesión vigente, lo registra y genera un enlace de 5 minutos. */
@@ -253,25 +253,25 @@ export async function recordOrgOffer(_prev: FormState, formData: FormData): Prom
   await requireSession();
   const num = z.union([z.literal(''), z.coerce.number().int().min(0).max(200000)]).optional().transform((v) => (v === '' || v == null ? null : v));
   const p = z.object({ candidate: uuid, athlete: uuid, annual_cost: num, aid: num, renewable: z.enum(['yes', 'no', 'unknown']), in_writing: z.string().optional(), deadline: optDate, type: z.enum(['athletic', 'academic', 'mixed', 'unknown']), confirm: z.literal('yes') }).safeParse(Object.fromEntries(formData));
-  if (!p.success) return { error: 'Revisa los importes y confirma la oferta.' };
+  if (!p.success) return localized({ error: 'Revisa los importes y confirma la oferta.' });
   const supabase = await createClient();
   const { error } = await supabase.rpc('org_record_offer', { p_candidate: p.data.candidate, p_annual_cost: p.data.annual_cost, p_aid: p.data.aid, p_renewable: p.data.renewable, p_in_writing: p.data.in_writing === 'on', p_deadline: p.data.deadline, p_type: p.data.type });
-  if (error) return { error: error.message.includes('aid_above_cost') ? 'La ayuda no puede superar el coste.' : friendly(error.message) };
+  if (error) return localized({ error: error.message.includes('aid_above_cost') ? 'La ayuda no puede superar el coste.' : friendly(error.message) });
   await logEvent('offer_created');
   refresh(`/app/recruit/candidates/${p.data.athlete}`);
-  return { ok: true, message: 'Oferta registrada y comunicada al atleta en Gala.' };
+  return localized({ ok: true, message: 'Oferta registrada y comunicada al atleta en Gala.' });
 }
 
 /* ------------------------------------------------------------------ Equipo y programas */
 export async function saveProgram(_prev: FormState, formData: FormData): Promise<FormState> {
   await requireSession();
   const p = z.object({ org: uuid, sport_id: z.string().min(2).max(40), gender: z.enum(['women', 'men', 'coed']), name: z.string().trim().min(2).max(120) }).safeParse(Object.fromEntries(formData));
-  if (!p.success) return { error: 'Revisa el nombre del programa.' };
+  if (!p.success) return localized({ error: 'Revisa el nombre del programa.' });
   const supabase = await createClient();
   const { error } = await supabase.from('org_programs').insert({ organization_id: p.data.org, sport_id: p.data.sport_id, gender: p.data.gender, name: p.data.name });
-  if (error) return { error: error.code === '23505' ? 'Ya existe ese programa.' : friendly(error.message) };
+  if (error) return localized({ error: error.code === '23505' ? 'Ya existe ese programa.' : friendly(error.message) });
   revalidatePath('/app/organization');
-  return { ok: true, message: 'Programa creado' };
+  return localized({ ok: true, message: 'Programa creado' });
 }
 
 export async function updateMember(formData: FormData) {
@@ -324,9 +324,9 @@ export async function loadQuickView(input: { org: string; athlete: string }): Pr
   const english = (await getLocale()) === 'en';
   const session = await requireSession();
   const p = z.object({ org: uuid, athlete: uuid }).safeParse(input);
-  if (!p.success) return { ok: false, message: 'Datos no válidos.' };
+  if (!p.success) return localized({ ok: false, message: 'Datos no válidos.' });
   const { org } = await currentRecruitOrg(session.userId, p.data.org);
-  if (!org || !org.caps.has('discover')) return { ok: false, message: 'Tu acceso ya no permite ver este perfil.' };
+  if (!org || !org.caps.has('discover')) return localized({ ok: false, message: 'Tu acceso ya no permite ver este perfil.' });
   const supabase = await createClient();
   const [{ data: minor }, { data: acad }, { data: stats }, { data: videos }, { data: cand }] = await Promise.all([
     supabase.rpc('viewer_is_minor', { p_user: p.data.athlete }),
@@ -355,17 +355,17 @@ export type PromoteResult = { ok: boolean; message: string; existed?: boolean };
 export async function promoteFromShortlist(input: { list: string; athlete: string; need?: string; opportunity?: string }): Promise<PromoteResult> {
   await requireSession();
   const p = z.object({ list: uuid, athlete: uuid, need: uuid.optional(), opportunity: uuid.optional() }).safeParse(input);
-  if (!p.success) return { ok: false, message: 'Datos no válidos.' };
+  if (!p.success) return localized({ ok: false, message: 'Datos no válidos.' });
   const supabase = await createClient();
   const { data: list } = await supabase.from('org_shortlists').select('organization_id').eq('id', p.data.list).maybeSingle();
-  if (!list) return { ok: false, message: 'Shortlist no encontrada.' };
+  if (!list) return localized({ ok: false, message: 'Shortlist no encontrada.' });
   const { data: before } = await supabase.from('org_candidates').select('internal_stage, archived_at').eq('organization_id', list.organization_id).eq('athlete_id', p.data.athlete).maybeSingle();
   const existed = !!before && !before.archived_at && !['new', 'review', 'priority_review', 'shortlisted', 'closed'].includes(before.internal_stage as string);
   const { error } = await supabase.rpc('shortlist_promote', { p_list: p.data.list, p_athlete: p.data.athlete, p_need: p.data.need ?? null, p_opportunity: p.data.opportunity ?? null });
-  if (error) return { ok: false, message: friendly(error.message) };
+  if (error) return localized({ ok: false, message: friendly(error.message) });
   await logEvent('athlete_promoted_to_pipeline');
   refresh(`/app/recruit/shortlists/${p.data.list}`, '/app/recruit/candidates');
-  return { ok: true, existed, message: existed ? 'Ya tenía un proceso activo: no se ha duplicado.' : 'Proceso de recruiting creado. El atleta sigue en la shortlist.' };
+  return localized({ ok: true, existed, message: existed ? 'Ya tenía un proceso activo: no se ha duplicado.' : 'Proceso de recruiting creado. El atleta sigue en la shortlist.' });
 }
 
 /** Compartir una shortlist con una persona del staff (o revocar). La BD comprueba que sea miembro con acceso a shortlists. */
@@ -384,19 +384,19 @@ export async function shareShortlist(formData: FormData) {
 export async function assignWithTask(input: { list: string; athlete: string; assignee: string | null; task?: string; due?: string }): Promise<{ ok: boolean; message: string }> {
   await requireSession();
   const p = z.object({ list: uuid, athlete: uuid, assignee: uuid.nullable(), task: z.string().trim().max(160).optional(), due: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().or(z.literal('')) }).safeParse(input);
-  if (!p.success) return { ok: false, message: 'Datos no válidos.' };
+  if (!p.success) return localized({ ok: false, message: 'Datos no válidos.' });
   const supabase = await createClient();
   const { data: list } = await supabase.from('org_shortlists').select('organization_id').eq('id', p.data.list).maybeSingle();
-  if (!list) return { ok: false, message: 'Shortlist no encontrada.' };
+  if (!list) return localized({ ok: false, message: 'Shortlist no encontrada.' });
   const { error } = await supabase.from('org_shortlist_members').update({ assigned_to: p.data.assignee }).eq('shortlist_id', p.data.list).eq('athlete_id', p.data.athlete);
-  if (error) return { ok: false, message: friendly(error.message) };
+  if (error) return localized({ ok: false, message: friendly(error.message) });
   if (p.data.task && p.data.task.length >= 2) {
     const { error: te } = await supabase.from('org_tasks').insert({ organization_id: list.organization_id, athlete_id: p.data.athlete, shortlist_id: p.data.list, title: p.data.task, due_date: p.data.due || null, assignee_id: p.data.assignee });
-    if (te) return { ok: false, message: 'Asignado, pero la tarea no se ha podido crear.' };
+    if (te) return localized({ ok: false, message: 'Asignado, pero la tarea no se ha podido crear.' });
   }
   if (p.data.assignee) await logEvent('candidate_assigned');
   refresh(`/app/recruit/shortlists/${p.data.list}`, '/app/recruit/tasks');
-  return { ok: true, message: p.data.assignee ? 'Asignado' : 'Asignación quitada' };
+  return localized({ ok: true, message: p.data.assignee ? 'Asignado' : 'Asignación quitada' });
 }
 
 /* ------------------------------------------------------------------ Modo scout (móvil): nota y asignación sin salir de Discovery */
@@ -404,24 +404,24 @@ export async function assignWithTask(input: { list: string; athlete: string; ass
 export async function quickNote(input: { org: string; athlete: string; body: string }): Promise<{ ok: boolean; message: string }> {
   const session = await requireSession();
   const p = z.object({ org: uuid, athlete: uuid, body: z.string().trim().min(1).max(2000) }).safeParse(input);
-  if (!p.success) return { ok: false, message: 'Escribe la nota (máx. 2000 caracteres).' };
+  if (!p.success) return localized({ ok: false, message: 'Escribe la nota (máx. 2000 caracteres).' });
   const supabase = await createClient();
   const { error } = await supabase.from('org_notes').insert({ organization_id: p.data.org, athlete_id: p.data.athlete, author_id: session.userId, body: p.data.body });
-  if (error) return { ok: false, message: error.message.includes('unsafe_content') ? 'La nota no puede contener código ni enlaces ejecutables.' : friendly(error.message) };
+  if (error) return localized({ ok: false, message: error.message.includes('unsafe_content') ? 'La nota no puede contener código ni enlaces ejecutables.' : friendly(error.message) });
   await logEvent('scout_note_added');
   refresh(`/app/recruit/candidates/${p.data.athlete}`);
-  return { ok: true, message: 'Nota guardada' };
+  return localized({ ok: true, message: 'Nota guardada' });
 }
 
 /** Asignar un atleta a un miembro del staff con una tarea (p. ej. «Revisar partido completo» para el viernes). */
 export async function quickAssign(input: { org: string; athlete: string; assignee: string; task: string; due?: string }): Promise<{ ok: boolean; message: string }> {
   await requireSession();
   const p = z.object({ org: uuid, athlete: uuid, assignee: uuid, task: z.string().trim().min(2).max(160), due: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().or(z.literal('')) }).safeParse(input);
-  if (!p.success) return { ok: false, message: 'Elige a quién y escribe la tarea.' };
+  if (!p.success) return localized({ ok: false, message: 'Elige a quién y escribe la tarea.' });
   const supabase = await createClient();
   const { error } = await supabase.from('org_tasks').insert({ organization_id: p.data.org, athlete_id: p.data.athlete, title: p.data.task, due_date: p.data.due || null, assignee_id: p.data.assignee });
-  if (error) return { ok: false, message: friendly(error.message) };
+  if (error) return localized({ ok: false, message: friendly(error.message) });
   await logEvent('candidate_assigned');
   refresh('/app/recruit/tasks', `/app/recruit/candidates/${p.data.athlete}`);
-  return { ok: true, message: 'Asignado' };
+  return localized({ ok: true, message: 'Asignado' });
 }

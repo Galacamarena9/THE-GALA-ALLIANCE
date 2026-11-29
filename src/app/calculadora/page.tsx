@@ -2,23 +2,27 @@ import type { Metadata } from 'next';
 import { PageHeader } from '@/components/ui';
 import { NetCostCalculator } from '@/components/NetCostCalculator';
 import { PublicFooter, PublicHeader } from '@/components/PublicShell';
+import { I18nProvider } from '@/lib/i18n/client';
+import { getT } from '@/lib/i18n/server-t';
 import { publicMeta } from '@/lib/seo/page-meta';
 
-export const metadata: Metadata = publicMeta({
-  title: 'Calculadora de becas deportivas',
-  description: 'Calcula el coste neto real de estudiar y competir en EE. UU. y compara hasta 5 ofertas.',
-  path: '/calculadora',
-});
+export async function generateMetadata(): Promise<Metadata> {
+  const tx = await getT();
+  return publicMeta({ title: tx('Calculadora de becas deportivas'), description: tx('Calcula el coste neto real de estudiar y competir en EE. UU. y compara hasta 5 ofertas.'), path: '/calculadora', locale: tx.locale });
+}
 
-export default function PublicCalculator() {
+export default async function PublicCalculator() {
+  const tx = await getT();
   return (
-    <>
-      <PublicHeader />
+    <I18nProvider locale={tx.locale}>
+    <div lang={tx.locale}>
+      <PublicHeader locale={tx.locale} />
       <main id="main-content" className="mx-auto max-w-6xl px-5 py-14 sm:px-8">
-        <PageHeader kicker="Calculadora · gratis, sin registro" title={<>¿Cuánto vais a pagar <em>de verdad?</em></>} photo="/media/founder-entrance-sm.webp" />
+        <PageHeader kicker={tx('Calculadora · gratis, sin registro')} title={<>{tx('¿Cuánto vais a pagar')} <em>{tx('de verdad?')}</em></>} photo="/media/founder-entrance-sm.webp" />
         <NetCostCalculator />
       </main>
-      <PublicFooter />
-    </>
+      <PublicFooter locale={tx.locale} />
+    </div>
+    </I18nProvider>
   );
 }

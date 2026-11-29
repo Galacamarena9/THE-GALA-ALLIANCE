@@ -12,13 +12,13 @@ export async function athletePhotoUrl(path: string | null | undefined) {
 }
 
 /** Datos de VIEW PASSPORT con el cliente del visitante: lo que la RLS no permite, no llega. */
-export async function loadPassportView(athleteId: string): Promise<{ data: PassportViewData; passport: Awaited<ReturnType<typeof loadPassport>> } | null> {
+export async function loadPassportView(athleteId: string, locale: 'es' | 'en' = 'es'): Promise<{ data: PassportViewData; passport: Awaited<ReturnType<typeof loadPassport>> } | null> {
   const supabase = await createClient();
   const passport = await loadPassport(athleteId);
   if (!passport.profile) return null;
   const p = passport.profile;
   const [catalog, { data: recs }, { data: age }] = await Promise.all([
-    loadCatalog(),
+    loadCatalog(locale),
     supabase.from('club_recommendations').select('id, body, organizations(name, verification_status)').eq('athlete_id', athleteId).eq('status', 'published').limit(4),
     supabase.rpc('athlete_age', { p_athlete: athleteId }),
   ]);

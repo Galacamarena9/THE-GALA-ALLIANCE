@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
 import { requireSession } from '@/lib/session';
 import type { FormState } from './auth';
+import { localized } from '@/lib/i18n/action-text';
 import { getT } from '@/lib/i18n/server-t';
 
 const ERRORS: Record<string, string> = {
@@ -25,16 +26,16 @@ export async function requestContact(_prev: FormState, formData: FormData): Prom
   const parsed = z
     .object({ organization_id: z.string().uuid(), athlete_id: z.string().uuid(), message: z.string().trim().min(20, 'Mínimo 20 caracteres').max(1500) })
     .safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  if (!parsed.success) return localized({ error: parsed.error.issues[0]?.message });
   const supabase = await createClient();
   const { error } = await supabase.from('contact_requests').insert({ ...parsed.data, requested_by: session.userId });
   if (error) {
-    if (error.code === '23505') return { error: 'Ya tienes una solicitud abierta con este atleta.' };
-    return { error: friendly(error.message, 'No se ha podido enviar la solicitud.') };
+    if (error.code === '23505') return localized({ error: 'Ya tienes una solicitud abierta con este atleta.' });
+    return localized({ error: friendly(error.message, 'No se ha podido enviar la solicitud.') });
   }
   await logEvent('contact_requested');
   revalidatePath('/app/inbox');
-  return { ok: true, message: 'Solicitud enviada. El atleta (y su familia si es menor) decidirá si acepta.' };
+  return localized({ ok: true, message: 'Solicitud enviada. El atleta (y su familia si es menor) decidirá si acepta.' });
 }
 
 export async function respondContact(formData: FormData) {
@@ -53,13 +54,10 @@ export async function respondContact(formData: FormData) {
 export async function sendMessage(_prev: FormState, formData: FormData): Promise<FormState> {
   await requireSession();
   const parsed = z.object({ request_id: z.string().uuid(), body: z.string().trim().min(1).max(2000) }).safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { error: 'Mensaje no válido.' };
+  if (!parsed.success) return localized({ error: 'Mensaje no válido.' });
   const supabase = await createClient();
   const { error } = await supabase.from('contact_messages').insert(parsed.data);
-  if (error) {
-    const tx = await getT();
-    return { error: tx(friendly(error.message, 'No se ha podido enviar el mensaje.')) };
-  }
+  if (error) return localized({ error: friendly(error.message, 'No se ha podido enviar el mensaje.') });
   revalidatePath(`/app/inbox/${parsed.data.request_id}`);
   return { ok: true };
 }
@@ -96,11 +94,11 @@ export async function reportContent(_prev: FormState, formData: FormData): Promi
   const parsed = z
     .object({ entity_type: z.enum(ENTITIES), entity_id: z.string().uuid(), reason: z.enum(REASONS), details: z.string().trim().max(2000).optional() })
     .safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { error: 'Denuncia no válida.' };
+  if (!parsed.success) return localized({ error: 'Denuncia no válida.' });
   const supabase = await createClient();
   const { error } = await supabase.from('content_reports').insert({ ...parsed.data, details: parsed.data.details || null });
-  if (error) return { error: 'No se ha podido enviar la denuncia.' };
-  return { ok: true, message: 'Gracias. Nuestro equipo la revisará; las de seguridad infantil tienen prioridad máxima.' };
+  if (error) return localized({ error: 'No se ha podido enviar la denuncia.' });
+  return localized({ ok: true, message: 'Gracias. Nuestro equipo la revisará; las de seguridad infantil tienen prioridad máxima.' });
 }
 
 /**

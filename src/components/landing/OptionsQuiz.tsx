@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, ArrowRight, CheckCircle2, RotateCcw, Sparkles } from 'lucide-react';
+import { useT } from '@/lib/i18n/client';
 
 type Answers = { level?: number; grades?: number; english?: number; budget?: number };
 
@@ -40,6 +41,7 @@ function result(a: Required<Answers>) {
 }
 
 export function OptionsQuiz() {
+  const tx = useT();
   const [step, setStep] = useState(0);
   const [a, setA] = useState<Answers>({});
   const done = step >= QUESTIONS.length;
@@ -57,8 +59,8 @@ export function OptionsQuiz() {
 
       {!done ? (
         <div key={step} className="animate-fade-in-up relative">
-          <p className="text-[13px] font-semibold text-brass">Pregunta {step + 1} de {QUESTIONS.length}</p>
-          <h3 className="mt-2 text-xl font-bold text-paper sm:text-2xl">{q.q}</h3>
+          <p className="text-[13px] font-semibold text-brass">{tx(`Pregunta ${step + 1} de ${QUESTIONS.length}`)}</p>
+          <h3 className="mt-2 text-xl font-bold text-paper sm:text-2xl">{tx(q.q)}</h3>
           <div className="mt-5 grid gap-2.5 sm:grid-cols-2">
             {q.options.map(([label, v]) => (
               <button
@@ -67,52 +69,52 @@ export function OptionsQuiz() {
                 onClick={() => { setA((prev) => ({ ...prev, [q.key]: v })); setStep((s) => s + 1); }}
                 className={`rounded-xl border px-4 py-3.5 text-left text-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-brass/60 hover:bg-brass/5 ${a[q.key] === v ? 'border-brass bg-brass/10 text-paper' : 'border-line bg-ink/40 text-paper'}`}
               >
-                {label}
+                {tx(label)}
               </button>
             ))}
           </div>
           {step > 0 && (
-            <button type="button" onClick={() => setStep((s) => s - 1)} className="mt-5 inline-flex items-center gap-1.5 text-xs text-faint hover:text-paper"><ArrowLeft className="h-3.5 w-3.5" aria-hidden />Atrás</button>
+            <button type="button" onClick={() => setStep((s) => s - 1)} className="mt-5 inline-flex items-center gap-1.5 text-xs text-faint hover:text-paper"><ArrowLeft className="h-3.5 w-3.5" aria-hidden />{tx('Atrás')}</button>
           )}
         </div>
       ) : r && (
         <div className="animate-fade-in-up relative" aria-live="polite">
-          <p className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-ok"><Sparkles className="h-3.5 w-3.5" aria-hidden />Tu resultado</p>
-          <h3 className="mt-2 text-2xl font-bold text-paper sm:text-3xl">{r.headline}</h3>
+          <p className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-ok"><Sparkles className="h-3.5 w-3.5" aria-hidden />{tx('Tu resultado')}</p>
+          <h3 className="mt-2 text-2xl font-bold text-paper sm:text-3xl">{tx(r.headline)}</h3>
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
             <div className="rounded-2xl border border-line bg-ink/40 p-4">
-              <p className="mb-2 text-xs font-semibold text-paper">Dónde encajarías</p>
-              <ul className="space-y-1.5">{r.fits.map((f) => <li key={f} className="flex items-start gap-2 text-sm text-muted"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-ok" aria-hidden />{f}</li>)}</ul>
+              <p className="mb-2 text-xs font-semibold text-paper">{tx('Dónde encajarías')}</p>
+              <ul className="space-y-1.5">{r.fits.map((f) => <li key={f} className="flex items-start gap-2 text-sm text-muted"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-ok" aria-hidden />{tx(f)}</li>)}</ul>
             </div>
             <div className="rounded-2xl border border-line bg-ink/40 p-4">
-              <p className="mb-2 text-xs font-semibold text-paper">Qué te haría subir de nivel</p>
-              <ul className="space-y-1.5">{r.gaps.map((g) => <li key={g} className="flex items-start gap-2 text-sm text-muted"><ArrowRight className="mt-0.5 h-4 w-4 shrink-0 text-brass" aria-hidden />{g}</li>)}</ul>
+              <p className="mb-2 text-xs font-semibold text-paper">{tx('Qué te haría subir de nivel')}</p>
+              <ul className="space-y-1.5">{r.gaps.map((g) => <li key={g} className="flex items-start gap-2 text-sm text-muted"><ArrowRight className="mt-0.5 h-4 w-4 shrink-0 text-brass" aria-hidden />{tx(g)}</li>)}</ul>
             </div>
           </div>
           <div className="mt-5 rounded-2xl border border-line bg-ink/40 p-4">
-            <p className="mb-3 text-xs font-semibold text-paper">Tu roadmap de recruiting</p>
-            <ol className="flex gap-1 overflow-x-auto pb-1" aria-label="Etapas del recorrido" tabIndex={0}>
+            <p className="mb-3 text-xs font-semibold text-paper">{tx('Tu roadmap de recruiting')}</p>
+            <ol className="flex gap-1 overflow-x-auto pb-1" aria-label={tx('Etapas del recorrido')} tabIndex={0}>
               {STAGES.map((st, i) => {
                 const prio = r.priority.has(st);
                 return (
                   <li key={st} className="min-w-[4.75rem] flex-1" aria-current={i === 0 ? 'step' : undefined}>
                     <span className={`block h-1.5 rounded-full ${i === 0 ? 'bg-brass' : prio ? 'bg-warn' : 'bg-line-strong'}`} aria-hidden />
-                    <span className={`mt-1.5 block text-xs ${i === 0 ? 'font-semibold text-brass' : 'text-muted'}`}>{st}</span>
-                    {i === 0 && <span className="block text-[11px] text-faint">Estás aquí</span>}
-                    {prio && <span className="block text-[11px] font-semibold text-warn">Prioridad</span>}
+                    <span className={`mt-1.5 block text-xs ${i === 0 ? 'font-semibold text-brass' : 'text-muted'}`}>{tx(st)}</span>
+                    {i === 0 && <span className="block text-[11px] text-faint">{tx('Estás aquí')}</span>}
+                    {prio && <span className="block text-[11px] font-semibold text-warn">{tx('Prioridad')}</span>}
                   </li>
                 );
               })}
             </ol>
-            <p className="mt-2 text-xs text-faint">Todo el mundo empieza en Identidad: tu Passport. Las etapas marcadas como prioridad salen de tus respuestas.</p>
+            <p className="mt-2 text-xs text-faint">{tx('Todo el mundo empieza en Identidad: tu Passport. Las etapas marcadas como prioridad salen de tus respuestas.')}</p>
           </div>
           <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
             <Link href="/signup?role=athlete" className="btn-shine group inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-brass px-7 text-sm font-bold text-ink shadow-[var(--shadow-gold)] transition-all hover:scale-[1.02]">
-              Guardar mi roadmap en un Passport <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden />
+              {tx('Guardar mi roadmap en un Passport')} <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden />
             </Link>
-            <button type="button" onClick={() => { setStep(0); setA({}); }} className="inline-flex items-center gap-1.5 text-sm text-muted hover:text-paper"><RotateCcw className="h-4 w-4" aria-hidden />Repetir</button>
+            <button type="button" onClick={() => { setStep(0); setA({}); }} className="inline-flex items-center gap-1.5 text-sm text-muted hover:text-paper"><RotateCcw className="h-4 w-4" aria-hidden />{tx('Repetir')}</button>
           </div>
-          <p className="mt-4 text-xs text-faint">Resultado orientativo, no una evaluación profesional ni una promesa de beca. La NCAA División III no da becas deportivas, pero sí ayudas académicas.</p>
+          <p className="mt-4 text-xs text-faint">{tx('Resultado orientativo, no una evaluación profesional ni una promesa de beca. La NCAA División III no da becas deportivas, pero sí ayudas académicas.')}</p>
         </div>
       )}
     </div>

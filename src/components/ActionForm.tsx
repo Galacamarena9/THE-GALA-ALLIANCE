@@ -3,6 +3,7 @@
 import { useActionState, type ReactNode } from 'react';
 import type { FormState } from '@/app/actions/auth';
 import { Notice } from '@/components/ui';
+import { useT } from '@/lib/i18n/client';
 
 /**
  * Formulario genérico sobre una Server Action que devuelve FormState.
@@ -19,13 +20,16 @@ export function ActionForm({
   className?: string;
 }) {
   const [state, formAction] = useActionState<FormState, FormData>(action, undefined);
+  // Los avisos llegan en castellano (o ya traducidos): en inglés se traducen si están en el diccionario.
+  const tx = useT();
+  const fieldErrors = Object.fromEntries(Object.entries(state?.fieldErrors ?? {}).map(([k, v]) => [k, tx(v)]));
   return (
     <form action={formAction} className={className}>
-      {state?.error && <div className="mb-4"><Notice tone="danger">{state.error}</Notice></div>}
-      {children(state?.fieldErrors ?? {})}
+      {state?.error && <div className="mb-4"><Notice tone="danger">{tx(state.error)}</Notice></div>}
+      {children(fieldErrors)}
       {state?.ok && state.message && (
         <p className="stamp-in mt-3 inline-block rounded border border-ok/50 px-2 py-0.5 text-xs font-medium text-ok" role="status">
-          ✓ {state.message}
+          ✓ {tx(state.message)}
         </p>
       )}
     </form>

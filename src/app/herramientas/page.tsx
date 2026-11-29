@@ -5,13 +5,15 @@ import {
 } from 'lucide-react';
 import { PublicFooter, PublicHeader } from '@/components/PublicShell';
 import { BRAND } from '@/content/brand';
+import { I18nProvider } from '@/lib/i18n/client';
+import { getT } from '@/lib/i18n/server-t';
+import type { T } from '@/lib/i18n/t';
 import { publicMeta } from '@/lib/seo/page-meta';
 
-export const metadata: Metadata = publicMeta({
-  title: 'Herramientas gratuitas de recruiting deportivo',
-  description: 'Test de opciones, calculadora del coste real de una beca, guía oficial del proceso y explorador de oportunidades. Gratis y sin registro.',
-  path: '/herramientas',
-});
+export async function generateMetadata(): Promise<Metadata> {
+  const tx = await getT();
+  return publicMeta({ title: tx('Herramientas gratuitas de recruiting deportivo'), description: tx('Test de opciones, calculadora del coste real de una beca, guía oficial del proceso y explorador de oportunidades. Gratis y sin registro.'), path: '/herramientas', locale: tx.locale });
+}
 
 /**
  * Hub de herramientas. Regla: solo herramientas que EXISTEN y funcionan hoy.
@@ -36,54 +38,57 @@ const WITH_PASSPORT: Tool[] = [
   { Icon: FileText, name: 'CV deportivo', question: '¿Qué le envío a un coach?', text: 'Tu Passport en una página lista para imprimir o enviar a un coach.', href: '/signup?role=athlete', cta: 'Crear Passport' },
 ];
 
-function ToolCard({ t, locked }: { t: Tool; locked?: boolean }) {
+function ToolCard({ t, locked, tx }: { t: Tool; locked?: boolean; tx: T }) {
   return (
     <li className="min-w-0">
       <Link href={t.href} className="hover-lift group flex h-full flex-col rounded-[var(--radius-card)] border border-line bg-surface p-6 focus-visible:outline-brass">
         <span className="flex items-center justify-between">
           <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brass/10"><t.Icon className="h-5 w-5 text-brass" aria-hidden /></span>
-          {locked && <span className="inline-flex items-center gap-1 rounded-md bg-surface-2 px-2 py-1 text-[11px] font-semibold text-muted"><Lock className="h-3 w-3" aria-hidden />Con Passport gratis</span>}
+          {locked && <span className="inline-flex items-center gap-1 rounded-md bg-surface-2 px-2 py-1 text-[11px] font-semibold text-muted"><Lock className="h-3 w-3" aria-hidden />{tx('Con Passport gratis')}</span>}
         </span>
-        <span className="mt-5 block text-sm font-semibold text-brass">{t.question}</span>
-        <span className="mt-1 block text-lg font-bold text-paper">{t.name}</span>
-        <span className="mt-2 block flex-1 text-sm leading-relaxed text-muted">{t.text}</span>
-        <span className="mt-5 inline-flex items-center gap-1 text-sm font-semibold text-brass">{t.cta}<ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden /></span>
+        <span className="mt-5 block text-sm font-semibold text-brass">{tx(t.question)}</span>
+        <span className="mt-1 block text-lg font-bold text-paper">{tx(t.name)}</span>
+        <span className="mt-2 block flex-1 text-sm leading-relaxed text-muted">{tx(t.text)}</span>
+        <span className="mt-5 inline-flex items-center gap-1 text-sm font-semibold text-brass">{tx(t.cta)}<ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden /></span>
       </Link>
     </li>
   );
 }
 
-export default function ToolsPage() {
+export default async function ToolsPage() {
+  const tx = await getT();
   return (
-    <div className="relative">
-      <PublicHeader />
+    <I18nProvider locale={tx.locale}>
+    <div className="relative" lang={tx.locale}>
+      <PublicHeader locale={tx.locale} />
       <main id="main-content">
         <section className="relative overflow-hidden bg-night px-6 py-20 text-white">
           <div className="court-lines absolute inset-0 opacity-30" aria-hidden />
           <div className="relative mx-auto max-w-5xl">
-            <p className="mb-3 text-sm font-semibold text-lime">Herramientas</p>
-            <h1 className="font-display text-5xl font-bold uppercase leading-[0.92] md:text-7xl">Respuestas antes de registrarte</h1>
-            <p className="mt-5 max-w-2xl text-lg leading-relaxed text-lavender">Cada herramienta responde a una pregunta real del proceso. Las primeras cuatro son gratis y sin registro; el resto se activa con tu {BRAND.passport}, también gratis.</p>
+            <p className="mb-3 text-sm font-semibold text-lime">{tx('Herramientas')}</p>
+            <h1 className="font-display text-5xl font-bold uppercase leading-[0.92] md:text-7xl">{tx('Respuestas antes de registrarte')}</h1>
+            <p className="mt-5 max-w-2xl text-lg leading-relaxed text-lavender">{tx(`Cada herramienta responde a una pregunta real del proceso. Las primeras cuatro son gratis y sin registro; el resto se activa con tu ${BRAND.passport}, también gratis.`)}</p>
           </div>
         </section>
 
         <section aria-labelledby="abiertas" className="px-6 py-16">
           <div className="mx-auto max-w-6xl">
-            <h2 id="abiertas" className="font-display text-3xl font-bold uppercase text-paper md:text-4xl">Sin registro</h2>
-            <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{OPEN.map((t) => <ToolCard key={t.name} t={t} />)}</ul>
+            <h2 id="abiertas" className="font-display text-3xl font-bold uppercase text-paper md:text-4xl">{tx('Sin registro')}</h2>
+            <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{OPEN.map((t) => <ToolCard key={t.name} t={t} tx={tx} />)}</ul>
           </div>
         </section>
 
         <section aria-labelledby="passport" className="bg-surface-2/60 px-6 py-16">
           <div className="mx-auto max-w-6xl">
-            <h2 id="passport" className="font-display text-3xl font-bold uppercase text-paper md:text-4xl">Con tu {BRAND.passport}</h2>
-            <p className="mt-2 max-w-2xl text-sm text-muted">Usan tus datos para darte respuestas personales. Gratis para atletas: ningún plan compra visibilidad.</p>
-            <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{WITH_PASSPORT.map((t) => <ToolCard key={t.name} t={t} locked />)}</ul>
-            <p className="mt-6 text-sm text-muted">¿Ya tienes cuenta? <Link href="/login" className="font-semibold text-brass hover:underline">Inicia sesión</Link></p>
+            <h2 id="passport" className="font-display text-3xl font-bold uppercase text-paper md:text-4xl">{tx(`Con tu ${BRAND.passport}`)}</h2>
+            <p className="mt-2 max-w-2xl text-sm text-muted">{tx('Usan tus datos para darte respuestas personales. Gratis para atletas: ningún plan compra visibilidad.')}</p>
+            <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{WITH_PASSPORT.map((t) => <ToolCard key={t.name} t={t} locked tx={tx} />)}</ul>
+            <p className="mt-6 text-sm text-muted">{tx('¿Ya tienes cuenta?')} <Link href="/login" className="font-semibold text-brass hover:underline">{tx('Inicia sesión')}</Link></p>
           </div>
         </section>
       </main>
-      <PublicFooter />
+      <PublicFooter locale={tx.locale} />
     </div>
+    </I18nProvider>
   );
 }
