@@ -1,8 +1,8 @@
 <!-- Generado por scripts/erd/generate.mjs a partir de las migraciones. No editar a mano: `npm run erd`. -->
 # 00 · MASTER · Mapa de datos de The Gala Alliance
 
-**167 tablas** en 14 dominios, todas con RLS (167/167).
-Clasificación: Pública 19 · Interna 49 · Personal 68 · Sensible 31 · con posibles datos de menores: 55.
+**170 tablas** en 14 dominios, todas con RLS (170/170).
+Clasificación: Pública 19 · Interna 51 · Personal 69 · Sensible 31 · con posibles datos de menores: 55.
 
 Cómo leerlo: cada dominio tiene su fichero con el diagrama AS-IS (columnas reales), el inventario y el TO-BE. La arquitectura, las reglas y el plan están en [`docs/DATA_ARCHITECTURE.md`](../DATA_ARCHITECTURE.md).
 
@@ -24,7 +24,7 @@ flowchart LR
   D10["10 · Agencias y clubes<br>22 tablas"]
   D11["11 · Comunicación, avisos y seguridad<br>13 tablas"]
   D12["12 · Marcas y negocio<br>15 tablas"]
-  D13["13 · IA, academia, analítica y auditoría<br>21 tablas"]
+  D13["13 · IA, academia, analítica y auditoría<br>24 tablas"]
   D14["14 · Clubs & Academies: trials, programas y participación<br>13 tablas"]
   D12 --> D01
   D12 --> D03
@@ -167,5 +167,5 @@ erDiagram
 | [10 · Agencias y clubes](./10-agencias-clubes.md) | 22 | `club_roster_invites` |
 | [11 · Comunicación, avisos y seguridad](./11-comunicacion.md) | 13 | — |
 | [12 · Marcas y negocio](./12-marcas-negocio.md) | 15 | — |
-| [13 · IA, academia, analítica y auditoría](./13-ia-analitica.md) | 21 | — |
+| [13 · IA, academia, analítica y auditoría](./13-ia-analitica.md) | 24 | — |
 | [14 · Clubs & Academies: trials, programas y participación](./14-clubs-academias.md) | 13 | — |

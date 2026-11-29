@@ -167,6 +167,7 @@ Reglas de cada migración:
   - `ai_usage`: 90 días.
   - Invitaciones caducadas: 90 días.
   - `user_feedback`: 24 meses.
+  - Lista de espera de agencias (`waitlist_leads`, no son usuarios; propuesta pendiente de decisión de Gala): pendientes sin confirmar 30 días, confirmados 12 meses sin actividad, bajas 30 días (queda el hash en `outreach_suppressions`); `waitlist_tokens` 7 días tras caducar; `waitlist_attempts` 24 h.
 - Tareas propias:
   - `ai_events`: 13 meses.
   - Conversaciones de IA: 90 días sin actividad, y se borran al desactivar el historial.
