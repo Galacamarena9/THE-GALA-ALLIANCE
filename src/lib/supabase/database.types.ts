@@ -1189,11 +1189,15 @@ export type Database = {
           content_sha256: string | null
           created_at: string
           due_date: string | null
+          expires_on: string | null
+          expiry_flagged_at: string | null
+          expiry_state: string | null
           id: string
           kind: string
           mime_type: string | null
           size_bytes: number | null
           storage_path: string | null
+          replaces_id: string | null
           title: string
           uploaded_at: string | null
           uploaded_by: string | null
@@ -1203,11 +1207,15 @@ export type Database = {
           content_sha256?: string | null
           created_at?: string
           due_date?: string | null
+          expires_on?: string | null
+          expiry_flagged_at?: string | null
+          expiry_state?: string | null
           id?: string
           kind: string
           mime_type?: string | null
           size_bytes?: number | null
           storage_path?: string | null
+          replaces_id?: string | null
           title: string
           uploaded_at?: string | null
           uploaded_by?: string | null
@@ -1217,11 +1225,15 @@ export type Database = {
           content_sha256?: string | null
           created_at?: string
           due_date?: string | null
+          expires_on?: string | null
+          expiry_flagged_at?: string | null
+          expiry_state?: string | null
           id?: string
           kind?: string
           mime_type?: string | null
           size_bytes?: number | null
           storage_path?: string | null
+          replaces_id?: string | null
           title?: string
           uploaded_at?: string | null
           uploaded_by?: string | null
@@ -1927,6 +1939,96 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      automation_dispatches: {
+        Row: {
+          created_at: string
+          id: number
+          object_id: string
+          recipient_id: string | null
+          rule: string
+          run_id: number | null
+          time_window: string
+        }
+        Insert: {
+          created_at?: string
+          id?: never
+          object_id: string
+          recipient_id?: string | null
+          rule: string
+          run_id?: number | null
+          time_window: string
+        }
+        Update: {
+          created_at?: string
+          id?: never
+          object_id?: string
+          recipient_id?: string | null
+          rule?: string
+          run_id?: number | null
+          time_window?: string
+        }
+        Relationships: []
+      }
+      automation_runs: {
+        Row: {
+          error: string | null
+          finished_at: string | null
+          flagged: number
+          id: number
+          notices: number
+          rule: string
+          started_at: string
+          status: string
+          tasks: number
+        }
+        Insert: {
+          error?: string | null
+          finished_at?: string | null
+          flagged?: number
+          id?: never
+          notices?: number
+          rule: string
+          started_at?: string
+          status?: string
+          tasks?: number
+        }
+        Update: {
+          error?: string | null
+          finished_at?: string | null
+          flagged?: number
+          id?: never
+          notices?: number
+          rule?: string
+          started_at?: string
+          status?: string
+          tasks?: number
+        }
+        Relationships: []
+      }
+      automation_settings: {
+        Row: {
+          agency_id: string
+          deadline_alerts: boolean
+          offer_review: boolean
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          agency_id: string
+          deadline_alerts?: boolean
+          offer_review?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          agency_id?: string
+          deadline_alerts?: boolean
+          offer_review?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
       }
       billing_accounts: {
         Row: {
@@ -10090,6 +10192,7 @@ export type Database = {
       }
     }
     Functions: {
+      automation_agency_admin: { Args: { p_agency: string }; Returns: boolean }
       accept_family_invitation: { Args: { p_token: string }; Returns: string }
       accept_organization_invitation: {
         Args: { p_token: string }

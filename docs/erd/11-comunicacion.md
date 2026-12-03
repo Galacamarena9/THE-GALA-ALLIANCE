@@ -1,6 +1,8 @@
 <!-- Generado por scripts/erd/generate.mjs a partir de las migraciones. No editar a mano: `npm run erd`. -->
 # 11 · Comunicación, avisos y seguridad
 
+Tablas: **16** · RLS activada en 16/16.
+
 Tablas: **14** · RLS activada en 14/14.
 Se relaciona con: `athlete_documents` (03), `athlete_profiles` (03), `auth_users`, `organizations` (05), `profiles` (01).
 
@@ -8,6 +10,10 @@ Se relaciona con: `athlete_documents` (03), `athlete_profiles` (03), `auth_users
 
 ```mermaid
 erDiagram
+  PROFILES |o--o{ AUTOMATION_DISPATCHES : "recipient_id"
+  AUTOMATION_RUNS |o--o{ AUTOMATION_DISPATCHES : "run_id"
+  ORGANIZATIONS ||--o{ AUTOMATION_SETTINGS : "agency_id"
+  PROFILES |o--o{ AUTOMATION_SETTINGS : "updated_by"
   CONTACT_REQUESTS ||--o{ CONTACT_MESSAGES : "request_id"
   PROFILES ||--o{ CONTACT_MESSAGES : "sender_id"
   ATHLETE_PROFILES ||--o{ CONTACT_REQUESTS : "athlete_id"
@@ -49,6 +55,33 @@ erDiagram
   ORGANIZATIONS |o--o{ SUPPORT_CASES : "organization_id"
   AUTH_USERS |o--o{ SUPPORT_CASES : "requester_id"
   PROFILES |o--o{ USER_FEEDBACK : "user_id"
+  AUTOMATION_DISPATCHES {
+    int8 id PK
+    int8 run_id FK
+    text rule
+    uuid object_id
+    text time_window
+    uuid recipient_id FK
+    timestamptz created_at
+  }
+  AUTOMATION_RUNS {
+    int8 id PK
+    text rule
+    text status
+    int4 notices
+    int4 tasks
+    int4 flagged
+    text error
+    timestamptz started_at
+    timestamptz finished_at
+  }
+  AUTOMATION_SETTINGS {
+    uuid agency_id PK,FK
+    bool deadline_alerts
+    bool offer_review
+    uuid updated_by FK
+    timestamptz updated_at
+  }
   CONTACT_MESSAGES {
     int8 id PK
     uuid request_id FK
@@ -208,6 +241,9 @@ erDiagram
 
 | Tabla | Clasificación | Menores | Al borrar | Retención | Exportación RGPD | Decisión |
 |---|---|---|---|---|---|---|
+| `automation_dispatches` | Personal | — | persona (recipient_id) → se borra | 13 meses; se borra con la cuenta del destinatario | No: Clave técnica de deduplicación (regla, objeto, ventana, destinatario); el aviso en sí ya sale en notifications | KEEP |
+| `automation_runs` | Interna | — | No depende de personas | 90 días | — | KEEP |
+| `automation_settings` | Interna | — | organización (agency_id) → se borra<br>persona (updated_by) → se anonimiza | Mientras exista la organización | — | KEEP |
 | `contact_messages` | Personal | Sí | persona (sender_id) → se borra | Inmutable; se borra con la conversación o la cuenta | Sí | KEEP |
 | `contact_requests` | Personal | Sí | atleta (athlete_id) → se borra<br>persona (guardian_approved_by) → se anonimiza<br>organización (organization_id) → se borra<br>persona (requested_by) → se borra | Mientras exista la cuenta | Sí | KEEP |
 | `contact_thread_reads` | Personal | Sí | persona (user_id) → se borra | Marca de lectura propia; se borra con la conversación o la cuenta | Sí | KEEP |
@@ -222,6 +258,10 @@ erDiagram
 | `support_case_notes` | Personal | — | persona (author_id) → se anonimiza | Mientras exista la cuenta | No: Notas del equipo de Gala; las públicas se ven en la app | KEEP |
 | `support_cases` | Personal | — | persona (assigned_to) → se anonimiza<br>persona (escalated_by) → se anonimiza<br>organización (organization_id) → se anonimiza<br>persona (requester_id) → se anonimiza | Mientras exista la cuenta | Sí | KEEP |
 | `user_feedback` | Personal | — | persona (user_id) → se anonimiza | 24 meses | Sí | KEEP |
+
+- `automation_dispatches`: Libro de envíos del motor: garantiza que ejecutar dos veces no duplica avisos ni tareas. Solo admins lo leen.
+- `automation_runs`: Registro de cada ejecución del motor de automatizaciones por regla (avisos, tareas, marcas, error). Solo admins.
+- `automation_settings`: Por agencia: activa o desactiva los avisos de plazos y la revisión de ofertas de su equipo. Solo owner/admin la cambian (auditado).
 
 - `content_report_events`: Recepción, estados, decisiones, notas y evidencias de cada denuncia.
 - `moderation_actions`: Medidas proporcionales con ámbito y duración; la persona afectada las ve.

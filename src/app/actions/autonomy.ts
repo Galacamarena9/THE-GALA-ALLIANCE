@@ -51,6 +51,16 @@ export async function setDocumentDueDate(formData: FormData) {
   revalidatePath('/app/documents');
 }
 
+/** Fecha de caducidad (pasaporte, visado, certificado). El motor de avisos pide la versión nueva 30 días antes. */
+export async function setDocumentExpiry(formData: FormData) {
+  const parsed = z.object({ id: z.string().uuid(), athlete_id: z.string().uuid(), expires_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).or(z.literal('')) })
+    .safeParse({ id: formData.get('id'), athlete_id: formData.get('athlete_id'), expires_on: formData.get('expires_on') });
+  if (!parsed.success || !(await canManage(parsed.data.athlete_id))) return;
+  const supabase = await createClient();
+  must(await supabase.from('athlete_documents').update({ expires_on: parsed.data.expires_on || null }).eq('id', parsed.data.id).eq('athlete_id', parsed.data.athlete_id), 'athlete_documents.update');
+  revalidatePath('/app/documents');
+}
+
 /** Registra un archivo ya subido a Storage por el navegador (la RLS de Storage validó el permiso). */
 export async function recordDocumentUpload(input: { id: string; athleteId: string; path: string; mime: string; size: number }) {
   const parsed = z.object({

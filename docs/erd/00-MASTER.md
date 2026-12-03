@@ -1,6 +1,9 @@
 <!-- Generado por scripts/erd/generate.mjs a partir de las migraciones. No editar a mano: `npm run erd`. -->
 # 00 · MASTER · Mapa de datos de The Gala Alliance
 
+**173 tablas** en 14 dominios, todas con RLS (173/173).
+Clasificación: Pública 19 · Interna 53 · Personal 70 · Sensible 31 · con posibles datos de menores: 55.
+
 **171 tablas** en 14 dominios, todas con RLS (171/171).
 Clasificación: Pública 19 · Interna 51 · Personal 69 · Sensible 32 · con posibles datos de menores: 55.
 
@@ -24,6 +27,8 @@ flowchart LR
   D08["08 · Pipeline del atleta y Gala Match<br>8 tablas"]
   D09["09 · Discovery, shortlists y pipeline del staff<br>15 tablas"]
   D10["10 · Agencias y clubes<br>22 tablas"]
+  D11["11 · Comunicación, avisos y seguridad<br>16 tablas"]
+
   D11["11 · Comunicación, avisos y seguridad<br>14 tablas"]
   D12["12 · Marcas y negocio<br>15 tablas"]
   D13["13 · IA, academia, analítica y auditoría<br>24 tablas"]
@@ -167,6 +172,8 @@ erDiagram
 | [08 · Pipeline del atleta y Gala Match](./08-pipeline-atleta.md) | 8 | `saved_items` |
 | [09 · Discovery, shortlists y pipeline del staff](./09-recruiting-staff.md) | 15 | `saved_athletes`, `saved_searches` |
 | [10 · Agencias y clubes](./10-agencias-clubes.md) | 22 | `club_roster_invites` |
+| [11 · Comunicación, avisos y seguridad](./11-comunicacion.md) | 16 | — |
+
 | [11 · Comunicación, avisos y seguridad](./11-comunicacion.md) | 14 | — |
 | [12 · Marcas y negocio](./12-marcas-negocio.md) | 15 | — |
 | [13 · IA, academia, analítica y auditoría](./13-ia-analitica.md) | 24 | — |
