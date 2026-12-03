@@ -21,6 +21,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
   let partial: string[] = [];
   let agency: { id?: string; name: string; verified: boolean } | null = null;
   let invites: InviteRow[] = [];
+  let existing: { full_name: string; email: string | null; graduation_year: number | null }[] = [];
   let plan: AgencyPlanStatus | null = null;
   let state: 'ok' | 'no_agency' | 'error' = 'ok';
   try {
@@ -30,6 +31,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
       agency = crm.agency;
       partial = crm.partial;
       rows = crm.rows;
+      existing = crm.rows.map((r) => ({ full_name: r.name, email: null, graduation_year: r.intake }));
       if (crm.agency?.id) {
         plan = await loadAgencyPlanStatus(crm.agency.id);
         const { data: inv } = await (await createClient()).from('agency_athlete_invites')
@@ -43,6 +45,6 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
   }
   if (state === 'no_agency') return <CrmNoAgency />;
   if (state === 'error') return <CrmError />;
-  const importPanel = agency?.id ? <PortfolioImport agencyId={agency.id} agencyName={agency.name} invites={invites} /> : null;
+  const importPanel = agency?.id ? <PortfolioImport agencyId={agency.id} agencyName={agency.name} invites={invites} existing={existing} /> : null;
   return <AthletesCrm rows={rows} initial={filters} agency={agency} partial={partial} importPanel={importPanel} plan={plan} />;
 }
