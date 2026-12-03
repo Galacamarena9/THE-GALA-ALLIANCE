@@ -373,8 +373,8 @@ function operationsMode(): NavMode {
   const verification = it('/app/admin', 'Verificación', 'shield', 'Organizaciones, becas, campañas, enlaces y reclamaciones.');
   const compliance = it('/app/admin/ops', 'Cumplimiento', 'scale', 'Salud, interruptores, aprobaciones dobles, conflictos y jobs.');
   const trust = it('/app/admin/safety', 'Confianza', 'shield', 'Casos, medidas proporcionales y apelaciones.');
-  const moderation = it('/app/admin?view=moderation', 'Moderación', 'bell', 'Denuncias por prioridad.');
-  const support = it('/app/admin/ops?view=support', 'Soporte', 'chat', 'Búsqueda mínima y casos de soporte.');
+  const moderation = it('/app/admin/moderacion', 'Moderación', 'bell', 'Cola única de denuncias: menores primero.');
+  const support = it('/app/admin/soporte', 'Soporte', 'chat', 'Tickets: responder, notas internas, prioridad y escalado.');
   return {
     id: 'operations', label: 'Operaciones Gala',
     primary: [verification, compliance, trust, moderation, support],

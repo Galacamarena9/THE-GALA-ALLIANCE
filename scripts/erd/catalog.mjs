@@ -188,6 +188,7 @@ export const TABLES = {
   admin_roles: { domain: '13-ia-analitica', cls: 'internal', decision: 'KEEP', noExport: 'Roles internos de Gala' },
   rate_limit_events: { domain: '13-ia-analitica', cls: 'internal', decision: 'KEEP', noExport: 'Contadores técnicos anti-spam (7 días)', retention: '7 días' },
   content_reports: { domain: '11-comunicacion', cls: 'sensitive', decision: 'KEEP', noExport: 'Denuncias: protegen a quien denuncia y a quien es denunciado' },
+  content_report_events: { domain: '11-comunicacion', cls: 'sensitive', decision: 'KEEP', noExport: 'Historial interno de la denuncia (Trust & Safety); protege a quien denuncia', note: 'Recepción, estados, decisiones, notas y evidencias de cada denuncia.' },
   user_feedback: { domain: '11-comunicacion', cls: 'personal', decision: 'KEEP', export: true, retention: '24 meses' },
 
   // 12 · Marcas y negocio

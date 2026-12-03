@@ -6,12 +6,11 @@ import type { OrgType } from '@/lib/types';
 import { createClient } from '@/lib/supabase/server';
 import { Badge, Card, CardTitle, Notice, PageHeader, inputClass, buttonClass } from '@/components/ui';
 import { FlagForm } from '@/components/admin/OpsForms';
-import { decideApproval, resolveConflict, updateSupportCase } from '@/app/actions/admin-ops';
+import { decideApproval, resolveConflict } from '@/app/actions/admin-ops';
 
 export const metadata: Metadata = { title: 'Operaciones' };
 
 const date = (d: string) => new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(d));
-const SUPPORT_STATUS: Record<string, string> = { open: 'Abierto', waiting_user: 'Esperando a la persona', in_progress: 'En curso', resolved: 'Resuelto', closed: 'Cerrado' };
 
 /**
  * 16 · Operaciones de Gala: interruptores, búsqueda, soporte, aprobaciones dobles, conflictos de representación y
@@ -29,7 +28,7 @@ export default async function AdminOpsPage({ searchParams }: { searchParams: Pro
   const [{ data: flags }, search, { data: cases }, { data: approvals }, { data: conflicts }, { data: jobs }] = await Promise.all([
     supabase.from('feature_flags').select('key, enabled, description, kill_switch, updated_at').order('key'),
     q.length >= 3 && (can.support || can.trust_safety) ? supabase.rpc('admin_search', { p_query: q }) : Promise.resolve({ data: null }),
-    can.support ? supabase.from('support_cases').select('id, subject, body, category, status, created_at').in('status', ['open', 'waiting_user', 'in_progress']).order('created_at').limit(30) : Promise.resolve({ data: [] }),
+    can.support ? supabase.from('support_cases').select('id').in('status', ['open', 'waiting_user', 'in_progress']).order('created_at').limit(30) : Promise.resolve({ data: [] }),
     can.finance || can.super_admin ? supabase.from('admin_approvals').select('id, action, payload, reason, status, created_at, requested_by').eq('status', 'pending').order('created_at') : Promise.resolve({ data: [] }),
     can.trust_safety ? supabase.from('admin_representation_conflicts').select('*').eq('status', 'open').order('detected_at') : Promise.resolve({ data: [] }),
     supabase.rpc('admin_jobs'),
@@ -118,23 +117,9 @@ export default async function AdminOpsPage({ searchParams }: { searchParams: Pro
 
       {can.support && (
         <Card className="mt-5">
-          <CardTitle kicker="Soporte" action={<Badge>{cases?.length ?? 0}</Badge>}>Casos abiertos</CardTitle>
-          <ul className="divide-y divide-line">
-            {(cases ?? []).map((c) => (
-              <li key={c.id} className="py-3">
-                <p className="text-sm text-paper">{c.subject} <span className="text-faint">· {c.category} · {SUPPORT_STATUS[c.status]} · {date(c.created_at)}</span></p>
-                <p className="mt-1 text-sm text-muted">{c.body}</p>
-                <form action={updateSupportCase} className="mt-2 flex flex-wrap items-end gap-2">
-                  <input type="hidden" name="id" value={c.id} />
-                  <select name="status" defaultValue={c.status} aria-label="Estado" className={`${inputClass} w-auto py-1.5`}>{Object.entries(SUPPORT_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-                  <input name="note" placeholder="Nota" aria-label="Nota" className={`${inputClass} flex-1 py-1.5`} />
-                  <label className="flex items-center gap-1.5 text-xs text-muted"><input type="checkbox" name="public" /> Respuesta visible para la persona</label>
-                  <button className={buttonClass('primary', 'sm')}>Guardar</button>
-                </form>
-              </li>
-            ))}
-            {!(cases ?? []).length && <li className="py-3 text-sm text-muted">No hay casos abiertos.</li>}
-          </ul>
+          <CardTitle kicker="Soporte" action={<Badge>{cases?.length ?? 0}</Badge>}>Tickets activos</CardTitle>
+          <p className="text-sm text-muted">La cola de soporte (filtros, respuestas, notas internas, prioridad y escalado) está en su propia pantalla.</p>
+          <Link href="/app/admin/soporte" className={`${buttonClass('primary', 'sm')} mt-3`}>Abrir la cola de soporte</Link>
         </Card>
       )}
 </>)}
