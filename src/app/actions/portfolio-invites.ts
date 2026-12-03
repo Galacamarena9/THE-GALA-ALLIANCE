@@ -9,41 +9,80 @@ import { requireSession } from '@/lib/session';
 import { createClient } from '@/lib/supabase/server';
 import { logEvent } from '@/lib/events';
 import { siteUrl } from '@/lib/env';
-import { parsePortfolioCsv } from '@/lib/domain/portfolio-import';
+import { parseCsv } from '@/lib/domain/csv-import';
+import { DUPLICATE_LABEL, findDuplicates, importable, parsePortfolioTable, type ColumnMap, type ExistingAthlete, type ReportLine } from '@/lib/domain/portfolio-import';
+import { loadAgentSources } from '@/lib/data/agent-home';
 
 export interface InviteLink { id: string; name: string; email: string | null; link: string }
-export interface ImportState { error?: string; created?: InviteLink[]; errors?: { line: number; message: string }[] }
+export interface ImportState { error?: string; created?: InviteLink[]; errors?: { line: number; message: string }[]; report?: ReportLine[] }
 
 const linkFor = (token: string) => `${siteUrl()}/invite/agencia/${token}`;
 
-/** Importa la cartera (CSV pegado o subido) y devuelve un enlace personal por atleta, mostrado una sola vez. */
-export async function importPortfolio(_prev: ImportState, formData: FormData): Promise<ImportState> {
-  await requireSession(['agent']);
-  const parsed = z.object({ agency_id: z.string().uuid(), csv: z.string().min(1).max(500_000) }).safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { error: 'Pega o sube un CSV con al menos la columna «Nombre».' };
-  const result = parsePortfolioCsv(parsed.data.csv);
-  if (result.fatal && !result.rows.length) return { error: result.fatal, errors: result.errors };
-  if (!result.rows.length) return { error: 'No hay ninguna fila válida que importar.', errors: result.errors };
+const mapField = z.union([z.literal(''), z.coerce.number().int().min(-1).max(200)]).optional().transform((v) => (v === '' || v == null ? undefined : v));
 
+/** Lo que la agencia ya tiene: invitaciones abiertas o reclamadas y atletas en su cartera (solo con su sesión y RLS). */
+async function existingFor(userId: string, agencyId: string): Promise<ExistingAthlete[]> {
+  const supabase = await createClient();
+  const { data: inv } = await supabase.from('agency_athlete_invites').select('full_name, email, graduation_year, status')
+    .eq('agency_id', agencyId).neq('status', 'revoked').limit(2000);
+  const out: ExistingAthlete[] = ((inv ?? []) as { full_name: string; email: string | null; graduation_year: number | null }[])
+    .map((i) => ({ full_name: i.full_name, email: i.email, graduation_year: i.graduation_year }));
+  const src = await loadAgentSources(userId).catch(() => null);
+  if (src?.agency.id === agencyId) for (const e of src.entries) out.push({ full_name: e.name, email: null, graduation_year: e.graduationYear ?? null });
+  return out;
+}
+
+/**
+ * Importa la cartera (Excel leído en el navegador o CSV) y devuelve un enlace personal por atleta, mostrado una sola vez.
+ * Nunca sobrescribe a nadie: solo crea invitaciones. Los duplicados seguros se saltan siempre; los posibles, salvo que la agencia los confirme.
+ * Devuelve un informe por línea: importado, duplicado, con errores o sin importar.
+ */
+export async function importPortfolio(_prev: ImportState, formData: FormData): Promise<ImportState> {
+  const session = await requireSession(['agent']);
+  const parsed = z.object({
+    agency_id: z.string().uuid(), csv: z.string().min(1).max(500_000),
+    map_full_name: mapField, map_email: mapField, map_sport: mapField, map_graduation_year: mapField,
+    include_possible: z.literal('on').optional(),
+  }).safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: 'Sube tu Excel o pega un CSV con al menos la columna «Nombre».' };
+  const d = parsed.data;
+  const map: Partial<ColumnMap> = { full_name: d.map_full_name, email: d.map_email, sport: d.map_sport, graduation_year: d.map_graduation_year };
+  for (const k of Object.keys(map) as (keyof ColumnMap)[]) if (map[k] === undefined) delete map[k];
+  const result = parsePortfolioTable(parseCsv(d.csv), map);
+  const report: ReportLine[] = result.errors.map((e) => ({ line: e.line, name: '', status: 'invalid', detail: e.message }));
+  if (result.fatal && !result.rows.length) return { error: result.fatal, errors: result.errors, report };
+  if (!result.rows.length) return { error: 'No hay ninguna fila válida que importar.', errors: result.errors, report };
+
+  const dups = findDuplicates(result.rows, await existingFor(session.userId, d.agency_id));
+  const take = importable(dups, d.include_possible === 'on');
   const supabase = await createClient();
   const created: InviteLink[] = [];
-  for (const r of result.rows) {
+  const lineOf = (i: number) => result.lines?.[i] ?? i + 2;
+  let stop: string | null = null;
+  for (const [i, r] of result.rows.entries()) {
+    if (stop) { report.push({ line: lineOf(i), name: r.full_name, status: 'skipped', detail: 'No se llegó a importar.' }); continue; }
+    if (!take[i]) { report.push({ line: lineOf(i), name: r.full_name, status: 'duplicate', detail: `${DUPLICATE_LABEL[dups[i]!.kind]} (${dups[i]!.match}).` }); continue; }
     const { data, error } = await supabase.rpc('agency_invite_create', {
-      p_agency: parsed.data.agency_id, p_name: r.full_name, p_email: r.email ?? undefined, p_sport: r.sport ?? undefined, p_year: r.graduation_year ?? undefined,
+      p_agency: d.agency_id, p_name: r.full_name, p_email: r.email ?? undefined, p_sport: r.sport ?? undefined, p_year: r.graduation_year ?? undefined,
     });
     if (error) {
       if (error.message.includes('not_allowed')) return { error: 'No tienes permiso para importar en esta agencia.' };
       const limit = planLimitMessage(error.message);
-      if (limit) return { error: `${limit} Se han creado ${created.length} invitaciones.`, created };
-      if (error.message.includes('too_many_open_invites')) return { error: 'Tienes 500 invitaciones abiertas: espera a que las reclamen o cancela alguna.', created };
-      return { error: 'No se ha podido terminar la importación. Lo creado hasta ahora se conserva.', created };
+      stop = limit ? `${limit} Se han creado ${created.length} invitaciones.`
+        : error.message.includes('too_many_open_invites') ? 'Tienes 500 invitaciones abiertas: espera a que las reclamen o cancela alguna.'
+        : 'No se ha podido terminar la importación. Lo creado hasta ahora se conserva.';
+      report.push({ line: lineOf(i), name: r.full_name, status: 'skipped', detail: 'No se llegó a importar.' });
+      continue;
     }
     const row = (data as { id: string; token: string }[] | null)?.[0];
-    if (row) created.push({ id: row.id, name: r.full_name, email: r.email, link: linkFor(row.token) });
+    if (row) {
+      created.push({ id: row.id, name: r.full_name, email: r.email, link: linkFor(row.token) });
+      report.push({ line: lineOf(i), name: r.full_name, status: 'imported', detail: '' });
+    }
   }
-  await logEvent('athlete_invited', { count: created.length, source: 'portfolio_import' });
+  await logEvent('athlete_invited', { count: created.length, source: 'portfolio_import', duplicates: report.filter((l) => l.status === 'duplicate').length });
   revalidatePath('/app/portfolio');
-  return { created, errors: result.errors };
+  return { created, errors: result.errors, report, ...(stop ? { error: stop } : {}) };
 }
 
 /** Enlace nuevo para una invitación pendiente (el anterior deja de valer). */
