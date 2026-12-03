@@ -309,7 +309,7 @@ export default async function PreviewPage({ params, searchParams }: { params: Pr
             userId="me"
           />
         )}
-        {screen.startsWith('portfolio') && <AthletesCrm rows={screen === 'portfolio-100' ? previewCrmRows(100) : screen === 'portfolio-empty' ? [] : previewCrmRows()} initial={DEFAULT_CRM} agency={{ name: 'Norte Sports Management', verified: true }} importPanel={<PortfolioImport agencyId="00000000-0000-4000-8000-000000000001" agencyName="Norte Sports Management" invites={screen === 'portfolio-empty' ? [] : PREVIEW_INVITES} />} />}
+        {screen.startsWith('portfolio') && <AthletesCrm rows={screen === 'portfolio-100' ? previewCrmRows(100) : screen === 'portfolio-empty' ? [] : previewCrmRows()} initial={DEFAULT_CRM} agency={{ name: 'Norte Sports Management', verified: true }} importPanel={<PortfolioImport agencyId="00000000-0000-4000-8000-000000000001" agencyName="Norte Sports Management" invites={screen === 'portfolio-empty' ? [] : PREVIEW_INVITES} existing={screen === 'portfolio-empty' ? [] : previewCrmRows().map((r) => ({ full_name: r.name, email: null, graduation_year: r.intake }))} />} />}
       </div>
     </div>
     </I18nProvider>
