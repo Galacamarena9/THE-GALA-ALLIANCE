@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, MoreHorizontal, RotateCw, Search, SlidersHorizontal, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronLeft, Download, ChevronRight, MoreHorizontal, RotateCw, Search, SlidersHorizontal, X } from 'lucide-react';
 import { EmptyState, Notice, PageHeader, buttonClass, cx, inputClass } from '@/components/ui';
 import { AthleteAvatar } from '@/components/portfolio';
 import {
@@ -105,6 +105,12 @@ export function AthletesCrm({ rows, initial, agency, partial = [], importPanel =
                   {extra > 0 && <button type="button" onClick={() => set({ sport: null, grad: null, country: null, rep: 'active' })} className="text-left text-sm font-semibold text-brass">Quitar filtros</button>}
                 </div>
               </details>
+              {/* TGA A.3 · CSV para Excel (separador «;») con la vista, búsqueda, filtros y orden actuales; lo genera el servidor. */}
+              <a href={`/api/agency/portfolio/export${crmQuery(f, { page: 1 })}`} download data-testid="crm-export"
+                aria-label={`Exportar a Excel (CSV) los ${result.total} atletas de esta vista`}
+                className={cx(buttonClass('secondary'), result.total === 0 && 'pointer-events-none opacity-50')} aria-disabled={result.total === 0 || undefined}>
+                <Download className="h-4 w-4" aria-hidden /> Exportar
+              </a>
             </div>
 
             <p className="px-4 py-2 text-xs text-muted" aria-live="polite" role="status">

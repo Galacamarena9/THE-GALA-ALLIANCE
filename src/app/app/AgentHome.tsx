@@ -4,7 +4,7 @@ import { MessageSquare, RotateCw, Search } from 'lucide-react';
 import type { SessionContext } from '@/lib/session';
 import { loadAgentHome, type AgentHomeData } from '@/lib/data/agent-home';
 import { EmptyState, Notice, buttonClass, cx } from '@/components/ui';
-import { AgentHomeSkeleton, AthletesPreview, AttentionList, PipelineStrip, SummaryStrip } from '@/components/agent/HomeParts';
+import { AgentHomeSkeleton, AthletesPreview, PipelineStrip, SummaryStrip, TodayBoard } from '@/components/agent/HomeParts';
 import { logEvent } from '@/lib/events';
 import { PlanBanner } from '@/components/agency/PlanBanner';
 import { ImportFirst } from '@/components/agent/ImportFirst';
@@ -75,7 +75,7 @@ export function AgentHomeView({ displayName, data, today = new Date().toISOStrin
         <ImportFirst pendingProposals={data.pendingProposals} />
       ) : (
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
-          <AttentionList items={data.attention} today={today} className="lg:col-start-1 lg:row-start-1" />
+          <TodayBoard groups={data.today} today={today} className="lg:col-start-1 lg:row-start-1" />
           <AthletesPreview rows={data.athletes} total={data.summary.athletes} today={today} className="lg:col-start-1 lg:row-start-2" />
           <div className="flex flex-col gap-5 lg:col-start-2 lg:row-span-2 lg:row-start-1">
             <Link href="/app/inbox" className="flex items-center gap-3 rounded-[var(--radius-card)] border border-line bg-surface px-4 py-3 text-sm font-semibold text-paper hover:border-brass/50 focus-visible:outline-2 focus-visible:outline-brass">
