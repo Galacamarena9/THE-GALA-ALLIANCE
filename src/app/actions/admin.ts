@@ -8,7 +8,6 @@ import { createClient } from '@/lib/supabase/server';
 import { requireAdmin } from '@/lib/admin-guard';
 import { domainOf } from '@/lib/domain/labels';
 import { emailDomainMatchesWebsite } from '@/lib/domain/org-domain';
-import { REPORT_MEASURES } from '@/lib/domain/moderation-measures';
 import type { FormState } from './auth';
 
 
@@ -16,8 +15,8 @@ import type { FormState } from './auth';
  * Las acciones de las colas de /app/admin vuelven a la página con `?aviso=` (como difusión): el admin siempre ve
  * si se guardó o por qué no, en vez de una página que no cambia.
  */
-const back = (aviso: string, view?: 'moderation'): never =>
-  redirect(`/app/admin?${view ? `view=${view}&` : ''}aviso=${encodeURIComponent(aviso)}`);
+const back = (aviso: string): never =>
+  redirect(`/app/admin?aviso=${encodeURIComponent(aviso)}`);
 const logFail = (what: string, e: { code?: string; message: string }) => console.error(`[admin-action-failed] ${what}: ${e.code ?? ''} ${e.message}`);
 
 export async function reviewOrganization(formData: FormData) {
@@ -72,68 +71,6 @@ export async function reviewCampaign(formData: FormData) {
   if (error) { logFail('brand_campaigns.update', error); back('No se ha podido guardar la revisión de la oferta.'); }
   revalidatePath('/app/admin');
   back(d.status === 'published' ? 'Oferta publicada.' : 'Oferta rechazada con nota.');
-}
-
-/** ¿Sobre quién recae la medida? Persona u organización responsable del contenido denunciado. */
-async function reportSubject(supabase: Awaited<ReturnType<typeof createClient>>, type: string, id: string): Promise<{ user: string | null; org: string | null }> {
-  const one = async (table: string, cols: string) => (await supabase.from(table).select(cols).eq('id', id).maybeSingle()).data as Record<string, string | null> | null;
-  switch (type) {
-    case 'organization': return { user: null, org: id };
-    case 'athlete_profile': return { user: id, org: null };
-    case 'opportunity': return { user: null, org: (await one('opportunities', 'organization_id'))?.organization_id ?? null };
-    case 'campaign': return { user: null, org: (await one('brand_campaigns', 'organization_id'))?.organization_id ?? null };
-    case 'contact_request': { const r = await one('contact_requests', 'organization_id, requested_by'); return { user: r?.requested_by ?? null, org: r?.organization_id ?? null }; }
-    case 'news_post': { const r = await one('news_posts', 'organization_id, author_id'); return { user: r?.organization_id ? null : r?.author_id ?? null, org: r?.organization_id ?? null }; }
-    default: return { user: null, org: null };
-  }
-}
-
-/**
- * Denuncias (DSA): cerrar exige una decisión motivada (≥ 10 caracteres). «Actuar» exige además elegir la medida y
- * la registra con `moderation_act` (auditoría, aviso a la persona/organización afectada y posibilidad de apelar).
- */
-export async function decideReport(formData: FormData) {
-  const session = await requireAdmin();
-  const parsed = z.object({
-    id: z.string().uuid(),
-    status: z.enum(['actioned', 'dismissed', 'reviewing']),
-    decision_reason: z.string().trim().max(2000).optional(),
-    measure: z.enum(REPORT_MEASURES).optional().or(z.literal('')),
-  }).safeParse(Object.fromEntries(formData));
-  if (!parsed.success) back('Solicitud no válida.', 'moderation');
-  const d = parsed.data!;
-  const supabase = await createClient();
-  if (d.status === 'reviewing') {
-    const { error } = await supabase.from('content_reports').update({ status: 'reviewing' }).eq('id', d.id);
-    if (error) { logFail('content_reports.update', error); back('No se ha podido marcar en revisión.', 'moderation'); }
-    revalidatePath('/app/admin');
-    back('Denuncia marcada en revisión.', 'moderation');
-  }
-  const reason = d.decision_reason ?? '';
-  if (reason.length < 10) back('Explica el motivo de la decisión (mínimo 10 caracteres): la DSA exige una decisión motivada.', 'moderation');
-  if (d.status === 'dismissed') {
-    const { error } = await supabase.from('content_reports')
-      .update({ status: 'dismissed', decision_reason: reason, decided_by: session.userId, decided_at: new Date().toISOString() }).eq('id', d.id);
-    if (error) { logFail('content_reports.update', error); back('No se ha podido desestimar la denuncia.', 'moderation'); }
-    revalidatePath('/app/admin');
-    back('Denuncia desestimada con motivo.', 'moderation');
-  }
-  if (!d.measure) back('Elige la medida que se aplica (o desestima la denuncia).', 'moderation');
-  const { data: report } = await supabase.from('content_reports').select('entity_type, entity_id').eq('id', d.id).maybeSingle();
-  if (!report) back('No se ha encontrado la denuncia.', 'moderation');
-  const subject = await reportSubject(supabase, report!.entity_type, report!.entity_id);
-  if (!subject.user && !subject.org) back('No se puede saber a quién aplicar la medida: gestiona esta denuncia desde Trust & Safety.', 'moderation');
-  const { error } = await supabase.rpc('moderation_act', {
-    p_action: d.measure, p_reason: reason, p_subject_user: subject.user, p_subject_org: subject.org,
-    p_scopes: [], p_days: null, p_case: null, p_report: d.id,
-  });
-  if (error) {
-    logFail('rpc.moderation_act', error);
-    back(error.message.includes('admin_only') ? 'Necesitas el rol de Trust & Safety para aplicar medidas.' : error.message.includes('cannot_moderate_self') ? 'No puedes sancionarte a ti mismo.' : 'No se ha podido aplicar la medida.', 'moderation');
-  }
-  revalidatePath('/app/admin');
-  revalidatePath('/app/admin/safety');
-  back('Medida aplicada, registrada y notificada. La denuncia queda como actuada.', 'moderation');
 }
 
 export async function verifyAthleteLink(formData: FormData) {

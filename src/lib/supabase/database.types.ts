@@ -2930,6 +2930,41 @@ export type Database = {
           },
         ]
       }
+      content_report_events: {
+        Row: {
+          actor_id: string | null
+          body: string
+          created_at: string
+          id: string
+          kind: string
+          report_id: string
+        }
+        Insert: {
+          actor_id?: string | null
+          body: string
+          created_at?: string
+          id?: string
+          kind: string
+          report_id: string
+        }
+        Update: {
+          actor_id?: string | null
+          body?: string
+          created_at?: string
+          id?: string
+          kind?: string
+          report_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "content_report_events_report_id_fkey"
+            columns: ["report_id"]
+            isOneToOne: false
+            referencedRelation: "content_reports"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       content_reports: {
         Row: {
           case_id: string | null
@@ -9347,6 +9382,7 @@ export type Database = {
       support_case_notes: {
         Row: {
           author_id: string | null
+          author_kind: string
           body: string
           case_id: string
           created_at: string
@@ -9355,6 +9391,7 @@ export type Database = {
         }
         Insert: {
           author_id?: string | null
+          author_kind?: string
           body: string
           case_id: string
           created_at?: string
@@ -9363,6 +9400,7 @@ export type Database = {
         }
         Update: {
           author_id?: string | null
+          author_kind?: string
           body?: string
           case_id?: string
           created_at?: string
@@ -9385,8 +9423,11 @@ export type Database = {
           body: string
           category: string
           created_at: string
+          escalated_at: string | null
+          escalated_by: string | null
           id: string
           organization_id: string | null
+          priority: string
           requester_id: string | null
           status: string
           subject: string
@@ -9397,8 +9438,11 @@ export type Database = {
           body: string
           category?: string
           created_at?: string
+          escalated_at?: string | null
+          escalated_by?: string | null
           id?: string
           organization_id?: string | null
+          priority?: string
           requester_id?: string | null
           status?: string
           subject: string
@@ -9409,8 +9453,11 @@ export type Database = {
           body?: string
           category?: string
           created_at?: string
+          escalated_at?: string | null
+          escalated_by?: string | null
           id?: string
           organization_id?: string | null
+          priority?: string
           requester_id?: string | null
           status?: string
           subject?: string
@@ -10088,6 +10135,14 @@ export type Database = {
         Args: { p_athlete: string; p_capability: string }
         Returns: string[]
       }
+      content_report_decide: {
+        Args: { p_reason?: string; p_report: string; p_status: string }
+        Returns: undefined
+      }
+      content_report_note: {
+        Args: { p_body: string; p_kind: string; p_report: string }
+        Returns: undefined
+      }
       has_contact_data: { Args: { p_text: string }; Returns: boolean }
       admin_agency_metrics: { Args: { p_days?: number }; Returns: Json }
       admin_ai_stats: {
@@ -10702,6 +10757,26 @@ export type Database = {
         Args: { p_appeal: string; p_overturn: boolean; p_reason: string }
         Returns: undefined
       }
+      moderation_queue: {
+        Args: { p_limit?: number; p_open_only?: boolean }
+        Returns: {
+          case_id: string | null
+          case_status: string | null
+          created_at: string
+          decided_at: string | null
+          decision_reason: string | null
+          details: string | null
+          entity_id: string
+          entity_type: string
+          events: Json
+          id: string
+          involves_minor: boolean
+          priority: number
+          reason: string
+          same_entity_reports: number
+          status: string
+        }[]
+      }
       moderation_revert: {
         Args: { p_action: string; p_reason: string }
         Returns: undefined
@@ -11054,6 +11129,15 @@ export type Database = {
       start_recruiting_from_trial: {
         Args: { p_need?: string; p_registration: string }
         Returns: string
+      }
+      support_case_escalate: {
+        Args: { p_case: string; p_reason: string }
+        Returns: undefined
+      }
+      support_case_reply: { Args: { p_body: string; p_case: string }; Returns: string }
+      support_case_set_priority: {
+        Args: { p_case: string; p_priority: string }
+        Returns: undefined
       }
       support_case_update: {
         Args: {

@@ -8,36 +8,29 @@ import { ORG_TYPE_LABEL, LINK_KIND_LABEL, daysSince, domainOf, usd } from '@/lib
 import type { OrgType } from '@/lib/types';
 import { classifyOfficialLink } from '@/lib/domain/official-sources';
 import { emailDomainMatchesWebsite } from '@/lib/domain/org-domain';
-import { REPORT_MEASURES, REPORT_MEASURE_LABEL } from '@/lib/domain/moderation-measures';
 import { Badge, Card, CardTitle, Notice, PageHeader, inputClass, buttonClass } from '@/components/ui';
 import { ScorecardImportForm } from '@/components/forms';
 import { ScorecardBulkImport } from '@/components/ScorecardBulkImport';
 import { reviewClaim } from '@/app/actions/universities';
 import { expireOpportunitiesNow } from '@/app/actions/admin';
-import { decideReport, resolveDataRequest, reviewCampaign, reviewOpportunity, reviewOrganization, verifyAthleteLink } from '@/app/actions/admin';
+import { resolveDataRequest, reviewCampaign, reviewOpportunity, reviewOrganization, verifyAthleteLink } from '@/app/actions/admin';
 
 export const metadata: Metadata = { title: 'Revisión' };
 
-const REASON: Record<string, string> = { child_safety: 'Seguridad infantil', harassment: 'Acoso', fake_or_misleading: 'Falso / engañoso', spam: 'Spam', illegal_content: 'Ilegal', privacy: 'Privacidad', other: 'Otro',
-  impersonation: 'Suplantación', unauthorized_representation: 'Representación no autorizada', misleading_fees: 'Honorarios engañosos',
-  payment_request: 'Pago sospechoso', unauthorized_document_use: 'Uso no autorizado de documentos',
-  false_guarantee: 'Garantía falsa', incorrect_cost: 'Coste incorrecto' };
-
 export default async function AdminPage({ searchParams }: { searchParams: Promise<{ view?: string; aviso?: string }> }) {
-  // Verificación y Moderación son dos destinos de Operaciones Gala sobre la misma página.
   const sp = await searchParams;
-  const moderation = sp.view === 'moderation';
+  // La moderación vive ahora en su cola única (/app/admin/moderacion); los enlaces antiguos llegan allí.
+  if (sp.view === 'moderation') redirect(`/app/admin/moderacion${typeof sp.aviso === 'string' ? `?aviso=${encodeURIComponent(sp.aviso.slice(0, 300))}` : ''}`);
   const aviso = typeof sp.aviso === 'string' ? sp.aviso.slice(0, 300) : null;
   const session = await requireSession(['admin']);
   await requireAdminMfa('/app/admin');
   if (!session.roles.includes('admin')) redirect('/app');
   const supabase = await createClient();
 
-  const [orgs, opps, camps, reports, dsr, links, insts, claims, quality, ai] = await Promise.all([
+  const [orgs, opps, camps, dsr, links, insts, claims, quality, ai] = await Promise.all([
     supabase.from('organizations').select('id, name, type, website, requester_email_domain, created_at').eq('verification_status', 'submitted').order('created_at'),
     supabase.from('opportunities').select('id, title, annual_cost_usd, aid_amount_usd, organizations(name, verification_status)').eq('status', 'pending_review').order('created_at'),
     supabase.from('brand_campaigns').select('id, title, compensation_kind, compensation_usd, organizations(name, verification_status)').eq('status', 'pending_review').order('created_at'),
-    supabase.from('content_reports').select('id, entity_type, entity_id, reason, details, status, priority, created_at').in('status', ['open', 'reviewing']).order('priority').order('created_at'),
     supabase.from('data_subject_requests').select('id, user_id, request_type, details, status, created_at').in('status', ['received', 'in_progress']).order('created_at'),
     supabase.from('athlete_links').select('id, athlete_id, kind, url').eq('verified', false).order('created_at').limit(30),
     supabase.from('institutions').select('id, name, state').order('name').limit(500),
@@ -51,12 +44,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      {moderation
-        ? <PageHeader kicker="Operaciones Gala" title="Moderación" description="Denuncias por prioridad. Cada decisión queda en el registro de auditoría." />
-        : <PageHeader kicker="Operaciones Gala" title="Verificación" description="Organizaciones, becas, campañas, enlaces y reclamaciones antes de publicarse. Cada decisión queda en el registro de auditoría." />}
+      <PageHeader kicker="Operaciones Gala" title="Verificación" description="Organizaciones, becas, campañas, enlaces y reclamaciones antes de publicarse. Cada decisión queda en el registro de auditoría." />
       <div className="space-y-5">
         {aviso && <Notice tone="neutral">{aviso}</Notice>}
-{!moderation && (<>
         {aiRow && (
           <Card>
             <CardTitle kicker="Gala IA · 7 días">Calidad y coste</CardTitle>
@@ -74,38 +64,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <p className="mt-2 text-[11px] text-faint">Sin contenido de conversaciones: solo métricas técnicas (13 meses).</p>
           </Card>
         )}
-</>)}
-{moderation && (<>
-        <Card>
-          <CardTitle kicker="Denuncias (DSA)" action={queue(reports.data?.length ?? 0)}>Cola por prioridad</CardTitle>
-          <p className="mb-2 text-xs text-muted">Para casos complejos (varias denuncias, sanciones, apelaciones): <Link href="/app/admin/safety" className="text-brass hover:underline">Trust &amp; Safety →</Link></p>
-          <ul className="divide-y divide-line">
-            {(reports.data ?? []).map((r) => (
-              <li key={r.id} className="py-3">
-                <div className="flex flex-wrap items-center gap-2 text-sm">
-                  <Badge tone={r.priority === 0 ? 'danger' : r.priority === 1 ? 'warn' : 'neutral'}>{REASON[r.reason]}</Badge>
-                  <span className="text-paper">{r.entity_type}</span>
-                  <span className="text-faint">· hace {daysSince(r.created_at)} día(s)</span>
-                </div>
-                {r.details && <p className="mt-1 text-sm text-muted">{r.details}</p>}
-                <form action={decideReport} className="mt-2 flex flex-wrap gap-2">
-                  <input type="hidden" name="id" value={r.id} />
-                  <input name="decision_reason" required minLength={10} maxLength={2000} placeholder="Motivo de la decisión (obligatorio, mín. 10 caracteres)" aria-label="Motivo de la decisión" className={`${inputClass} max-w-md py-1.5`} />
-                  <select name="measure" defaultValue="" aria-label="Medida si actúas" className={`${inputClass} w-auto py-1.5`}>
-                    <option value="">Medida (obligatoria para actuar)…</option>
-                    {REPORT_MEASURES.map((m) => <option key={m} value={m}>{REPORT_MEASURE_LABEL[m]}</option>)}
-                  </select>
-                  <button name="status" value="actioned" className={buttonClass('primary', 'sm')}>Actuar</button>
-                  <button name="status" value="dismissed" className={buttonClass('secondary', 'sm')}>Desestimar</button>
-                  <button name="status" value="reviewing" formNoValidate className="text-xs text-muted">Marcar en revisión</button>
-                </form>
-              </li>
-            ))}
-          </ul>
-        </Card>
-</>)}
 
-{!moderation && (<>
         <Card>
           <CardTitle kicker="Organizaciones" action={queue(orgs.data?.length ?? 0)}>Verificación pendiente</CardTitle>
           <ul className="divide-y divide-line">
@@ -258,7 +217,6 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           <p className="mb-4 text-sm text-muted">Busca por nombre en College Scorecard (U.S. Department of Education). Se guardan nombre, ciudad, estado, web, calculadora de precio y coste oficial con fecha de consulta. Después completa división, deportes y enlaces desde la ficha.</p>
           <ScorecardImportForm />
         </Card>
-</>)}
       </div>
     </>
   );
