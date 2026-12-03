@@ -162,7 +162,7 @@ export function RepresentationForm({ agencies, athleteId }: { agencies: { id: st
   );
 }
 
-export function TeamInviteForm({ organizationId, siteUrl }: { organizationId: string; siteUrl: string }) {
+export function TeamInviteForm({ organizationId, siteUrl, label = 'Invitar a un coach' }: { organizationId: string; siteUrl: string; label?: string }) {
   const [state, action] = useActionState<FormState, FormData>(createTeamInvitation, undefined);
   const url = state?.ok && state.message ? `${siteUrl}/join/${state.message}` : null;
   return (
@@ -170,20 +170,20 @@ export function TeamInviteForm({ organizationId, siteUrl }: { organizationId: st
       {state?.error && <Notice tone="danger">{state.error}</Notice>}
       {url ? (
         <div className="space-y-2">
-          <p className="text-sm text-muted">Envía este enlace al coach. Caduca en 14 días y es de un solo uso.</p>
+          <p className="text-sm text-muted">Envía este enlace a la persona que invitas. Caduca en 14 días y es de un solo uso.</p>
           <input readOnly value={url} aria-label="Enlace de invitación" onFocus={(e) => e.currentTarget.select()} className={inputClass} />
         </div>
       ) : (
         <form action={action}>
           <input type="hidden" name="organization_id" value={organizationId} />
-          <SubmitButton variant="secondary" pendingText="Creando…">Invitar a un coach</SubmitButton>
+          <SubmitButton variant="secondary" pendingText="Creando…">{label}</SubmitButton>
         </form>
       )}
     </div>
   );
 }
 
-export function OrganizationForm({ org }: { org: { id: string; name: string; city: string | null; state: string | null; website: string | null; description: string | null; international_support: string | null; type: string } }) {
+export function OrganizationForm({ org }: { org: { id: string; name: string; country?: string | null; city: string | null; state: string | null; website: string | null; description: string | null; international_support: string | null; type: string } }) {
   return (
     <ActionForm action={updateOrganization} className="space-y-4">
       {() => (
@@ -192,6 +192,7 @@ export function OrganizationForm({ org }: { org: { id: string; name: string; cit
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Nombre" htmlFor="name"><input id="name" name="name" defaultValue={org.name} className={inputClass} /></Field>
             <Field label="Web oficial" htmlFor="website"><input id="website" name="website" defaultValue={org.website ?? ''} className={inputClass} /></Field>
+            <Field label="País" htmlFor="country" hint="Código de 2 letras: ES, US, IT…"><input id="country" name="country" defaultValue={org.country ?? ''} maxLength={2} autoComplete="country" className={`${inputClass} uppercase`} /></Field>
             <Field label="Ciudad" htmlFor="city"><input id="city" name="city" defaultValue={org.city ?? ''} className={inputClass} /></Field>
             <Field label="Estado / región" htmlFor="state"><input id="state" name="state" defaultValue={org.state ?? ''} className={inputClass} /></Field>
           </div>

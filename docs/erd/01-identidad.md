@@ -1,7 +1,7 @@
 <!-- Generado por scripts/erd/generate.mjs a partir de las migraciones. No editar a mano: `npm run erd`. -->
 # 01 · Identidad y cuentas
 
-Tablas: **6** · RLS activada en 6/6.
+Tablas: **7** · RLS activada en 7/7.
 Se relaciona con: `auth_users`.
 
 ## AS-IS · Modelo actual
@@ -10,6 +10,7 @@ Se relaciona con: `auth_users`.
 erDiagram
   PROFILES ||--o{ ENTITLEMENTS : "user_id"
   PROFILES ||--o{ NOTIFICATION_PREFERENCES : "user_id"
+  PROFILES ||--o{ ONBOARDING_CHECKLIST_STATE : "user_id"
   AUTH_USERS ||--o{ PRIVATE_PROFILE_DATA : "user_id"
   AUTH_USERS ||--o{ PROFILES : "id"
   PROFILES ||--o{ USER_BLOCKS : "blocked_id"
@@ -28,6 +29,14 @@ erDiagram
     uuid user_id PK,FK
     text category PK
     bool in_app
+    timestamptz updated_at
+  }
+  ONBOARDING_CHECKLIST_STATE {
+    uuid user_id PK,FK
+    text kind PK
+    timestamptz hidden_at
+    text_array logged_steps
+    timestamptz completed_at
     timestamptz updated_at
   }
   PRIVATE_PROFILE_DATA {
@@ -66,12 +75,14 @@ erDiagram
 |---|---|---|---|---|---|---|
 | `entitlements` | Personal | — | persona (user_id) → se borra | Mientras exista la cuenta | Sí | KEEP |
 | `notification_preferences` | Personal | — | persona (user_id) → se borra | Mientras exista la cuenta | Sí | KEEP |
+| `onboarding_checklist_state` | Personal | — | persona (user_id) → se borra | Mientras exista la cuenta | Sí | KEEP |
 | `private_profile_data` | Sensible | Sí | persona (user_id) → se borra | Mientras exista la cuenta | Sí | KEEP |
 | `profiles` | Personal | — | persona (id) → se borra | Mientras exista la cuenta | Sí | KEEP |
 | `user_blocks` | Personal | — | persona (blocked_id) → se borra<br>persona (blocker_id) → se borra | Mientras exista la cuenta | Sí | KEEP |
 | `user_roles` | Personal | — | persona (user_id) → se borra | Mientras exista la cuenta | Sí | KEEP |
 
 - `entitlements`: Planes contratados (Stripe).
+- `onboarding_checklist_state`: Lista «Empieza aquí»: solo si se ocultó y qué pasos ya se midieron. El estado de cada paso se calcula con datos reales, no se guarda.
 - `private_profile_data`: Fecha de nacimiento y datos que nunca se muestran.
 - `profiles`: 1:1 con auth.users. Nombre visible y avatar.
 

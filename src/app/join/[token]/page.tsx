@@ -59,8 +59,11 @@ export default async function JoinTeamPage({ params, searchParams }: { params: P
           ) : (
             <>
               <h1 className="mt-2 text-2xl text-paper">{preview.organization_name}</h1>
-              <p className="mt-1 text-sm text-muted">{ORG_TYPE_LABEL[preview.organization_type]} · te invita a su equipo de recruiting</p>
-              {!session.roles.includes('coach') && !session.roles.includes('university') && (
+              <p className="mt-1 text-sm text-muted">{ORG_TYPE_LABEL[preview.organization_type]} · {preview.organization_type === 'agency' ? 'te invita a su equipo' : 'te invita a su equipo de recruiting'}</p>
+              {preview.organization_type === 'agency' && !session.roles.includes('agent') && (
+                <div className="mt-4"><Notice tone="warn">Esta invitación es para el equipo de una agencia: entra con tu cuenta de agente para aceptarla.</Notice></div>
+              )}
+              {preview.organization_type !== 'agency' && !session.roles.includes('coach') && !session.roles.includes('university') && (
                 <div className="mt-4"><Notice tone="warn">Necesitas un perfil de coach. <a className="underline" href={`/onboarding?add=1&role=coach&team=${token}`}>Añádelo aquí</a>.</Notice></div>
               )}
               {error && <div className="mt-4"><Notice tone="danger">{error === 'seats' ? planLimitMessage('plan_seat_limit') : 'No se ha podido aceptar la invitación.'}</Notice></div>}

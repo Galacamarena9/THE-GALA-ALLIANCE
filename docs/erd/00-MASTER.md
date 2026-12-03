@@ -1,8 +1,8 @@
 <!-- Generado por scripts/erd/generate.mjs a partir de las migraciones. No editar a mano: `npm run erd`. -->
 # 00 · MASTER · Mapa de datos de The Gala Alliance
 
-**170 tablas** en 14 dominios, todas con RLS (170/170).
-Clasificación: Pública 19 · Interna 51 · Personal 69 · Sensible 31 · con posibles datos de menores: 55.
+**171 tablas** en 14 dominios, todas con RLS (171/171).
+Clasificación: Pública 19 · Interna 51 · Personal 70 · Sensible 31 · con posibles datos de menores: 55.
 
 Cómo leerlo: cada dominio tiene su fichero con el diagrama AS-IS (columnas reales), el inventario y el TO-BE. La arquitectura, las reglas y el plan están en [`docs/DATA_ARCHITECTURE.md`](../DATA_ARCHITECTURE.md).
 
@@ -12,7 +12,7 @@ Una flecha A → B significa que tablas de A apuntan (FK) a tablas de B.
 
 ```mermaid
 flowchart LR
-  D01["01 · Identidad y cuentas<br>6 tablas"]
+  D01["01 · Identidad y cuentas<br>7 tablas"]
   D02["02 · Familia, consentimiento y privacidad<br>9 tablas"]
   D03["03 · Passport del atleta<br>18 tablas"]
   D04["04 · Catálogo deportivo y eventos<br>7 tablas"]
@@ -155,7 +155,7 @@ erDiagram
 
 | Dominio | Tablas | Cambios previstos |
 |---|---|---|
-| [01 · Identidad y cuentas](./01-identidad.md) | 6 | — |
+| [01 · Identidad y cuentas](./01-identidad.md) | 7 | — |
 | [02 · Familia, consentimiento y privacidad](./02-familia-privacidad.md) | 9 | — |
 | [03 · Passport del atleta](./03-passport.md) | 18 | — |
 | [04 · Catálogo deportivo y eventos](./04-catalogo.md) | 7 | — |

@@ -4,7 +4,9 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
-const BUDGET = { largestChunkKB: 120, totalJsKB: 750, totalCssKB: 45 };
+// totalJsKB suma el JS de TODAS las rutas (crece con cada pantalla nueva); lo que descarga un usuario lo limita largestChunkKB.
+// Dic 2026: 750 → 850 al añadir Excel, Hoy, Empieza aquí, Super Admin, soporte/moderación y automatizaciones (Master Spec).
+const BUDGET = { largestChunkKB: 120, totalJsKB: 850, totalCssKB: 45 };
 const dir = '.next/static';
 const walk = (d) => readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : [join(d, f)]));
 let files;

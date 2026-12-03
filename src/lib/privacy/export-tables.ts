@@ -22,6 +22,7 @@ export const EXPORT_SOURCES: ExportSource[] = [
   { key: 'roles', table: 'user_roles' },
   { key: 'blocked_users', table: 'user_blocks', column: 'blocker_id' },
   { key: 'notification_preferences', table: 'notification_preferences' },
+  { key: 'onboarding_checklist', table: 'onboarding_checklist_state' },
   { key: 'plans', table: 'entitlements' },
   { key: 'referral_code', table: 'referral_codes' },
   { key: 'referred_by', table: 'referrals', column: 'referred_user', select: 'code, created_at' },
