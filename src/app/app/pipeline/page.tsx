@@ -89,7 +89,7 @@ export default async function PipelinePage({ searchParams }: { searchParams: SP 
         ))}
       </dl>
 
-      <details className="mb-6 rounded-[var(--radius-card)] border border-line bg-surface p-5" open={!data.cases.length}>
+      <details id="nuevo-proceso" className="mb-6 scroll-mt-24 rounded-[var(--radius-card)] border border-line bg-surface p-5" open={!data.cases.length}>
         <summary className="cursor-pointer font-display text-xl font-bold uppercase text-paper">Abrir un proceso</summary>
         <div className="mt-4">
           {!writable.length ? (

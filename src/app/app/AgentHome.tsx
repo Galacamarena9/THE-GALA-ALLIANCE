@@ -1,13 +1,16 @@
-import { Suspense } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import Link from 'next/link';
 import { MessageSquare, RotateCw, Search } from 'lucide-react';
 import type { SessionContext } from '@/lib/session';
 import { loadAgentHome, type AgentHomeData } from '@/lib/data/agent-home';
 import { EmptyState, Notice, buttonClass, cx } from '@/components/ui';
-import { AgentHomeSkeleton, AthletesPreview, AttentionList, PipelineStrip, SummaryStrip } from '@/components/agent/HomeParts';
+import { AgentHomeSkeleton, AthletesPreview, PipelineStrip, SummaryStrip, TodayBoard } from '@/components/agent/HomeParts';
 import { logEvent } from '@/lib/events';
 import { PlanBanner } from '@/components/agency/PlanBanner';
 import { ImportFirst } from '@/components/agent/ImportFirst';
+import { loadAgencyChecklist } from '@/lib/data/onboarding-checklist';
+import { StartHere } from '@/components/onboarding/StartHere';
+import { getT } from '@/lib/i18n/server-t';
 
 /**
  * Inicio del agente «Hoy» (reforma 180°): lo que toca hoy → mis atletas → procesos por fase.
@@ -22,12 +25,13 @@ export function AgentHome({ session }: { session: SessionContext }) {
 }
 
 async function AgentHomeLoader({ session }: { session: SessionContext }) {
-  const data = await loadAgentHome(session.userId);
+  const [data, checklist, tx] = await Promise.all([loadAgentHome(session.userId), loadAgencyChecklist(session.userId), getT()]);
   void logEvent('agent_home_viewed', { attention: data.attention.length, partial: data.partial.length > 0, state: data.state }, `agent_home:${new Date().toISOString().slice(0, 13)}`);
-  return <AgentHomeView displayName={session.displayName} data={data} />;
+  return <AgentHomeView displayName={session.displayName} data={data} startHere={checklist ? <StartHere view={checklist} tx={tx} /> : null} />;
 }
 
-export function AgentHomeView({ displayName, data, today = new Date().toISOString().slice(0, 10) }: { displayName: string; data: AgentHomeData; today?: string }) {
+/** `startHere`: lista «Empieza aquí» (primeros pasos con datos reales); va justo debajo de la cabecera hasta completarla. */
+export function AgentHomeView({ displayName, data, today = new Date().toISOString().slice(0, 10), startHere }: { displayName: string; data: AgentHomeData; today?: string; startHere?: ReactNode }) {
   const first = displayName.split(' ')[0] || 'agente';
   const date = new Date(`${today}T12:00:00Z`).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
 
@@ -59,6 +63,7 @@ export function AgentHomeView({ displayName, data, today = new Date().toISOStrin
   return (
     <div className="flex flex-col gap-5">
       <Header first={first} date={date} agency={data.agency} />
+      {startHere}
 
       {!data.agency?.verified && (
         <Notice>Tu agencia está pendiente de verificación: los atletas verán tus propuestas cuando Gala la verifique. <Link href="/app/organization" className="font-semibold underline">Ver estado</Link></Notice>
@@ -75,7 +80,7 @@ export function AgentHomeView({ displayName, data, today = new Date().toISOStrin
         <ImportFirst pendingProposals={data.pendingProposals} />
       ) : (
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
-          <AttentionList items={data.attention} today={today} className="lg:col-start-1 lg:row-start-1" />
+          <TodayBoard groups={data.today} today={today} className="lg:col-start-1 lg:row-start-1" />
           <AthletesPreview rows={data.athletes} total={data.summary.athletes} today={today} className="lg:col-start-1 lg:row-start-2" />
           <div className="flex flex-col gap-5 lg:col-start-2 lg:row-span-2 lg:row-start-1">
             <Link href="/app/inbox" className="flex items-center gap-3 rounded-[var(--radius-card)] border border-line bg-surface px-4 py-3 text-sm font-semibold text-paper hover:border-brass/50 focus-visible:outline-2 focus-visible:outline-brass">

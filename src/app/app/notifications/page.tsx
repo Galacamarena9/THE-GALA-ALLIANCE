@@ -87,7 +87,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
             <EmptyState title={f ? 'Nada en este filtro' : 'Todo al día'}>Aquí verás cuándo una organización verificada quiere contactar contigo, cuándo avanza una candidatura, cuándo se acerca un plazo oficial que guardaste o se resuelve una verificación.</EmptyState>
           )}
         </div>
-        <Card>
+        <Card id="avisos" className="scroll-mt-24">
           <h2 className="font-display text-lg font-bold text-paper">Qué avisos recibir</h2>
           <p className="mt-1 text-xs text-muted">Las aprobaciones, las solicitudes de documentos y los avisos de seguridad llegan siempre.</p>
           <form action={saveNotificationPreferences} className="mt-4 space-y-3">

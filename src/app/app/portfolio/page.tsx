@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
 import { requireSession } from '@/lib/session';
 import { createClient } from '@/lib/supabase/server';
-import { loadAgencyPlanStatus, loadAgentSources } from '@/lib/data/agent-home';
+import { loadAgencyPlanStatus } from '@/lib/data/agent-home';
+import { loadCrm } from '@/lib/data/athletes-crm';
 import type { AgencyPlanStatus } from '@/lib/domain/plan-limits';
-import { buildAttention } from '@/lib/domain/agent-home';
-import { crmRows, parseCrmFilters, type CrmRow, type CrmVerification } from '@/lib/domain/athletes-crm';
+import { parseCrmFilters, type CrmRow } from '@/lib/domain/athletes-crm';
 import { AthletesCrm, CrmError, CrmNoAgency } from './AthletesCrm';
 import { PortfolioImport, type InviteRow } from './PortfolioImport';
 
@@ -25,27 +25,20 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
   let plan: AgencyPlanStatus | null = null;
   let state: 'ok' | 'no_agency' | 'error' = 'ok';
   try {
-    const src = await loadAgentSources(session.userId);
-    if (!src) state = 'no_agency';
+    const crm = await loadCrm(session.userId);
+    if (crm.state === 'no_agency') state = 'no_agency';
     else {
-    agency = src.agency;
-    partial = src.partial;
-    const ids = [...new Set(src.entries.map((e) => e.athleteId))];
-    // Resumen de verificación desde el directorio: cada bloque sale NULL/false si el atleta no lo comparte.
-    const { data: dir } = ids.length
-      ? await (await createClient()).from('athlete_directory').select('user_id, has_verified_stats, has_video').in('user_id', ids.slice(0, 1000))
-      : { data: [] };
-    const verification: CrmVerification[] = ((dir ?? []) as { user_id: string; has_verified_stats: boolean | null; has_video: boolean | null }[])
-      .map((d) => ({ athleteId: d.user_id, verifiedStats: !!d.has_verified_stats, video: !!d.has_video }));
-    existing = src.entries.map((e) => ({ full_name: e.name, email: null, graduation_year: e.graduationYear ?? null }));
-    rows = crmRows(src.entries, src.input, buildAttention(src.input), verification);
-    if (src.agency.id) {
-      plan = await loadAgencyPlanStatus(src.agency.id);
-      const { data: inv } = await (await createClient()).from('agency_athlete_invites')
-        .select('id, full_name, email, sport, graduation_year, status, expires_at, created_at')
-        .eq('agency_id', src.agency.id).order('created_at', { ascending: false }).limit(300);
-      invites = (inv ?? []) as InviteRow[];
-    }
+      agency = crm.agency;
+      partial = crm.partial;
+      rows = crm.rows;
+      existing = crm.rows.map((r) => ({ full_name: r.name, email: null, graduation_year: r.intake }));
+      if (crm.agency?.id) {
+        plan = await loadAgencyPlanStatus(crm.agency.id);
+        const { data: inv } = await (await createClient()).from('agency_athlete_invites')
+          .select('id, full_name, email, sport, graduation_year, status, expires_at, created_at')
+          .eq('agency_id', crm.agency.id).order('created_at', { ascending: false }).limit(300);
+        invites = (inv ?? []) as InviteRow[];
+      }
     }
   } catch {
     state = 'error';

@@ -16,7 +16,8 @@ Medición propia, sin herramientas de terceros ni cookies de analítica: los eve
 | Evento | Dónde se registra | Propiedades | Para qué sirve |
 |---|---|---|---|
 | `signup_completed` | `signUp` (si la sesión queda abierta) | — | Altas |
-| `onboarding_completed` | `completeOnboarding` | `role` | Activación por actor |
+| `onboarding_completed` | `completeOnboarding` (alta); lista «Empieza aquí» al completar los pasos obligatorios (`source: checklist`, una vez por lista: `onb:<lista>:completed`) | `role` / `kind`, `source` | Activación por actor |
+| `onboarding_step_completed` | Inicio de agencia y de coach (lista «Empieza aquí»), la primera vez que un paso aparece hecho según datos reales | `kind` (`agency`/`recruit`), `step`, `required` | Qué pasos frenan la activación |
 | `passport_saved` | `saveProfile` | — | Atletas que trabajan su perfil |
 | `opportunity_viewed` | Ficha de oportunidad (atletas) | — | Interés por la oferta |
 | `application_submitted` | `applyToOpportunity` | — | Conversión a candidatura |
