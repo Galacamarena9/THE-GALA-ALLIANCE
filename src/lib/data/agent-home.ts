@@ -1,12 +1,11 @@
 import 'server-only';
-import { NO_REPLY_DAYS } from '@/lib/domain/coach-outreach';
 import { createClient } from '@/lib/supabase/server';
 import { loadPortfolio } from '@/lib/data/portfolio';
 import { loadAgencyCases } from '@/lib/data/agency-cases';
 import { representationAlerts, type PortfolioEntry } from '@/lib/domain/portfolio';
 import {
-  athletesPreview, buildAttention, pipelineCounts, summarize,
-  type AgentHomeInput, type AgentHomeSummary, type AthletePreviewRow, type AttentionItem, type HomeAthlete,
+  DONE_DAYS, UPCOMING_DAYS, athletesPreview, buildAttention, buildToday, pipelineCounts, summarize,
+  type AgentHomeInput, type AgentHomeSummary, type AthletePreviewRow, type AttentionItem, type HomeAthlete, type TodayGroup,
 } from '@/lib/domain/agent-home';
 import type { AgencyPlanStatus } from '@/lib/domain/plan-limits';
 
@@ -20,6 +19,8 @@ export interface AgentHomeData {
   agency: { name: string; verified: boolean } | null;
   summary: AgentHomeSummary;
   attention: AttentionItem[];
+  /** TGA A.7 · «Hoy» por secciones (Urgente, Vencido, Para hoy, Próximo, Esperando a otros, Completado). */
+  today: TodayGroup[];
   athletes: AthletePreviewRow[];
   pipeline: { id: string; label: string; count: number }[];
   /** Fuentes que no se han podido cargar: la página se muestra igualmente con un aviso. */
@@ -80,21 +81,34 @@ export async function loadAgentSources(userId: string, now: Date = new Date()): 
     const sports = [...new Set(athletes.filter((a) => a.status === 'active' && a.sportId).map((a) => a.sportId!))];
 
     let cases: AgentHomeInput['cases'] = [];
+    // Nombres de los miembros de la agencia (responsables): solo el nombre visible, nada más.
+    const memberName = new Map<string, string>();
     try {
-      cases = (await loadAgencyCases(userId)).cases.map((c) => ({
+      const ac = await loadAgencyCases(userId);
+      for (const list of ac.members.values()) for (const m of list) memberName.set(m.userId, m.name);
+      cases = ac.cases.map((c) => ({
         id: c.id, athleteId: c.athleteId, institution: c.institutionName, stage: c.stage, nextAction: c.nextAction, nextActionDue: c.nextActionDue, updatedAt: c.updatedAt,
+        owner: c.ownerName,
       }));
     } catch { partial.push('procesos'); }
     const openCaseIds = cases.filter((c) => c.stage !== 'committed' && c.stage !== 'closed').map((c) => c.id);
     const today = now.toISOString().slice(0, 10);
 
-    const silentBefore = new Date(now.getTime() - NO_REPLY_DAYS * 864e5).toISOString();
-    const [offersRes, tasksRes, oppsRes, outreachRes] = await Promise.all([
+    const horizon = new Date(now.getTime() + UPCOMING_DAYS * 864e5).toISOString().slice(0, 10);
+    const doneFrom = new Date(now.getTime() - (DONE_DAYS + 1) * 864e5).toISOString();
+    const allCaseIds = cases.map((c) => c.id);
+    // Los emails al coach se piden desde hace 60 días: los recientes van a «Esperando a otros», los de ≥ 10 días a «Vencido».
+    const outreachFrom = new Date(now.getTime() - 60 * 864e5).toISOString();
+    const TASK_COLS = 'id, case_id, title, due_date, assignee_id, done, done_at';
+    const [offersRes, tasksRes, doneTasksRes, oppsRes, outreachRes] = await Promise.all([
       activeIds.length
-        ? supabase.from('athlete_offers').select('id, athlete_id, university_name, aid_amount_usd, deadline').in('athlete_id', activeIds).limit(500)
+        ? supabase.from('athlete_offers').select('id, athlete_id, university_name, aid_amount_usd, deadline, status').in('athlete_id', activeIds).limit(500)
         : Promise.resolve({ data: [], error: null }),
       openCaseIds.length
-        ? supabase.from('recruiting_case_tasks').select('id, case_id, title, due_date').in('case_id', openCaseIds.slice(0, 500)).eq('done', false).not('due_date', 'is', null).lt('due_date', today).limit(500)
+        ? supabase.from('recruiting_case_tasks').select(TASK_COLS).in('case_id', openCaseIds.slice(0, 500)).eq('done', false).not('due_date', 'is', null).lte('due_date', horizon).limit(500)
+        : Promise.resolve({ data: [], error: null }),
+      allCaseIds.length
+        ? supabase.from('recruiting_case_tasks').select(TASK_COLS).in('case_id', allCaseIds.slice(0, 500)).eq('done', true).gte('done_at', doneFrom).limit(200)
         : Promise.resolve({ data: [], error: null }),
       sports.length
         ? supabase.from('opportunities').select('id, title, sport_id, graduation_years, deadline, created_at, organizations!inner(name, verification_status)')
@@ -102,21 +116,30 @@ export async function loadAgentSources(userId: string, now: Date = new Date()): 
             .or(`deadline.is.null,deadline.gte.${today}`).order('created_at', { ascending: false }).limit(200)
         : Promise.resolve({ data: [], error: null }),
       openCaseIds.length
-        ? supabase.from('case_outreach').select('id, case_id, sent_at').in('case_id', openCaseIds.slice(0, 500)).eq('status', 'sent').lte('sent_at', silentBefore).limit(500)
+        ? supabase.from('case_outreach').select('id, case_id, sent_at').in('case_id', openCaseIds.slice(0, 500)).eq('status', 'sent').gte('sent_at', outreachFrom).limit(500)
         : Promise.resolve({ data: [], error: null }),
     ]);
     if (offersRes.error) partial.push('ofertas');
-    if (tasksRes.error) partial.push('tareas');
+    if (tasksRes.error || doneTasksRes.error) partial.push('tareas');
+    type RawTask = { id: string; case_id: string; title: string; due_date: string | null; assignee_id: string | null; done: boolean; done_at: string | null };
+    const toTask = (t: RawTask) => ({ id: t.id, caseId: t.case_id, title: t.title, dueDate: t.due_date, assignee: t.assignee_id ? memberName.get(t.assignee_id) ?? null : null, done: t.done, doneAt: t.done_at });
+    const statusByRep = new Map(portfolio.entries.map((e) => [e.repId, e.dbStatus]));
     if (oppsRes.error) partial.push('oportunidades');
 
     const input: AgentHomeInput = {
       athletes,
-      offers: ((offersRes.data ?? []) as { id: string; athlete_id: string; university_name: string; aid_amount_usd: number | null; deadline: string | null }[])
-        .map((o) => ({ id: o.id, athleteId: o.athlete_id, university: o.university_name, aidUsd: o.aid_amount_usd, deadline: o.deadline })),
+      offers: ((offersRes.data ?? []) as { id: string; athlete_id: string; university_name: string; aid_amount_usd: number | null; deadline: string | null; status: string | null }[])
+        .map((o) => ({ id: o.id, athleteId: o.athlete_id, university: o.university_name, aidUsd: o.aid_amount_usd, deadline: o.deadline, status: o.status ?? 'pending' })),
       cases,
-      tasks: ((tasksRes.data ?? []) as { id: string; case_id: string; title: string; due_date: string | null }[]).map((t) => ({ id: t.id, caseId: t.case_id, title: t.title, dueDate: t.due_date })),
-      followUps: portfolio.notes.filter((n) => n.kind === 'follow_up' && !n.done && activeIds.includes(n.athlete_id)).map((n) => ({ id: n.id, athleteId: n.athlete_id, dueDate: n.due_date })),
-      repAlerts: representationAlerts(portfolio.entries, now).map((r) => ({ athleteId: r.athleteId, text: r.text, daysLeft: r.daysLeft, severe: r.tone === 'danger' })),
+      tasks: [...((tasksRes.data ?? []) as RawTask[]), ...((doneTasksRes.data ?? []) as RawTask[])].map(toTask),
+      // Seguimientos abiertos y los hechos en los últimos días; nunca su texto (es interno de la agencia).
+      followUps: portfolio.notes
+        .filter((n) => n.kind === 'follow_up' && activeIds.includes(n.athlete_id) && (!n.done || (n.done_at != null && n.done_at >= doneFrom)))
+        .map((n) => ({ id: n.id, athleteId: n.athlete_id, dueDate: n.due_date, owner: memberName.get(n.author_id) ?? null, doneAt: n.done ? n.done_at ?? today : null })),
+      repAlerts: representationAlerts(portfolio.entries, now).map((r) => {
+        const st = statusByRep.get(r.repId);
+        return { athleteId: r.athleteId, text: r.text, daysLeft: r.daysLeft, severe: r.tone === 'danger', waitingOn: st === 'pending_guardian' ? 'family' as const : st === 'pending_review' ? 'gala' as const : null };
+      }),
       opportunities: ((oppsRes.data ?? []) as unknown as { id: string; title: string; sport_id: string | null; graduation_years: number[] | null; deadline: string | null; created_at: string; organizations: { name: string } | null }[])
         .map((o) => ({ id: o.id, title: o.title, organization: o.organizations?.name ?? 'Organización verificada', sportId: o.sport_id, graduationYears: o.graduation_years ?? [], deadline: o.deadline, createdAt: o.created_at })),
       coachOutreach: ((outreachRes.data ?? []) as { id: string; case_id: string; sent_at: string | null }[])
@@ -127,7 +150,7 @@ export async function loadAgentSources(userId: string, now: Date = new Date()): 
 
 export async function loadAgentHome(userId: string, now: Date = new Date()): Promise<AgentHomeData> {
   const empty = (state: AgentHomeData['state'], agency: AgentHomeData['agency'] = null): AgentHomeData =>
-    ({ state, agency, summary: EMPTY_SUMMARY, attention: [], athletes: [], pipeline: pipelineCounts([]), partial: [], pendingProposals: 0 });
+    ({ state, agency, summary: EMPTY_SUMMARY, attention: [], today: buildToday({ athletes: [], offers: [], cases: [], tasks: [], followUps: [], repAlerts: [], opportunities: [] }, now, []), athletes: [], pipeline: pipelineCounts([]), partial: [], pendingProposals: 0 });
   try {
     const src = await loadAgentSources(userId, now);
     if (!src) return empty('no_agency');
@@ -138,6 +161,7 @@ export async function loadAgentHome(userId: string, now: Date = new Date()): Pro
     const plan = await loadAgencyPlanStatus(agency.id);
     return {
       state: 'ok', agency, attention,
+      today: buildToday(input, now, attention),
       summary: summarize(input, attention, now),
       athletes: athletesPreview(input, attention),
       pipeline: pipelineCounts(cases),

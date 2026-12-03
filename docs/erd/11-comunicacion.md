@@ -2,6 +2,8 @@
 # 11 · Comunicación, avisos y seguridad
 
 Tablas: **16** · RLS activada en 16/16.
+
+Tablas: **14** · RLS activada en 14/14.
 Se relaciona con: `athlete_documents` (03), `athlete_profiles` (03), `auth_users`, `organizations` (05), `profiles` (01).
 
 ## AS-IS · Modelo actual
@@ -20,6 +22,8 @@ erDiagram
   PROFILES ||--o{ CONTACT_REQUESTS : "requested_by"
   CONTACT_REQUESTS ||--o{ CONTACT_THREAD_READS : "request_id"
   PROFILES ||--o{ CONTACT_THREAD_READS : "user_id"
+  AUTH_USERS |o--o{ CONTENT_REPORT_EVENTS : "actor_id"
+  CONTENT_REPORTS ||--o{ CONTENT_REPORT_EVENTS : "report_id"
   SAFETY_CASES |o--o{ CONTENT_REPORTS : "case_id"
   PROFILES |o--o{ CONTENT_REPORTS : "decided_by"
   PROFILES |o--o{ CONTENT_REPORTS : "reporter_id"
@@ -47,6 +51,7 @@ erDiagram
   AUTH_USERS |o--o{ SUPPORT_CASE_NOTES : "author_id"
   SUPPORT_CASES ||--o{ SUPPORT_CASE_NOTES : "case_id"
   AUTH_USERS |o--o{ SUPPORT_CASES : "assigned_to"
+  AUTH_USERS |o--o{ SUPPORT_CASES : "escalated_by"
   ORGANIZATIONS |o--o{ SUPPORT_CASES : "organization_id"
   AUTH_USERS |o--o{ SUPPORT_CASES : "requester_id"
   PROFILES |o--o{ USER_FEEDBACK : "user_id"
@@ -100,6 +105,14 @@ erDiagram
     uuid request_id PK,FK
     uuid user_id PK,FK
     timestamptz last_read_at
+  }
+  CONTENT_REPORT_EVENTS {
+    uuid id PK
+    uuid report_id FK
+    uuid actor_id FK
+    text kind
+    text body
+    timestamptz created_at
   }
   CONTENT_REPORTS {
     uuid id PK
@@ -196,6 +209,7 @@ erDiagram
     text body
     bool internal
     timestamptz created_at
+    text author_kind
   }
   SUPPORT_CASES {
     uuid id PK
@@ -208,6 +222,10 @@ erDiagram
     uuid assigned_to FK
     timestamptz created_at
     timestamptz updated_at
+    text priority
+    timestamptz escalated_at
+    uuid escalated_by FK
+    text escalation_reason
   }
   USER_FEEDBACK {
     uuid id PK
@@ -229,6 +247,7 @@ erDiagram
 | `contact_messages` | Personal | Sí | persona (sender_id) → se borra | Inmutable; se borra con la conversación o la cuenta | Sí | KEEP |
 | `contact_requests` | Personal | Sí | atleta (athlete_id) → se borra<br>persona (guardian_approved_by) → se anonimiza<br>organización (organization_id) → se borra<br>persona (requested_by) → se borra | Mientras exista la cuenta | Sí | KEEP |
 | `contact_thread_reads` | Personal | Sí | persona (user_id) → se borra | Marca de lectura propia; se borra con la conversación o la cuenta | Sí | KEEP |
+| `content_report_events` | Sensible | — | persona (actor_id) → se anonimiza | Mientras exista la cuenta | No: Historial interno de la denuncia (Trust & Safety); protege a quien denuncia | KEEP |
 | `content_reports` | Sensible | — | persona (decided_by) → se anonimiza<br>persona (reporter_id) → se anonimiza | Mientras exista la cuenta | No: Denuncias: protegen a quien denuncia y a quien es denunciado | KEEP |
 | `info_requests` | Personal | Sí | atleta (athlete_id) → se borra<br>organización (organization_id) → se borra<br>persona (requested_by) → se anonimiza<br>persona (responded_by) → se anonimiza | Mientras exista la cuenta | Sí | KEEP |
 | `moderation_actions` | Sensible | — | persona (created_by) → se anonimiza<br>persona (reverted_by) → se anonimiza<br>organización (subject_org) → se borra<br>persona (subject_user) → se borra | Mientras exista la cuenta | Sí | KEEP |
@@ -237,12 +256,14 @@ erDiagram
 | `safety_case_events` | Sensible | — | persona (actor_id) → se anonimiza | Mientras exista la cuenta | No: Línea de tiempo interna del caso | KEEP |
 | `safety_cases` | Sensible | — | persona (assigned_to) → se anonimiza<br>persona (created_by) → se anonimiza<br>organización (subject_org) → se anonimiza<br>persona (subject_user) → se anonimiza | Mientras exista la cuenta | No: Investigación interna de Trust & Safety | KEEP |
 | `support_case_notes` | Personal | — | persona (author_id) → se anonimiza | Mientras exista la cuenta | No: Notas del equipo de Gala; las públicas se ven en la app | KEEP |
-| `support_cases` | Personal | — | persona (assigned_to) → se anonimiza<br>organización (organization_id) → se anonimiza<br>persona (requester_id) → se anonimiza | Mientras exista la cuenta | Sí | KEEP |
+| `support_cases` | Personal | — | persona (assigned_to) → se anonimiza<br>persona (escalated_by) → se anonimiza<br>organización (organization_id) → se anonimiza<br>persona (requester_id) → se anonimiza | Mientras exista la cuenta | Sí | KEEP |
 | `user_feedback` | Personal | — | persona (user_id) → se anonimiza | 24 meses | Sí | KEEP |
 
 - `automation_dispatches`: Libro de envíos del motor: garantiza que ejecutar dos veces no duplica avisos ni tareas. Solo admins lo leen.
 - `automation_runs`: Registro de cada ejecución del motor de automatizaciones por regla (avisos, tareas, marcas, error). Solo admins.
 - `automation_settings`: Por agencia: activa o desactiva los avisos de plazos y la revisión de ofertas de su equipo. Solo owner/admin la cambian (auditado).
+
+- `content_report_events`: Recepción, estados, decisiones, notas y evidencias de cada denuncia.
 - `moderation_actions`: Medidas proporcionales con ámbito y duración; la persona afectada las ve.
 - `safety_cases`: Caso que agrupa denuncias, pruebas y medidas.
 - `support_cases`: Casos de soporte.

@@ -35,6 +35,7 @@ export const TABLES = {
   user_roles: { domain: '01-identidad', cls: 'personal', decision: 'KEEP', export: true },
   user_blocks: { domain: '01-identidad', cls: 'personal', decision: 'KEEP', export: true },
   notification_preferences: { domain: '01-identidad', cls: 'personal', decision: 'KEEP', export: true },
+  onboarding_checklist_state: { domain: '01-identidad', cls: 'personal', decision: 'KEEP', export: true, note: 'Lista «Empieza aquí»: solo si se ocultó y qué pasos ya se midieron. El estado de cada paso se calcula con datos reales, no se guarda.' },
   plan_catalog: { domain: '12-marcas-negocio', cls: 'public', decision: 'KEEP', note: 'Catálogo versionado: los límites salen de aquí, no del código.' },
   billing_accounts: { domain: '12-marcas-negocio', cls: 'sensitive', decision: 'KEEP', export: true, note: 'Sin datos de tarjeta: solo el id de cliente de Stripe.' },
   subscriptions: { domain: '12-marcas-negocio', cls: 'sensitive', decision: 'KEEP', noExport: 'De la cuenta de facturación (persona u organización); la escribe solo el webhook' },
@@ -191,6 +192,7 @@ export const TABLES = {
   admin_roles: { domain: '13-ia-analitica', cls: 'internal', decision: 'KEEP', noExport: 'Roles internos de Gala' },
   rate_limit_events: { domain: '13-ia-analitica', cls: 'internal', decision: 'KEEP', noExport: 'Contadores técnicos anti-spam (7 días)', retention: '7 días' },
   content_reports: { domain: '11-comunicacion', cls: 'sensitive', decision: 'KEEP', noExport: 'Denuncias: protegen a quien denuncia y a quien es denunciado' },
+  content_report_events: { domain: '11-comunicacion', cls: 'sensitive', decision: 'KEEP', noExport: 'Historial interno de la denuncia (Trust & Safety); protege a quien denuncia', note: 'Recepción, estados, decisiones, notas y evidencias de cada denuncia.' },
   user_feedback: { domain: '11-comunicacion', cls: 'personal', decision: 'KEEP', export: true, retention: '24 meses' },
 
   // 12 · Marcas y negocio

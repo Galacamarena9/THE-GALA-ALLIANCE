@@ -8,6 +8,8 @@ import { CASE_PHASES } from './agency-cases.ts';
  */
 
 export type AttentionKind = 'offer_expiring' | 'overdue' | 'university_reply' | 'visit' | 'new_opportunity';
+/** Tipos extra de «Hoy» por secciones (no cuentan en «Necesita atención»). */
+export type TodayKind = AttentionKind | 'case_action' | 'task' | 'follow_up' | 'representation' | 'waiting_reply' | 'waiting_case' | 'waiting_offer' | 'waiting_proposal' | 'done_task' | 'done_follow_up' | 'done_case';
 export type DueState = 'overdue' | 'today' | 'soon' | 'upcoming' | 'new';
 
 /** Orden de la especificación: una oferta que caduca gana a todo; una oportunidad nueva va la última. */
@@ -29,16 +31,21 @@ export interface AttentionItem {
   context: string;
   due: string | null;
   dueState: DueState;
+  /** Universidad u organización implicada (si la hay). */
+  organization?: string | null;
+  /** Miembro de la agencia responsable (dueño del proceso, asignado de la tarea o autor del seguimiento). */
+  owner?: string | null;
   /** Exactamente una acción principal por elemento. */
   cta: { label: string; href: string };
 }
 
 export interface HomeAthlete { id: string; name: string; sportId: string | null; sportName: string | null; positionName: string | null; graduationYear: number | null; status: 'active' | 'requested' | 'other'; lastActivityAt: string | null }
-export interface HomeOffer { id: string; athleteId: string; university: string; aidUsd: number | null; deadline: string | null }
-export interface HomeCase { id: string; athleteId: string; institution: string; stage: string; nextAction: string | null; nextActionDue: string | null; updatedAt: string }
-export interface HomeTask { id: string; caseId: string; title: string; dueDate: string | null }
-export interface HomeFollowUp { id: string; athleteId: string; dueDate: string | null }
-export interface HomeRepAlert { athleteId: string; text: string; daysLeft: number | null; severe: boolean }
+export interface HomeOffer { id: string; athleteId: string; university: string; aidUsd: number | null; deadline: string | null; /** pending | accepted | declined | expired (sin dato = pendiente). */ status?: string }
+export interface HomeCase { id: string; athleteId: string; institution: string; stage: string; nextAction: string | null; nextActionDue: string | null; updatedAt: string; owner?: string | null }
+export interface HomeTask { id: string; caseId: string; title: string; dueDate: string | null; assignee?: string | null; done?: boolean; doneAt?: string | null }
+export interface HomeFollowUp { id: string; athleteId: string; dueDate: string | null; owner?: string | null; doneAt?: string | null }
+/** `waitingOn`: la representación espera a la familia (aprobación de tutor) o a Gala (revisión); null si le toca a la agencia. */
+export interface HomeRepAlert { athleteId: string; text: string; daysLeft: number | null; severe: boolean; waitingOn?: 'family' | 'gala' | null }
 export interface HomeOpportunity { id: string; title: string; organization: string; sportId: string | null; graduationYears: number[]; deadline: string | null; createdAt: string }
 
 export interface AgentHomeInput {
@@ -102,9 +109,12 @@ export function buildAttention(input: AgentHomeInput, now: Date = new Date()): A
   const push = (i: Omit<AttentionItem, 'rank' | 'athleteName'> & { athleteName?: string }) =>
     items.push({ ...i, rank: ATTENTION_RANK[i.kind], athleteName: i.athleteName ?? name.get(i.athleteId) ?? 'Atleta' });
 
+  const ownerFor = (athleteId: string, org: string) =>
+    input.cases.find((c) => c.athleteId === athleteId && !FINAL.has(c.stage) && c.institution.toLowerCase() === org.toLowerCase())?.owner ?? null;
   for (const o of input.offers) {
+    if (o.status && o.status !== 'pending') continue;
     if (!o.deadline || o.deadline < today || o.deadline > addDays(today, OFFER_WINDOW_DAYS)) continue;
-    push({ key: `offer:${o.id}`, kind: 'offer_expiring', athleteId: o.athleteId, title: `Oferta de ${o.university} caduca`,
+    push({ key: `offer:${o.id}`, kind: 'offer_expiring', athleteId: o.athleteId, title: `Oferta de ${o.university} caduca`, organization: o.university, owner: ownerFor(o.athleteId, o.university),
       context: o.aidUsd ? formatUsd(o.aidUsd, 'es', { perYear: true })! : 'Ayuda sin indicar', due: o.deadline, dueState: dueStateOf(o.deadline, today),
       cta: { label: 'Revisar oferta', href: `/app/portfolio/${o.athleteId}?tab=oportunidades` } });
   }
@@ -112,20 +122,20 @@ export function buildAttention(input: AgentHomeInput, now: Date = new Date()): A
   const open = input.cases.filter((c) => !FINAL.has(c.stage));
   for (const c of open) {
     if (c.nextActionDue && c.nextActionDue < today) {
-      push({ key: `case:${c.id}`, kind: 'overdue', athleteId: c.athleteId, title: c.nextAction ?? 'Próxima acción vencida', context: c.institution,
+      push({ key: `case:${c.id}`, kind: 'overdue', athleteId: c.athleteId, title: c.nextAction ?? 'Próxima acción vencida', context: c.institution, organization: c.institution, owner: c.owner ?? null,
         due: c.nextActionDue, dueState: 'overdue', cta: { label: 'Abrir proceso', href: `/app/pipeline/${c.id}` } });
     }
   }
   for (const t of input.tasks) {
     const c = caseById.get(t.caseId);
-    if (!c || FINAL.has(c.stage) || !t.dueDate || t.dueDate >= today) continue;
-    push({ key: `task:${t.id}`, kind: 'overdue', athleteId: c.athleteId, title: t.title, context: `Tarea · ${c.institution}`,
+    if (!c || FINAL.has(c.stage) || t.done || !t.dueDate || t.dueDate >= today) continue;
+    push({ key: `task:${t.id}`, kind: 'overdue', athleteId: c.athleteId, title: t.title, context: `Tarea · ${c.institution}`, organization: c.institution, owner: t.assignee ?? c.owner ?? null,
       due: t.dueDate, dueState: 'overdue', cta: { label: 'Hacer tarea', href: `/app/pipeline/${c.id}` } });
   }
   input.followUps.forEach((f) => {
-    if (!f.dueDate || f.dueDate >= today) return;
+    if (f.doneAt || !f.dueDate || f.dueDate >= today) return;
     // El texto del seguimiento es interno de la agencia: aquí solo el hecho y la fecha.
-    push({ key: `follow:${f.id}`, kind: 'overdue', athleteId: f.athleteId, title: 'Seguimiento pendiente', context: 'Tu agenda',
+    push({ key: `follow:${f.id}`, kind: 'overdue', athleteId: f.athleteId, title: 'Seguimiento pendiente', context: 'Tu agenda', organization: null, owner: f.owner ?? null,
       due: f.dueDate, dueState: 'overdue', cta: { label: 'Ver seguimiento', href: `/app/portfolio/${f.athleteId}?tab=actividad` } });
   });
   for (const r of input.repAlerts) {
@@ -139,7 +149,7 @@ export function buildAttention(input: AgentHomeInput, now: Date = new Date()): A
     const c = caseById.get(o.caseId);
     const sent = o.sentAt.slice(0, 10);
     if (!c || FINAL.has(c.stage) || daysBetween(sent, today) < NO_REPLY_DAYS) continue;
-    push({ key: `coach:${o.id}`, kind: 'overdue', athleteId: c.athleteId, title: `${c.institution} no ha contestado`,
+    push({ key: `coach:${o.id}`, kind: 'overdue', athleteId: c.athleteId, title: `${c.institution} no ha contestado`, organization: c.institution, owner: c.owner ?? null,
       context: `Email al coach · hace ${daysBetween(sent, today)} días`, due: addDays(sent, NO_REPLY_DAYS), dueState: 'overdue',
       cta: { label: 'Hacer seguimiento', href: `/app/pipeline/${c.id}` } });
   }
@@ -148,12 +158,12 @@ export function buildAttention(input: AgentHomeInput, now: Date = new Date()): A
     if (c.stage !== 'response_received') continue;
     const updated = c.updatedAt.slice(0, 10);
     if (daysBetween(updated, today) > REPLY_WINDOW_DAYS) continue;
-    push({ key: `reply:${c.id}`, kind: 'university_reply', athleteId: c.athleteId, title: `${c.institution} ha respondido`, context: 'Respuesta recibida',
+    push({ key: `reply:${c.id}`, kind: 'university_reply', athleteId: c.athleteId, title: `${c.institution} ha respondido`, context: 'Respuesta recibida', organization: c.institution, owner: c.owner ?? null,
       due: updated, dueState: 'new', cta: { label: 'Responder', href: `/app/pipeline/${c.id}` } });
   }
   for (const c of open) {
     if (c.stage !== 'evaluation_visit' || !c.nextActionDue || c.nextActionDue < today || c.nextActionDue > addDays(today, VISIT_WINDOW_DAYS)) continue;
-    push({ key: `visit:${c.id}`, kind: 'visit', athleteId: c.athleteId, title: c.nextAction ?? `Visita a ${c.institution}`, context: c.institution,
+    push({ key: `visit:${c.id}`, kind: 'visit', athleteId: c.athleteId, title: c.nextAction ?? `Visita a ${c.institution}`, context: c.institution, organization: c.institution, owner: c.owner ?? null,
       due: c.nextActionDue, dueState: dueStateOf(c.nextActionDue, today), cta: { label: 'Preparar visita', href: `/app/pipeline/${c.id}` } });
   }
 
@@ -161,10 +171,210 @@ export function buildAttention(input: AgentHomeInput, now: Date = new Date()): A
   for (const { o, who } of matchingOpportunities(fresh, input.athletes, today)) {
     const first = [...who].sort((a, b) => a.name.localeCompare(b.name, 'es'))[0];
     push({ key: `opp:${o.id}`, kind: 'new_opportunity', athleteId: first.id, athleteName: who.length > 1 ? `${first.name} y ${who.length - 1} más` : first.name,
-      title: o.title, context: o.organization, due: o.deadline, dueState: 'new', cta: { label: 'Ver oportunidad', href: `/app/opportunities/${o.id}` } });
+      title: o.title, context: o.organization, organization: o.organization, owner: null, due: o.deadline, dueState: 'new', cta: { label: 'Ver oportunidad', href: `/app/opportunities/${o.id}` } });
   }
 
   return items.sort((a, b) => a.rank - b.rank || (a.due ?? '9999').localeCompare(b.due ?? '9999') || a.athleteName.localeCompare(b.athleteName, 'es') || a.key.localeCompare(b.key));
+}
+
+/* ------------------------------------------------------------------------------------------------
+ * TGA A.7 · «Hoy / lo que toca hoy» por secciones. Cada elemento sale de un dato real (proceso, tarea,
+ * seguimiento, oferta, email al coach, representación u oportunidad) y aparece en UNA sola sección.
+ * ---------------------------------------------------------------------------------------------- */
+
+export type TodaySection = 'urgent' | 'overdue' | 'today' | 'upcoming' | 'waiting' | 'done';
+export type TodayPriority = 'high' | 'medium' | 'low';
+export const PRIORITY_LABEL: Record<TodayPriority, string> = { high: 'Alta', medium: 'Media', low: 'Baja' };
+
+export const TODAY_SECTIONS: { id: TodaySection; label: string; hint: string }[] = [
+  { id: 'urgent', label: 'Urgente', hint: 'Ofertas que caducan, universidades que han respondido y representaciones en riesgo.' },
+  { id: 'overdue', label: 'Vencido', hint: 'Se pasó la fecha: hazlo cuanto antes.' },
+  { id: 'today', label: 'Para hoy', hint: 'Vence hoy.' },
+  { id: 'upcoming', label: 'Próximo', hint: `Lo que vence en los próximos 14 días y oportunidades nuevas.` },
+  { id: 'waiting', label: 'Esperando a otros', hint: 'El siguiente paso es de la universidad, del atleta o de su familia.' },
+  { id: 'done', label: 'Completado recientemente', hint: 'Lo hecho en los últimos 7 días.' },
+];
+
+/** Quién tiene el siguiente paso cuando no es la agencia. */
+export type WaitingOn = 'university' | 'athlete' | 'family' | 'athlete_or_university' | 'gala';
+export const WAITING_LABEL: Record<WaitingOn, string> = {
+  university: 'Universidad', athlete: 'Atleta', family: 'Familia', athlete_or_university: 'Atleta o universidad', gala: 'Gala (revisión)',
+};
+
+export interface TodayItem extends Omit<AttentionItem, 'kind'> {
+  kind: TodayKind;
+  section: TodaySection;
+  priority: TodayPriority;
+  /** Solo en «Esperando a otros». */
+  waitingOn: WaitingOn | null;
+  /** Cuenta en «Necesitan atención» del resumen (misma regla que buildAttention, rangos 1–4). */
+  attention: boolean;
+}
+
+export interface TodayGroup { id: TodaySection; label: string; hint: string; items: TodayItem[] }
+
+export const UPCOMING_DAYS = 14;
+export const DONE_DAYS = 7;
+/** Pasos en los que el proceso espera a la universidad o a la decisión del atleta. */
+export const WAITING_STAGES: Record<string, WaitingOn> = {
+  contacted: 'university', academic_review: 'university', decision_pending: 'athlete_or_university',
+};
+
+const PRIORITY_ORDER: Record<TodayPriority, number> = { high: 0, medium: 1, low: 2 };
+
+/**
+ * Agrupa el trabajo del agente en Urgente · Vencido · Para hoy · Próximo · Esperando a otros · Completado recientemente.
+ * Determinista y sin duplicados (una clave por elemento). Dentro de cada sección: plazo más próximo, prioridad,
+ * atleta y clave; en «Completado», lo más reciente primero.
+ */
+export function buildToday(input: AgentHomeInput, now: Date = new Date(), attention: AttentionItem[] = buildAttention(input, now)): TodayGroup[] {
+  const today = day(now);
+  const horizon = addDays(today, UPCOMING_DAYS);
+  const doneFrom = addDays(today, -DONE_DAYS);
+  const name = new Map(input.athletes.map((a) => [a.id, a.name]));
+  const caseById = new Map(input.cases.map((c) => [c.id, c]));
+  const open = input.cases.filter((c) => !FINAL.has(c.stage));
+  const out: TodayItem[] = [];
+  const seen = new Set<string>();
+  const add = (i: Omit<TodayItem, 'rank' | 'athleteName' | 'attention'> & { athleteName?: string; rank?: number; attention?: boolean }) => {
+    if (seen.has(i.key)) return;
+    seen.add(i.key);
+    out.push({ rank: 9, attention: false, ...i, athleteName: i.athleteName ?? name.get(i.athleteId) ?? 'Atleta' });
+  };
+  const soonPriority = (due: string | null): TodayPriority => (due && daysBetween(today, due) <= 3 ? 'medium' : 'low');
+
+  // 1. Lo que ya calcula «Necesita atención», repartido por sección.
+  for (const a of attention) {
+    let section: TodaySection;
+    let priority: TodayPriority;
+    if (a.kind === 'offer_expiring' || a.kind === 'university_reply') { section = 'urgent'; priority = 'high'; }
+    else if (a.kind === 'overdue') {
+      // Una representación que vence pronto o está suspendida es urgente; el resto de vencidos, «Vencido».
+      section = a.key.startsWith('rep:') ? 'urgent' : 'overdue'; priority = 'high';
+    } else if (a.kind === 'visit') { section = a.due === today ? 'today' : 'upcoming'; priority = a.due === today ? 'high' : soonPriority(a.due); }
+    else { section = 'upcoming'; priority = 'low'; }
+    add({ ...a, organization: a.organization ?? null, owner: a.owner ?? null, section, priority, waitingOn: null, attention: a.rank <= 4 });
+  }
+
+  // 2. Próximas acciones de procesos (hoy y próximos 14 días) que no son ya vencidos, respuestas ni visitas.
+  for (const c of open) {
+    if (!c.nextActionDue || c.nextActionDue < today || c.nextActionDue > horizon) continue;
+    if (seen.has(`visit:${c.id}`) || seen.has(`reply:${c.id}`)) continue;
+    const isToday = c.nextActionDue === today;
+    add({ key: `next:${c.id}`, kind: 'case_action', athleteId: c.athleteId, title: c.nextAction ?? `Siguiente paso con ${c.institution}`, context: c.institution,
+      organization: c.institution, owner: c.owner ?? null, due: c.nextActionDue, dueState: dueStateOf(c.nextActionDue, today),
+      section: isToday ? 'today' : 'upcoming', priority: isToday ? 'medium' : soonPriority(c.nextActionDue), waitingOn: null,
+      cta: { label: 'Abrir proceso', href: `/app/pipeline/${c.id}` } });
+  }
+
+  // 3. Tareas abiertas para hoy y los próximos días.
+  for (const t of input.tasks) {
+    const c = caseById.get(t.caseId);
+    if (!c || FINAL.has(c.stage) || t.done || t.doneAt || !t.dueDate || t.dueDate < today || t.dueDate > horizon) continue;
+    const isToday = t.dueDate === today;
+    add({ key: `task:${t.id}`, kind: 'task', athleteId: c.athleteId, title: t.title, context: `Tarea · ${c.institution}`, organization: c.institution,
+      owner: t.assignee ?? c.owner ?? null, due: t.dueDate, dueState: dueStateOf(t.dueDate, today),
+      section: isToday ? 'today' : 'upcoming', priority: isToday ? 'medium' : soonPriority(t.dueDate), waitingOn: null,
+      cta: { label: 'Hacer tarea', href: `/app/pipeline/${c.id}` } });
+  }
+
+  // 4. Seguimientos de la agenda (sin su texto: es interno).
+  for (const f of input.followUps) {
+    if (f.doneAt || !f.dueDate || f.dueDate < today || f.dueDate > horizon) continue;
+    const isToday = f.dueDate === today;
+    add({ key: `follow:${f.id}`, kind: 'follow_up', athleteId: f.athleteId, title: 'Seguimiento pendiente', context: 'Tu agenda', organization: null,
+      owner: f.owner ?? null, due: f.dueDate, dueState: dueStateOf(f.dueDate, today),
+      section: isToday ? 'today' : 'upcoming', priority: isToday ? 'medium' : soonPriority(f.dueDate), waitingOn: null,
+      cta: { label: 'Ver seguimiento', href: `/app/portfolio/${f.athleteId}?tab=actividad` } });
+  }
+
+  // 5. Representación: vence en 8–14 días (próximo) o espera a la familia / a Gala.
+  for (const r of input.repAlerts) {
+    if (r.severe) continue;
+    if (r.waitingOn) {
+      add({ key: `rep:${r.athleteId}`, kind: 'representation', athleteId: r.athleteId, title: r.text, context: 'Representación', organization: null, owner: null,
+        due: null, dueState: 'upcoming', section: 'waiting', priority: 'low', waitingOn: r.waitingOn,
+        cta: { label: 'Ver representación', href: `/app/portfolio/${r.athleteId}` } });
+    } else if (r.daysLeft != null && r.daysLeft <= UPCOMING_DAYS) {
+      const due = addDays(today, r.daysLeft);
+      add({ key: `rep:${r.athleteId}`, kind: 'representation', athleteId: r.athleteId, title: r.text, context: 'Representación', organization: null, owner: null,
+        due, dueState: dueStateOf(due, today), section: 'upcoming', priority: 'medium', waitingOn: null,
+        cta: { label: 'Renovar representación', href: `/app/portfolio/${r.athleteId}` } });
+    }
+  }
+
+  // 6. Esperando a otros.
+  const waitingCase = new Set<string>();
+  for (const o of input.coachOutreach ?? []) {
+    const c = caseById.get(o.caseId);
+    const sent = o.sentAt.slice(0, 10);
+    if (!c || FINAL.has(c.stage) || daysBetween(sent, today) >= NO_REPLY_DAYS || waitingCase.has(c.id)) continue;
+    waitingCase.add(c.id);
+    const due = addDays(sent, NO_REPLY_DAYS);
+    add({ key: `wait-coach:${o.id}`, kind: 'waiting_reply', athleteId: c.athleteId, title: `Esperando respuesta de ${c.institution}`,
+      context: `Email al coach · si no contesta, seguimiento ${dueText(due, today).toLowerCase()}`, organization: c.institution, owner: c.owner ?? null,
+      due, dueState: 'upcoming', section: 'waiting', priority: 'low', waitingOn: 'university',
+      cta: { label: 'Ver proceso', href: `/app/pipeline/${c.id}` } });
+  }
+  const agencyHasCase = (id: string) => ['case', 'next', 'visit', 'reply'].some((p) => seen.has(`${p}:${id}`));
+  for (const c of open) {
+    const who = WAITING_STAGES[c.stage];
+    if (!who || waitingCase.has(c.id) || agencyHasCase(c.id)) continue;
+    add({ key: `wait-case:${c.id}`, kind: 'waiting_case', athleteId: c.athleteId,
+      title: c.stage === 'decision_pending' ? `Decisión pendiente con ${c.institution}` : c.stage === 'academic_review' ? `${c.institution} revisa la admisión` : `Esperando respuesta de ${c.institution}`,
+      context: c.institution, organization: c.institution, owner: c.owner ?? null, due: c.nextActionDue, dueState: 'upcoming',
+      section: 'waiting', priority: 'low', waitingOn: who, cta: { label: 'Ver proceso', href: `/app/pipeline/${c.id}` } });
+  }
+  const active = new Set(input.athletes.filter((a) => a.status === 'active').map((a) => a.id));
+  for (const o of input.offers) {
+    if ((o.status && o.status !== 'pending') || !active.has(o.athleteId) || seen.has(`offer:${o.id}`) || (o.deadline && o.deadline < today)) continue;
+    add({ key: `wait-offer:${o.id}`, kind: 'waiting_offer', athleteId: o.athleteId, title: `Oferta de ${o.university}: decide el atleta`,
+      context: o.aidUsd ? formatUsd(o.aidUsd, 'es', { perYear: true })! : 'Ayuda sin indicar', organization: o.university,
+      owner: input.cases.find((c) => c.athleteId === o.athleteId && !FINAL.has(c.stage) && c.institution.toLowerCase() === o.university.toLowerCase())?.owner ?? null,
+      due: o.deadline, dueState: 'upcoming', section: 'waiting', priority: 'low', waitingOn: 'athlete',
+      cta: { label: 'Ver oferta', href: `/app/portfolio/${o.athleteId}?tab=oportunidades` } });
+  }
+  for (const a of input.athletes) {
+    if (a.status !== 'requested' || seen.has(`rep:${a.id}`)) continue;
+    add({ key: `wait-rep:${a.id}`, kind: 'waiting_proposal', athleteId: a.id, title: 'Propuesta de representación enviada', context: 'Representación',
+      organization: null, owner: null, due: null, dueState: 'upcoming', section: 'waiting', priority: 'low', waitingOn: 'athlete',
+      cta: { label: 'Ver propuesta', href: `/app/portfolio/${a.id}` } });
+  }
+
+  // 7. Completado en los últimos 7 días: tareas, seguimientos y compromisos.
+  for (const t of input.tasks) {
+    const c = caseById.get(t.caseId);
+    const at = t.doneAt?.slice(0, 10);
+    if (!c || !at || at < doneFrom || at > today) continue;
+    add({ key: `done-task:${t.id}`, kind: 'done_task', athleteId: c.athleteId, title: t.title, context: `Tarea · ${c.institution}`, organization: c.institution,
+      owner: t.assignee ?? c.owner ?? null, due: at, dueState: 'upcoming', section: 'done', priority: 'low', waitingOn: null,
+      cta: { label: 'Ver proceso', href: `/app/pipeline/${c.id}` } });
+  }
+  for (const f of input.followUps) {
+    const at = f.doneAt?.slice(0, 10);
+    if (!at || at < doneFrom || at > today) continue;
+    add({ key: `done-follow:${f.id}`, kind: 'done_follow_up', athleteId: f.athleteId, title: 'Seguimiento hecho', context: 'Tu agenda', organization: null,
+      owner: f.owner ?? null, due: at, dueState: 'upcoming', section: 'done', priority: 'low', waitingOn: null,
+      cta: { label: 'Ver atleta', href: `/app/portfolio/${f.athleteId}?tab=actividad` } });
+  }
+  for (const c of input.cases) {
+    const at = c.updatedAt.slice(0, 10);
+    if (c.stage !== 'committed' || at < doneFrom || at > today) continue;
+    add({ key: `done-case:${c.id}`, kind: 'done_case', athleteId: c.athleteId, title: `Compromiso con ${c.institution}`, context: c.institution,
+      organization: c.institution, owner: c.owner ?? null, due: at, dueState: 'upcoming', section: 'done', priority: 'low', waitingOn: null,
+      cta: { label: 'Ver proceso', href: `/app/pipeline/${c.id}` } });
+  }
+
+  const byDue = (a: TodayItem, b: TodayItem) => (a.due ?? '9999').localeCompare(b.due ?? '9999');
+  const tie = (a: TodayItem, b: TodayItem) => a.athleteName.localeCompare(b.athleteName, 'es') || a.key.localeCompare(b.key);
+  return TODAY_SECTIONS.map((s) => ({
+    ...s,
+    items: out.filter((i) => i.section === s.id).sort(s.id === 'done'
+      ? (a, b) => (b.due ?? '').localeCompare(a.due ?? '') || tie(a, b)
+      : s.id === 'urgent'
+        ? (a, b) => a.rank - b.rank || byDue(a, b) || tie(a, b)
+        : (a, b) => byDue(a, b) || PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority] || tie(a, b)),
+  }));
 }
 
 /**

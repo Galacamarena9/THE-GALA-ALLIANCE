@@ -3,9 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
-import { logEvent } from '@/lib/events';
 import { createClient } from '@/lib/supabase/server';
-import { requireSession } from '@/lib/session';
 import { requireAdmin } from '@/lib/admin-guard';
 import type { FormState } from './auth';
 
@@ -23,20 +21,7 @@ export async function setFlag(_prev: FormState, formData: FormData): Promise<For
   return { ok: true, message: p.data.enabled === 'yes' ? 'Funcionalidad activada.' : 'Funcionalidad desactivada para todos.' };
 }
 
-const opsBack = (aviso: string, view?: 'support'): never =>
-  redirect(`/app/admin/ops?${view ? `view=${view}&` : ''}aviso=${encodeURIComponent(aviso)}`);
-
-export async function updateSupportCase(formData: FormData) {
-  await requireAdmin('/app/admin/ops?view=support');
-  const p = z.object({ id: z.string().uuid(), status: z.enum(['open', 'waiting_user', 'in_progress', 'resolved', 'closed']), note: z.string().trim().max(4000).optional(), public: z.literal('on').optional() })
-    .safeParse(Object.fromEntries(formData));
-  if (!p.success) opsBack('Solicitud no válida.', 'support');
-  const supabase = await createClient();
-  const { error } = await supabase.rpc('support_case_update', { p_case: p.data!.id, p_status: p.data!.status, p_note: p.data!.note || null, p_public: p.data!.public === 'on' });
-  if (error) opsBack(fail(error.message).error, 'support');
-  revalidatePath('/app/admin/ops');
-  opsBack('Caso actualizado.', 'support');
-}
+const opsBack = (aviso: string): never => redirect(`/app/admin/ops?aviso=${encodeURIComponent(aviso)}`);
 
 /**
  * Doble aprobación. Para aprobar el borrado de una organización hay que escribir su nombre exacto: el segundo
@@ -68,21 +53,4 @@ export async function resolveConflict(formData: FormData) {
   if (error) opsBack(fail(error.message).error);
   revalidatePath('/app/admin/ops');
   opsBack('Conflicto resuelto.');
-}
-
-/** Lado del usuario: abrir un caso de soporte. */
-export async function openSupportCase(_prev: FormState, formData: FormData): Promise<FormState> {
-  const session = await requireSession();
-  const p = z.object({
-    subject: z.string().trim().min(3, 'Pon un asunto').max(200),
-    body: z.string().trim().min(10, 'Cuéntanos qué pasa (mínimo 10 caracteres)').max(4000),
-    category: z.enum(['account', 'verification', 'billing', 'safety', 'bug', 'data', 'other']),
-  }).safeParse(Object.fromEntries(formData));
-  if (!p.success) return { error: p.error.issues[0]?.message ?? 'Revisa los campos.' };
-  const supabase = await createClient();
-  const { error } = await supabase.from('support_cases').insert({ ...p.data, requester_id: session.userId });
-  if (error) return { error: 'No se ha podido enviar.' };
-  revalidatePath('/app/support');
-  await logEvent('support_case_opened', { category: p.data.category });
-  return { ok: true, message: 'Recibido. Te responderemos aquí y te avisaremos.' };
 }

@@ -130,6 +130,19 @@ export default async function OrganizationPage({ searchParams }: { searchParams:
                   </div>
                 )}
 
+                {org.type === 'agency' && (
+                  <div className="mt-6 border-t border-line pt-5">
+                    <p id="equipo" className="mb-3 scroll-mt-24 text-sm font-medium text-paper">Equipo</p>
+                    <ul className="mb-3 divide-y divide-line text-sm" aria-label="Miembros de la agencia">
+                      {(members ?? []).map((m) => (
+                        <li key={m.user_id} className="py-2 text-paper">{(m.profiles as unknown as { display_name: string } | null)?.display_name ?? 'Miembro'}{m.user_id === session.userId ? ' (tú)' : ''}</li>
+                      ))}
+                    </ul>
+                    <p className="mb-3 text-xs text-faint">Cada persona entra con su propia cuenta de agente. Los roles y permisos se ajustan en <Link href="/app/pipeline/team" className="text-brass underline">Equipo y permisos</Link>; cada puesto cuenta en tu plan.</p>
+                    {isAdmin ? <TeamInviteForm organizationId={org.id} siteUrl={siteUrl()} label="Invitar a alguien del equipo" /> : <p className="text-sm text-muted">Solo los administradores de la agencia pueden invitar.</p>}
+                  </div>
+                )}
+
                 {org.verification_status === 'verified' && (
                   <div className="mt-6 border-t border-line pt-5">
                     <p className="mb-3 text-sm font-medium text-paper">Publicar en Actualidad</p>

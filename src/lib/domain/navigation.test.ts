@@ -121,7 +121,7 @@ test('migas de pan: destino › vista contextual', () => {
   assert.deepEqual(breadcrumbsFor(m, '/app/portfolio/abc').map((c) => c.label), ['Atletas'], 'la ficha añade «Detalle»');
   assert.deepEqual(breadcrumbsFor(m, '/app/inbox').map((c) => c.label), ['Mensajes']);
   const ops = mode(['admin']);
-  assert.deepEqual(breadcrumbsFor(ops, '/app/admin', 'view=moderation').map((c) => c.label), ['Moderación']);
+  assert.deepEqual(breadcrumbsFor(ops, '/app/admin/moderacion').map((c) => c.label), ['Moderación']);
   assert.deepEqual(breadcrumbsFor(ops, '/app/admin').map((c) => c.label), ['Verificación']);
 });
 

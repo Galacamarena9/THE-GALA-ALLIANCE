@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ATTENTION_RANK, athletesPreview, nextStepFor, phaseMove, buildAttention, dueStateOf, pipelineCounts, safeInternalPath, summarize,
+  ATTENTION_RANK, athletesPreview, nextStepFor, phaseMove, buildAttention, buildToday, dueStateOf, pipelineCounts, safeInternalPath, summarize,
   type AgentHomeInput,
 } from './agent-home.ts';
 import { crmRows } from './athletes-crm.ts';
@@ -173,4 +173,108 @@ test('tablero: mover de fase con anterior/siguiente, sin saltarse el cierre ni m
   assert.equal(phaseMove('decision_pending', 'next'), null);
   assert.equal(phaseMove('committed', 'prev'), null);
   assert.equal(phaseMove('closed', 'next'), null);
+});
+
+/* ---------------- TGA A.7 · «Hoy» por secciones ---------------- */
+const todayInput = (): AgentHomeInput => {
+  const i = base();
+  i.cases = i.cases.map((c) => ({ ...c, owner: c.id === 'c3' ? 'Ana Gil' : 'Carlos Ruiz' }));
+  i.cases.push(
+    { id: 'c7', athleteId: 'a2', institution: 'Lakeview', stage: 'contacted', nextAction: null, nextActionDue: null, updatedAt: `${d(-2)}T08:00:00Z`, owner: 'Carlos Ruiz' },
+    { id: 'c8', athleteId: 'a1', institution: 'Summit', stage: 'decision_pending', nextAction: null, nextActionDue: null, updatedAt: `${d(-2)}T08:00:00Z`, owner: null },
+    { id: 'c9', athleteId: 'a1', institution: 'Bayside', stage: 'committed', nextAction: null, nextActionDue: null, updatedAt: `${d(-2)}T08:00:00Z`, owner: 'Carlos Ruiz' },
+    { id: 'c10', athleteId: 'a2', institution: 'Crest', stage: 'active_conversation', nextAction: 'Enviar notas', nextActionDue: d(6), updatedAt: `${d(-2)}T08:00:00Z`, owner: 'Ana Gil' },
+  );
+  i.tasks.push(
+    { id: 't3', caseId: 'c2', title: 'Llamar hoy', dueDate: T, assignee: 'Ana Gil' },
+    { id: 't4', caseId: 'c2', title: 'Hecha', dueDate: d(-3), done: true, doneAt: `${d(-1)}T10:00:00Z` },
+    { id: 't5', caseId: 'c2', title: 'Hecha hace mucho', dueDate: d(-30), done: true, doneAt: `${d(-20)}T10:00:00Z` },
+  );
+  i.followUps.push({ id: 'f3', athleteId: 'a1', dueDate: d(-5), doneAt: `${d(-2)}T09:00:00Z`, owner: 'Carlos Ruiz' });
+  i.repAlerts.push({ athleteId: 'a3', text: 'Esperando la aprobación de la familia', daysLeft: null, severe: false, waitingOn: 'family' });
+  i.coachOutreach = [{ id: 'm1', caseId: 'c7', sentAt: `${d(-2)}T09:00:00Z` }];
+  return i;
+};
+const sectionOf = (groups: ReturnType<typeof buildToday>) => new Map(groups.flatMap((g) => g.items.map((i) => [i.key, g.id] as const)));
+
+test('Hoy: seis secciones en orden fijo y cada elemento en una sola sección', () => {
+  const groups = buildToday(todayInput(), NOW);
+  assert.deepEqual(groups.map((g) => g.id), ['urgent', 'overdue', 'today', 'upcoming', 'waiting', 'done']);
+  const keys = groups.flatMap((g) => g.items.map((i) => i.key));
+  assert.equal(new Set(keys).size, keys.length, 'sin duplicados');
+  for (const g of groups) for (const i of g.items) assert.equal(i.section, g.id);
+});
+
+test('Hoy: reparto por sección según el dato real', () => {
+  const s = sectionOf(buildToday(todayInput(), NOW));
+  assert.equal(s.get('offer:o1'), 'urgent', 'oferta que caduca');
+  assert.equal(s.get('reply:c1'), 'urgent', 'universidad ha respondido');
+  assert.equal(s.get('rep:a1'), 'urgent', 'representación que vence');
+  assert.equal(s.get('case:c2'), 'overdue');
+  assert.equal(s.get('task:t1'), 'overdue');
+  assert.equal(s.get('follow:f1'), 'overdue');
+  assert.equal(s.get('next:c4'), 'today', 'próxima acción con fecha de hoy');
+  assert.equal(s.get('task:t3'), 'today');
+  assert.equal(s.get('visit:c3'), 'upcoming');
+  assert.equal(s.get('next:c10'), 'upcoming');
+  assert.equal(s.get('follow:f2'), 'upcoming');
+  assert.equal(s.get('opp:p1'), 'upcoming');
+  assert.equal(s.get('wait-coach:m1'), 'waiting', 'email enviado hace 2 días: le toca a la universidad');
+  assert.equal(s.get('wait-case:c8'), 'waiting', 'decisión pendiente');
+  assert.equal(s.get('wait-offer:o2'), 'waiting', 'oferta lejos de caducar: decide el atleta');
+  assert.equal(s.get('rep:a3'), 'waiting', 'aprobación de la familia');
+  assert.equal(s.get('wait-rep:a3'), undefined, 'sin repetir al atleta pendiente de familia');
+  assert.equal(s.get('done-task:t4'), 'done');
+  assert.equal(s.get('done-follow:f3'), 'done');
+  assert.equal(s.get('done-case:c9'), 'done');
+  assert.equal(s.get('done-task:t5'), undefined, 'más de 7 días: fuera');
+  assert.equal(s.get('wait-case:c7'), undefined, 'ya está en espera por el email al coach');
+  assert.ok(![...s.keys()].some((k) => k.includes('c5') || k.includes('t2')), 'nada de procesos cerrados');
+});
+
+test('Hoy: cada elemento lleva qué, atleta, organización, responsable, plazo, prioridad y UNA acción', () => {
+  const groups = buildToday(todayInput(), NOW);
+  const all = groups.flatMap((g) => g.items);
+  for (const i of all) {
+    assert.ok(i.title && i.athleteName, i.key);
+    assert.ok('organization' in i && 'owner' in i && 'due' in i, i.key);
+    assert.ok(['high', 'medium', 'low'].includes(i.priority), i.key);
+    assert.deepEqual(Object.keys(i.cta).sort(), ['href', 'label']);
+    assert.ok(i.cta.href.startsWith('/app/'), i.key);
+  }
+  const byKey = new Map(all.map((i) => [i.key, i]));
+  assert.equal(byKey.get('task:t3')!.owner, 'Ana Gil', 'la tarea manda sobre el dueño del proceso');
+  assert.equal(byKey.get('case:c2')!.owner, 'Carlos Ruiz');
+  assert.equal(byKey.get('case:c2')!.organization, 'Lakeshore');
+  assert.equal(byKey.get('offer:o1')!.owner, 'Carlos Ruiz', 'responsable del proceso con esa universidad');
+  assert.equal(byKey.get('wait-coach:m1')!.waitingOn, 'university');
+  assert.equal(byKey.get('wait-offer:o2')!.waitingOn, 'athlete');
+  assert.equal(byKey.get('rep:a3')!.waitingOn, 'family');
+  assert.equal(byKey.get('offer:o1')!.priority, 'high');
+  assert.equal(byKey.get('next:c10')!.priority, 'low');
+  // Orden: vencidos por fecha; completado, lo más reciente primero.
+  const overdue = groups.find((g) => g.id === 'overdue')!.items.map((i) => i.due ?? '');
+  assert.deepEqual(overdue, [...overdue].sort());
+  assert.deepEqual(groups.find((g) => g.id === 'done')!.items.map((i) => i.key), ['done-task:t4', 'done-case:c9', 'done-follow:f3']);
+});
+
+test('Hoy: «necesita atención» cuadra con el resumen y las tareas hechas no cuentan como vencidas', () => {
+  const input = todayInput();
+  const attention = buildAttention(input, NOW);
+  const groups = buildToday(input, NOW, attention);
+  const flagged = groups.flatMap((g) => g.items).filter((i) => i.attention).length;
+  assert.equal(flagged, summarize(input, attention, NOW).needAttention);
+  assert.ok(!attention.some((i) => i.key === 'task:t4' || i.key === 'follow:f3'));
+  // Determinista aunque las fuentes lleguen en otro orden.
+  const shuffled = todayInput();
+  for (const k of ['offers', 'cases', 'tasks', 'followUps', 'opportunities'] as const) (shuffled[k] as unknown[]).reverse();
+  assert.deepEqual(buildToday(shuffled, NOW).map((g) => g.items.map((i) => i.key)), groups.map((g) => g.items.map((i) => i.key)));
+});
+
+test('Hoy: sin datos, seis secciones vacías; el texto del seguimiento nunca sale', () => {
+  const empty = buildToday({ athletes: [], offers: [], cases: [], tasks: [], followUps: [], repAlerts: [], opportunities: [] }, NOW);
+  assert.equal(empty.length, 6);
+  assert.ok(empty.every((g) => g.items.length === 0));
+  const payload = JSON.stringify(buildToday(todayInput(), NOW));
+  for (const k of ['"body"', '"notes"', '"message"', '"email"', '"phone"']) assert.ok(!payload.includes(k), k);
 });
