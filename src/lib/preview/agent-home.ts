@@ -4,7 +4,7 @@
  */
 import type { AgentHomeData } from '@/lib/data/agent-home';
 import { representationAlerts } from '@/lib/domain/portfolio';
-import { athletesPreview, buildAttention, pipelineCounts, summarize, type AgentHomeInput } from '@/lib/domain/agent-home';
+import { athletesPreview, buildAttention, buildToday, pipelineCounts, summarize, type AgentHomeInput } from '@/lib/domain/agent-home';
 import { crmRows, type CrmEntry } from '@/lib/domain/athletes-crm';
 import { previewCases, previewPortfolio } from './fixtures';
 
@@ -25,7 +25,7 @@ export function previewAgentHome(variant: 'full' | 'empty' | 'partial' | 'no_age
   return {
     state: variant === 'no_agency' ? 'no_agency' : variant === 'error' ? 'error' : 'ok',
     agency: { name: 'Norte Sports Management', verified: true },
-    summary: summarize(input, attention), attention, athletes: athletesPreview(input, attention), pipeline: pipelineCounts(input.cases),
+    summary: summarize(input, attention), attention, today: buildToday(input, new Date(), attention), athletes: athletesPreview(input, attention), pipeline: pipelineCounts(input.cases),
     partial: variant === 'partial' ? ['ofertas'] : [], pendingProposals: athletes.filter((a) => a.status === 'requested').length,
   };
 }
@@ -35,14 +35,25 @@ function buildInput(entries: typeof previewPortfolio.entries, empty: boolean): A
     id: e.athleteId, name: e.name, sportId: e.sportId, sportName: e.sportName, positionName: e.positionName, graduationYear: e.graduationYear,
     status: (e.status === 'active' ? 'active' : e.status === 'requested' ? 'requested' : 'other') as 'active' | 'requested' | 'other', lastActivityAt: e.lastNoteAt ?? e.respondedAt,
   }));
-  const cases = (empty ? [] : previewCases).map((c) => ({ id: c.id, athleteId: c.athleteId, institution: c.institutionName, stage: c.stage, nextAction: c.nextAction, nextActionDue: c.nextActionDue, updatedAt: c.updatedAt }));
+  const cases = (empty ? [] : previewCases).map((c) => ({ id: c.id, athleteId: c.athleteId, institution: c.institutionName, stage: c.stage, nextAction: c.nextAction, nextActionDue: c.nextActionDue, updatedAt: c.updatedAt, owner: c.ownerName }));
   // Mismos procesos, oferta y tarea que el tablero (src/lib/preview/pipeline.ts): la demo cuenta una sola historia.
   return empty ? { athletes, offers: [], cases: [], tasks: [], followUps: [], repAlerts: [], opportunities: [] } : {
     athletes, cases,
-    offers: [{ id: 'o1', athleteId: 'a2', university: 'Harbor Tech', aidUsd: 18000, deadline: inDays(3) }],
-    tasks: [{ id: 't1', caseId: 'c2', title: 'Pedir el expediente traducido', dueDate: inDays(-2) }],
-    followUps: [{ id: 'f1', athleteId: 'a3', dueDate: inDays(-1) }],
+    offers: [
+      { id: 'o1', athleteId: 'a2', university: 'Harbor Tech', aidUsd: 18000, deadline: inDays(3), status: 'pending' },
+      { id: 'o2', athleteId: 'a1', university: 'Northfield University', aidUsd: 22000, deadline: inDays(30), status: 'pending' },
+    ],
+    tasks: [
+      { id: 't1', caseId: 'c2', title: 'Pedir el expediente traducido', dueDate: inDays(-2), assignee: 'Ana Gil' },
+      { id: 't2', caseId: 'c5', title: 'Comparar coste neto con la familia', dueDate: inDays(0), assignee: 'Carlos Ruiz' },
+      { id: 't3', caseId: 'c1', title: 'Grabar vídeo de tiro', dueDate: inDays(-3), assignee: 'Carlos Ruiz', done: true, doneAt: ago(1) },
+    ],
+    followUps: [
+      { id: 'f1', athleteId: 'a3', dueDate: inDays(-1), owner: 'Carlos Ruiz' },
+      { id: 'f2', athleteId: 'a2', dueDate: inDays(6), owner: 'Ana Gil' },
+    ],
     repAlerts: representationAlerts(entries).map((r) => ({ athleteId: r.athleteId, text: r.text, daysLeft: r.daysLeft, severe: r.tone === 'danger' })),
+    coachOutreach: [{ id: 'm1', caseId: 'c1', sentAt: ago(2) }],
     opportunities: [{ id: 'op1', title: 'Beca parcial de baloncesto masculino (ejemplo)', organization: 'Universidad de ejemplo', sportId: 'basketball', graduationYears: [2027], deadline: inDays(40), createdAt: ago(2) }],
   };
 }

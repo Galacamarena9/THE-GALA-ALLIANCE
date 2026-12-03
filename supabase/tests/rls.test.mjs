@@ -4824,6 +4824,243 @@ try {
     });
   }
 
+  // ---------------------------------------------------------------- Addendum §5 · Motor de automatizaciones
+  results.push('\nAutomatizaciones: avisos solo a quien tiene acceso, idempotencia y ajustes por agencia');
+  {
+    const run = async () => (await db.query(`select automation_run() r`)).rows[0].r;
+    const nts = async (who, kind) => (await db.query(`select title, body, link from notifications where user_id = $1 and kind = $2 order by id`, [who, kind])).rows;
+    const AO = await mkUser('au-owner', 'agent', 40); const AR = await mkUser('au-recruiter', 'agent', 30);
+    const AU = await mkUser('au-unassigned', 'agent', 31);
+    const T = await mkUser('au-athlete', 'athlete', 22); const M = await mkUser('au-minor', 'athlete', 16);
+    const P = await mkUser('au-parent', 'parent', 45); const Q = await mkUser('au-parent-nope', 'parent', 47);
+    const AG = (await as(AO, `insert into organizations (name, type, created_by) values ('Agencia Automática', 'agency', $1) returning id`, [AO])).rows[0].id;
+    await as(u.admin, `update organizations set verification_status = 'verified' where id = $1`, [AG]);
+    await db.query(`insert into organization_members (organization_id, user_id, member_role, agency_role) values ($1, $2, 'recruiter', 'recruiter'), ($1, $3, 'recruiter', 'recruiter')`, [AG, AR, AU]);
+    const repT = await repRequest(AO, AG, T, { categories: ['university'], perms: ['passport.view', 'offers.view', 'pipeline.view', 'pipeline.manage', 'deadlines.manage'] });
+    await as(T, `select representation_respond($1, true)`, [repT]);
+    await as(AO, `select representation_assign($1, $2, 'secondary')`, [repT, AR]);
+    await db.query(`insert into parent_athlete_links (parent_id, athlete_id, invited_by, status, approved_at, relationship, guardian_consent_given, can_view_applications)
+      values ($1, $3, $3, 'approved', now(), 'mother', true, true), ($2, $3, $3, 'approved', now(), 'father', true, false)`, [P, Q, M]);
+    await db.query(`update parent_athlete_links set can_view_costs = false where parent_id = $1`, [Q]);
+    const caseT = (await as(AR, `insert into recruiting_cases (agency_id, athlete_id, institution_name, sport_id, cycle) values ($1, $2, 'State U', 'basketball', '2027-28') returning id`, [AG, T])).rows[0].id;
+    await as(T, `insert into athlete_offers (athlete_id, university_name, deadline) values ($1, 'State U', current_date + 7)`, [T]);
+    await as(M, `insert into athlete_offers (athlete_id, university_name, deadline) values ($1, 'Minor College', current_date + 2)`, [M]);
+    const docT = (await as(T, `insert into athlete_documents (athlete_id, kind, title, storage_path, uploaded_at, expires_on) values ($1, 'passport', 'Pasaporte', $2, now(), current_date + 10) returning id`, [T, `${T}/pasaporte.pdf`])).rows[0].id;
+    await db.query(`update athlete_profiles set created_at = now() - interval '8 days' where user_id = $1`, [T]);
+    await run();
+
+    await check('AU-1 plazo a 7 días: atleta y agentes asignados con permiso; ni el miembro sin asignar ni otra agencia', async () => {
+      eq((await nts(T, 'offer.deadline')).length, 1, 'atleta');
+      eq((await nts(AO, 'offer.deadline')).length, 1, 'agente primario');
+      eq((await nts(AR, 'offer.deadline')).length, 1, 'agente secundario');
+      eq((await nts(AU, 'offer.deadline')).length, 0, 'miembro sin asignar');
+      eq((await nts(agent2, 'offer.deadline')).length, 0, 'otra agencia');
+      eq((await nts(AO, 'offer.deadline'))[0].link, `/app/portfolio/${T}`);
+    });
+    await check('AU-2 menor: aviso al tutor con permiso de ofertas, sin universidad; nunca al tutor sin permiso', async () => {
+      const p = (await nts(P, 'family.offer')).filter((n) => n.title === 'Una oferta vence en 2 días');
+      eq(p.length, 1, 'tutor con permiso');
+      if (/Minor College/.test(p[0].body)) throw new Error('el aviso a la familia no lleva la universidad');
+      eq((await nts(Q, 'family.offer')).length, 0, 'tutor sin permiso');
+    });
+    await check('AU-3 oferta registrada: agentes avisados y tarea de revisión en el proceso; el atleta que la registra no', async () => {
+      eq((await nts(AO, 'offer.recorded')).length, 1); eq((await nts(AR, 'offer.recorded')).length, 1);
+      eq((await nts(AU, 'offer.recorded')).length, 0, 'sin asignar');
+      eq((await nts(T, 'offer.recorded')).length, 0, 'la registró el propio atleta');
+      eq((await db.query(`select count(*)::int n from recruiting_case_tasks where case_id = $1 and title = 'Revisar la oferta de State U'`, [caseT])).rows[0].n, 1, 'tarea');
+      eq((await as(AU, `select count(*)::int n from recruiting_case_tasks where case_id = $1`, [caseT])).rows[0].n, 0, 'la tarea sigue la RLS del caso');
+    });
+    await check('AU-4 documento a 30 días: se marca, se pide versión nueva y se conserva el anterior; solo atleta (no agentes)', async () => {
+      eq((await db.query(`select expiry_state from athlete_documents where id = $1`, [docT])).rows[0].expiry_state, 'expiring');
+      eq((await db.query(`select count(*)::int n from athlete_documents where replaces_id = $1 and storage_path is null`, [docT])).rows[0].n, 1, 'versión nueva pedida');
+      eq((await nts(T, 'document.expiring')).length, 1);
+      eq((await db.query(`select count(*)::int n from notifications where kind like 'document.%' and user_id in ($1, $2)`, [AO, AR])).rows[0].n, 0);
+      await as(T, `update athlete_documents set expiry_state = null where id = $1`, [docT]);
+      eq((await db.query(`select expiry_state from athlete_documents where id = $1`, [docT])).rows[0].expiry_state, 'expiring', 'la marca no la quita el usuario');
+      await expectError(() => as(T, `update athlete_documents set storage_path = $2 where id = $1`, [docT, `${T}/otro.pdf`]), /document_superseded/);
+      eq((await as(T, `update athlete_documents set storage_path = null, uploaded_at = null, mime_type = null where id = $1`, [docT])).rowCount, 1, 'borrar sí se puede');
+      await as(T, `update athlete_documents set storage_path = $2, uploaded_at = now() where id = $1`, [docT, `${T}/pasaporte.pdf`]).catch(() => {});
+    });
+    await check('AU-5 Passport incompleto a los 7 días: un aviso con lo que falta', async () => {
+      const n = await nts(T, 'passport.incomplete');
+      eq(n.length, 1); if (!/Te falta: .*posición/.test(n[0].body)) throw new Error(n[0].body);
+    });
+    await check('AU-6 idempotencia: ejecutar otra vez (y borrar los avisos) no duplica avisos, tareas ni versiones', async () => {
+      const total = async () => (await db.query(`select count(*)::int n from notifications where user_id = any($1)`, [[T, M, P, Q, AO, AR, AU]])).rows[0].n;
+      const before = await total();
+      const ledger = (await db.query(`select count(*)::int n from automation_dispatches`)).rows[0].n;
+      const r2 = await run();
+      eq(await total(), before, 'avisos');
+      eq((await db.query(`select count(*)::int n from automation_dispatches`)).rows[0].n, ledger, 'libro');
+      eq(r2.offer_recorded.tasks, 0, 'tareas');
+      eq((await db.query(`select count(*)::int n from athlete_documents where replaces_id = $1`, [docT])).rows[0].n, 1, 'versiones');
+      await as(AO, `delete from notifications where user_id = $1`, [AO]);
+      await run();
+      eq((await nts(AO, 'offer.deadline')).length, 0, 'borrar un aviso no hace que vuelva');
+    });
+    await check('AU-7 ajustes: solo owner/admin de ESA agencia los cambia; el equipo los lee; queda auditado', async () => {
+      await expectError(() => as(AR, `insert into automation_settings (agency_id, offer_review) values ($1, false)`, [AG]), /row-level/);
+      await expectError(() => as(agent2, `insert into automation_settings (agency_id, offer_review) values ($1, false)`, [AG]), /row-level/);
+      await expectError(() => as(T, `insert into automation_settings (agency_id, offer_review) values ($1, false)`, [AG]), /row-level/);
+      await as(AO, `insert into automation_settings (agency_id, deadline_alerts, offer_review) values ($1, false, false)`, [AG]);
+      eq((await as(AR, `update automation_settings set offer_review = true where agency_id = $1`, [AG])).rowCount, 0, 'recruiter no actualiza');
+      eq((await as(AR, `select count(*)::int n from automation_settings where agency_id = $1`, [AG])).rows[0].n, 1, 'el equipo lo ve');
+      eq((await as(agent2, `select count(*)::int n from automation_settings where agency_id = $1`, [AG])).rows[0].n, 0, 'otra agencia no');
+      eq((await db.query(`select updated_by from automation_settings where agency_id = $1`, [AG])).rows[0].updated_by, AO);
+      eq((await db.query(`select count(*)::int n from audit_logs where action = 'automation_settings.updated' and organization_id = $1 and actor_id = $2`, [AG, AO])).rows[0].n, 1, 'auditoría');
+    });
+    await check('AU-8 regla desactivada por la agencia: sin avisos ni tarea para su equipo; el atleta sigue avisado', async () => {
+      const o2 = (await as(T, `insert into athlete_offers (athlete_id, university_name, deadline) values ($1, 'State U', current_date + 2) returning id`, [T])).rows[0].id;
+      await run();
+      eq((await nts(AR, 'offer.recorded')).length, 1, 'sin aviso nuevo de oferta');
+      eq((await nts(AR, 'offer.deadline')).length, 1, 'sin aviso nuevo de plazo');
+      eq((await db.query(`select count(*)::int n from recruiting_case_tasks where case_id = $1`, [caseT])).rows[0].n, 1, 'sin tarea');
+      eq((await db.query(`select count(*)::int n from notifications where user_id = $1 and kind = 'offer.deadline' and title like '%en 2 días'`, [T])).rows[0].n, 1, 'atleta');
+      eq((await db.query(`select count(*)::int n from automation_dispatches where object_id = $1 and recipient_id = $2`, [o2, AR])).rows[0].n, 0);
+    });
+    await check('AU-9 sin permiso offers.view (revocado) no hay aviso aunque la regla esté activa', async () => {
+      await as(AO, `update automation_settings set deadline_alerts = true, offer_review = true where agency_id = $1`, [AG]);
+      await db.query(`update representation_permissions set status = 'revoked', revoked_at = now() where representation_id = $1 and permission = 'offers.view'`, [repT]);
+      await as(T, `insert into athlete_offers (athlete_id, university_name) values ($1, 'Otra U')`, [T]);
+      await run();
+      eq((await nts(AR, 'offer.recorded')).length, 1, 'nada nuevo');
+    });
+    await check('AU-10 registro de ejecuciones y libro: solo admins; el motor no se llama desde la API', async () => {
+      if ((await as(u.admin, `select count(*)::int n from automation_runs where status = 'ok'`)).rows[0].n < 4) throw new Error('el admin no ve ejecuciones');
+      eq((await as(AO, `select count(*)::int n from automation_runs`)).rows[0].n, 0);
+      eq((await as(T, `select count(*)::int n from automation_dispatches`)).rows[0].n, 0);
+      for (const fn of ['automation_run()', `automation_user_can('${T}', 'agent', '${T}', 'offers.view')`, `automation_rule_documents(1)`]) {
+        await expectError(() => as(AO, `select ${fn}`), /permission denied/);
+      }
+    });
+  }
+  // ---------------------------------------------------------------- §9 Soporte · §1 Moderación (feat/support-moderation)
+  results.push('\n§9 Soporte y §1 cola de moderación única');
+  {
+    const SA = await mkUser('sup-a', 'athlete', 22); const SB = await mkUser('sup-b', 'coach', 40);
+    const fin = await mkAdmin('fin-sup', 'finance');
+    let tA;
+    await check('SUP-1 cada persona solo ve sus tickets; «urgente» lo decide Gala; no se puede responder ni cambiar uno ajeno', async () => {
+      tA = (await as(SA, `insert into support_cases (requester_id, subject, body, category, priority) values ($1, 'Ayuda para empezar', 'Somos una agencia y queremos una sesión guiada.', 'onboarding', 'urgent') returning id, status, priority`, [SA])).rows[0];
+      eq(tA.status, 'open'); eq(tA.priority, 'high', 'urgente solo lo pone Gala');
+      eq((await as(SB, `select count(*)::int n from support_cases where id = $1`, [tA.id])).rows[0].n, 0, 'B no ve el ticket de A');
+      eq((await as(SB, `select count(*)::int n from support_cases`)).rows[0].n, 0, 'B no ve ninguno');
+      await expectError(() => as(SB, `select support_case_reply($1, 'Hola, me cuelo')`, [tA.id]), /not_found/);
+      await expectError(() => as(SA, `update support_cases set status = 'resolved' where id = $1`, [tA.id]), /permission denied/);
+      await expectError(() => as(SB, `insert into support_cases (requester_id, subject, body) values ($1, 'Suplanto', 'Abro un caso a nombre de otra persona')`, [SA]), /row-level/);
+      await expectError(() => as(SA, `insert into support_cases (requester_id, subject, body, category) values ($1, 'Tema raro', 'Categoría que no existe en la lista', 'hacking')`, [SA]), /check constraint/);
+    });
+    await check('SUP-2 notas internas invisibles para la persona; su respuesta entra en el hilo y devuelve el caso a la cola', async () => {
+      await as(support, `select support_case_update($1, 'in_progress', 'Agencia nueva: revisar plan antes de llamar', false)`, [tA.id]);
+      await as(support, `select support_case_update($1, 'waiting_user', '¿Qué día os viene bien para la sesión?', true)`, [tA.id]);
+      eq((await as(SA, `select count(*)::int n from support_case_notes where case_id = $1 and internal`, [tA.id])).rows[0].n, 0, 'interna oculta');
+      eq((await as(SA, `select count(*)::int n from support_case_notes where case_id = $1`, [tA.id])).rows[0].n, 1, 'solo la pública');
+      eq((await as(SB, `select count(*)::int n from support_case_notes where case_id = $1`, [tA.id])).rows[0].n, 0, 'B no ve nada');
+      await as(SA, `select support_case_reply($1, 'El martes por la tarde')`, [tA.id]);
+      const t = (await as(SA, `select status from support_cases where id = $1`, [tA.id])).rows[0];
+      eq(t.status, 'in_progress', 'esperando al usuario → en curso');
+      eq((await as(SA, `select author_kind from support_case_notes where case_id = $1 order by created_at desc limit 1`, [tA.id])).rows[0].author_kind, 'requester');
+      await expectError(() => as(SA, `insert into support_case_notes (case_id, author_id, body, internal) values ($1, $2, 'nota', false)`, [tA.id, SA]), /permission denied/);
+      await expectError(() => db.query(`insert into support_case_notes (case_id, author_id, body, internal, author_kind) values ($1, $2, 'x', true, 'requester')`, [tA.id, SA]), /support_note_requester_public/);
+    });
+    await check('SUP-3 solo el rol de soporte cambia estado, prioridad y escala (con motivo y auditoría)', async () => {
+      await expectError(() => as(SA, `select support_case_update($1, 'resolved')`, [tA.id]), /admin_only/);
+      await expectError(() => as(SA, `select support_case_set_priority($1, 'low')`, [tA.id]), /admin_only/);
+      await expectError(() => as(SA, `select support_case_escalate($1, 'Quiero que me atiendan ya mismo')`, [tA.id]), /admin_only/);
+      await expectError(() => as(fin, `select support_case_update($1, 'resolved')`, [tA.id]), /admin_only/);
+      await expectError(() => as(fin, `select support_case_escalate($1, 'Finanzas no gestiona soporte')`, [tA.id]), /admin_only/);
+      await expectError(() => as(support, `select support_case_escalate($1, 'corto')`, [tA.id]), /reason_required/);
+      await as(support, `select support_case_set_priority($1, 'low')`, [tA.id]);
+      await as(support, `select support_case_escalate($1, 'Agencia con 40 atletas: lo lleva customer success')`, [tA.id]);
+      const c = (await as(support, `select priority, escalated_at, escalated_by from support_cases where id = $1`, [tA.id])).rows[0];
+      eq(c.priority, 'high', 'escalar sube la prioridad'); eq(c.escalated_by, support); eq(c.escalated_at !== null, true);
+      eq((await as(SA, `select count(*)::int n from support_case_notes where case_id = $1 and body like 'Escalado%'`, [tA.id])).rows[0].n, 0, 'el motivo del escalado es interno');
+      eq((await as(SA, `select row_to_json(c)::text j from support_cases c where id = $1`, [tA.id])).rows[0].j.includes('40 atletas'), false, 'ni en la fila del caso');
+      eq((await db.query(`select count(*)::int n from audit_logs where entity_id = $1 and action in ('support_case_escalated', 'support_case_priority', 'support_case_replied')`, [tA.id])).rows[0].n, 3);
+      await as(support, `select support_case_update($1, 'closed', 'Sesión hecha', true)`, [tA.id]);
+      await expectError(() => as(SA, `select support_case_reply($1, 'Una cosa más')`, [tA.id]), /case_closed/);
+    });
+    await check('SUP-4 límite anti-abuso: máximo 10 tickets al día por persona', async () => {
+      const spam = await mkUser('sup-spam', 'athlete', 30);
+      for (let i = 0; i < 10; i++) await as(spam, `insert into support_cases (requester_id, subject, body) values ($1, 'Ticket ' || $2, 'Texto de prueba del ticket')`, [spam, String(i)]);
+      await expectError(() => as(spam, `insert into support_cases (requester_id, subject, body) values ($1, 'Uno más', 'Texto de prueba del ticket')`, [spam]), /rate_limited/);
+    });
+
+    let repMinor; let repOpp;
+    await check('MOD-1 cola única solo para Trust & Safety: menores primero, con historial e indicador de menor calculado en BD', async () => {
+      repMinor = (await as(SA, `insert into content_reports (entity_type, entity_id, reason, details) values ('athlete_profile', $1, 'fake_or_misleading', 'Perfil de un menor con datos falsos') returning id`, [u.minor])).rows[0].id;
+      repOpp = (await as(SA, `insert into content_reports (entity_type, entity_id, reason, details) values ('opportunity', $1, 'incorrect_cost', 'La beca anunciada no coincide con la web oficial') returning id`, [randomUUID()])).rows[0].id;
+      await expectError(() => as(support, `select * from moderation_queue()`), /admin_only/);
+      await expectError(() => as(SA, `select * from moderation_queue()`), /admin_only/);
+      await expectError(() => as(fin, `select * from moderation_queue()`), /admin_only/);
+      const q = (await as(ts, `select * from moderation_queue()`)).rows;
+      const firstAdult = q.findIndex((r) => !r.involves_minor);
+      eq(q.slice(firstAdult).some((r) => r.involves_minor), false, 'ningún menor detrás de un adulto');
+      const m = q.find((r) => r.id === repMinor);
+      eq(m.involves_minor, true, 'perfil de menor'); eq(q.find((r) => r.id === repOpp).involves_minor, false);
+      eq(m.events.length, 1); eq(m.events[0].kind, 'created');
+      eq(Object.keys(q[0]).includes('reporter_id'), false, 'la cola no expone a quien denuncia');
+      eq((await as(support, `select count(*)::int n from content_report_events where report_id = $1`, [repMinor])).rows[0].n, 0, 'soporte no ve el historial');
+      eq((await as(SA, `select count(*)::int n from content_report_events`)).rows[0].n, 0, 'la persona tampoco');
+      await expectError(() => as(ts, `insert into content_report_events (report_id, kind, body) values ($1, 'note', 'x')`, [repMinor]), /permission denied/);
+    });
+    await check('MOD-2 toda decisión exige motivo, queda en el historial y en la auditoría; no se decide dos veces', async () => {
+      await expectError(() => as(support, `select content_report_decide($1, 'dismissed', 'Soporte no decide denuncias')`, [repOpp]), /admin_only/);
+      await as(support, `update content_reports set status = 'reviewing' where id = $1`, [repOpp]);
+      eq((await db.query(`select status from content_reports where id = $1`, [repOpp])).rows[0].status, 'open', 'soporte no cambia denuncias ni por la tabla');
+      await as(ts, `select content_report_decide($1, 'reviewing')`, [repOpp]);
+      await as(ts, `select content_report_note($1, 'evidence', 'Captura de la web oficial: beca de 12.000 USD, no 30.000')`, [repOpp]);
+      await expectError(() => as(ts, `select content_report_decide($1, 'actioned', 'corto')`, [repOpp]), /decision_reason_required/);
+      await as(ts, `select content_report_decide($1, 'actioned', 'Cifra corregida con la organización y aviso enviado')`, [repOpp]);
+      await expectError(() => as(ts, `select content_report_decide($1, 'dismissed', 'Cambio de opinión sin motivo nuevo')`, [repOpp]), /already_decided/);
+      const ev = (await as(ts, `select kind from content_report_events where report_id = $1 order by created_at, kind`, [repOpp])).rows.map((r) => r.kind);
+      eq(['created', 'status', 'evidence', 'decision'].every((k) => ev.includes(k)), true, `historial: ${ev.join(',')}`);
+      const audits = (await db.query(`select action from audit_logs where entity_id = $1`, [repOpp])).rows.map((r) => r.action);
+      eq(['content_report_reviewing', 'content_report_evidence', 'content_report_actioned'].every((a) => audits.includes(a)), true, `auditoría: ${audits.join(',')}`);
+      const caseId = (await as(ts, `select safety_case_open('Menor: perfil falso', 'minor', 'critical', $1, null, array[$2]::uuid[])`, [u.minor, repMinor])).rows[0].safety_case_open;
+      const mq = (await as(ts, `select case_id, case_status, events from moderation_queue() where id = $1`, [repMinor])).rows[0];
+      eq(mq.case_id, caseId); eq(mq.case_status, 'open'); eq(mq.events.some((e) => e.kind === 'escalated'), true, 'escalado en el historial');
+    });
+  }
+  results.push('\nEmpieza aquí: primeros pasos (estado propio) e invitaciones al equipo de la agencia');
+  await check('ONB-1 cada persona solo ve y cambia su propio estado de la lista; anon nada', async () => {
+    await as(u.agent, `insert into onboarding_checklist_state (user_id, kind, logged_steps) values ($1, 'agency', '{profile}')`, [u.agent]);
+    await as(u.agent, `update onboarding_checklist_state set hidden_at = now() where user_id = $1 and kind = 'agency'`, [u.agent]);
+    eq((await as(u.agent, `select count(*)::int n from onboarding_checklist_state where hidden_at is not null`)).rows[0].n, 1, 'propio');
+    eq((await as(u.coach, `select count(*)::int n from onboarding_checklist_state`)).rows[0].n, 0, 'ajeno visible');
+    eq((await as(u.coach, `update onboarding_checklist_state set hidden_at = null where user_id = $1 returning 1`, [u.agent])).rowCount, 0, 'ajeno editable');
+    eq((await as(u.coach, `delete from onboarding_checklist_state where user_id = $1 returning 1`, [u.agent])).rowCount, 0, 'ajeno borrable');
+    await expectError(() => as(u.coach, `insert into onboarding_checklist_state (user_id, kind) values ($1, 'recruit')`, [u.agent]), /row-level/);
+    await expectError(() => as(u.agent, `update onboarding_checklist_state set user_id = $2 where user_id = $1`, [u.agent, u.coach]), /row-level|foreign key/);
+    await expectError(() => as(u.agent, `insert into onboarding_checklist_state (user_id, kind) values ($1, 'otro')`, [u.agent]), /check/);
+    await expectError(() => as(u.agent, `update onboarding_checklist_state set logged_steps = '{"<script>"}' where user_id = $1`, [u.agent]), /check/);
+    await expectError(() => as(null, `select * from onboarding_checklist_state`), /permission denied/);
+  });
+  await check('ONB-2 evento onboarding_step_completed admitido y deduplicado por clave', async () => {
+    await as(u.agent, `select log_event('onboarding_step_completed', '{"kind":"agency","step":"profile"}', 'onb:agency:profile')`);
+    await as(u.agent, `select log_event('onboarding_step_completed', '{"kind":"agency","step":"profile"}', 'onb:agency:profile')`);
+    await as(u.agent, `select log_event('onboarding_completed', '{"kind":"agency","source":"checklist"}', 'onb:agency:completed')`);
+    eq((await db.query(`select count(*)::int n from product_events where user_id = $1 and dedupe_key like 'onb:agency:%'`, [u.agent])).rows[0].n, 2, 'sin duplicados');
+  });
+  await check('ONB-3 la agencia invita a su equipo: solo agentes adultos aceptan; un coach no', async () => {
+    const agent3 = randomUUID();
+    await db.query(`insert into auth.users (id, email, raw_user_meta_data) values ($1, 'agent3@test.dev', $2)`, [agent3, { display_name: 'agent3' }]);
+    await as(agent3, `insert into user_roles (user_id, role) values ($1, 'agent')`, [agent3]);
+    await as(agent3, `insert into private_profile_data (user_id, date_of_birth) values ($1, $2)`, [agent3, yearsAgo(30)]);
+    // Agencia nueva (la de las pruebas anteriores ya tiene ocupados los puestos de su plan).
+    const owner = randomUUID();
+    await db.query(`insert into auth.users (id, email, raw_user_meta_data) values ($1, 'owner-onb@test.dev', $2)`, [owner, { display_name: 'owner-onb' }]);
+    await as(owner, `insert into user_roles (user_id, role) values ($1, 'agent')`, [owner]);
+    await as(owner, `insert into private_profile_data (user_id, date_of_birth) values ($1, $2)`, [owner, yearsAgo(40)]);
+    const onbAgency = (await as(owner, `insert into organizations (name, type, created_by) values ('Onb Agency', 'agency', $1) returning id`, [owner])).rows[0].id;
+    const tk = (await as(owner, `insert into organization_invitations (organization_id, invited_by, member_role) values ($1, $2, 'recruiter') returning token`, [onbAgency, owner])).rows[0].token;
+    await expectError(() => as(u.coach2, `select accept_organization_invitation($1)`, [tk]), /agent_role_required/);
+    await expectError(() => as(agent3, `insert into organization_invitations (organization_id, invited_by) values ($1, $2)`, [onbAgency, agent3]), /row-level/);
+    await as(agent3, `select accept_organization_invitation($1)`, [tk]);
+    eq((await as(agent3, `select count(*)::int n from organization_members where organization_id = $1 and user_id = $2`, [onbAgency, agent3])).rows[0].n, 1, 'miembro');
+    await expectError(() => as(agent3, `select accept_organization_invitation($1)`, [tk]), /invitation_invalid/);
+  });
+
   // ---------------------------------------------------------------- Addendum §1/§3 · Super Admin global y BI de la fundadora
   results.push('\nSuper Admin global: panel agregado, ingresos del webhook y gestión de cuentas');
   await check('SA-1 panel global: solo super admin; nadie más (ni anónimo, ni usuarios, ni soporte, ni finanzas)', async () => {

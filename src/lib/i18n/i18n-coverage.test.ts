@@ -31,7 +31,7 @@ const SCREENS = [
   'src/components/ActionForm.tsx', 'src/components/RecommendationForm.tsx', 'src/components/AiSearchBar.tsx', 'src/components/PublicShell.tsx',
 ].flatMap(files);
 /** Archivos con alguna pieza traducida (formularios compartidos): aquí solo se exige que cada tx('…') exista. */
-const PARTIAL = ['src/components/forms.tsx', 'src/components/growth.tsx', 'src/components/autonomy.tsx', 'src/app/preview/[screen]/page.tsx'].flatMap(files);
+const PARTIAL = ['src/components/support/SupportCenter.tsx', 'src/components/support/SupportForms.tsx', 'src/components/forms.tsx', 'src/components/growth.tsx', 'src/components/autonomy.tsx', 'src/app/preview/[screen]/page.tsx'].flatMap(files);
 
 const txKeys = (src: string) => [...src.matchAll(/\btx\('((?:[^'\\]|\\.)*)'\)/g)].map((m) => m[1].replace(/\\'/g, "'"));
 /** Textos de interfaz entre comillas simples: empiezan por mayúscula (o ¿/✓) y tienen al menos una palabra en minúscula. */

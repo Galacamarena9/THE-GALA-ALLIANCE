@@ -36,7 +36,7 @@ test.describe('Inicio del agente', () => {
 
   test('el resumen cuadra con la lista: «Necesitan atención» = elementos accionables', async ({ page }) => {
     await open(page, '/preview/agent-home');
-    const actionable = await page.locator('#hoy li[data-kind]:not([data-kind="new_opportunity"])').count();
+    const actionable = await page.locator('#hoy li[data-attention="true"]').count();
     const shown = await page.getByRole('region', { name: 'Resumen' }).getByRole('link', { name: /Necesitan atención/ }).locator('span').nth(1).innerText();
     expect(Number(shown)).toBe(actionable);
     await expect(page.getByRole('region', { name: 'Procesos por fase' }).locator('ol > li')).toHaveCount(5);

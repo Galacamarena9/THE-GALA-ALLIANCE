@@ -18,10 +18,10 @@ export const LEGACY_REDIRECTS: LegacyRedirect[] = [
   { source: '/app/candidates', destination: '/app/recruit/candidates', permanent: false, why: 'University OS · «Candidatos»' },
   // Gala Operations
   { source: '/app/admin/verification', destination: '/app/admin', permanent: false, why: 'Operaciones · Verificación' },
-  { source: '/app/admin/moderation', destination: '/app/admin?view=moderation', permanent: false, why: 'Operaciones · Moderación' },
+  { source: '/app/admin/moderation', destination: '/app/admin/moderacion', permanent: false, why: 'Operaciones · Moderación' },
   { source: '/app/admin/compliance', destination: '/app/admin/ops', permanent: false, why: 'Operaciones · Cumplimiento' },
   { source: '/app/admin/trust', destination: '/app/admin/safety', permanent: false, why: 'Operaciones · Confianza' },
-  { source: '/app/admin/support', destination: '/app/admin/ops?view=support', permanent: false, why: 'Operaciones · Soporte' },
+  { source: '/app/admin/support', destination: '/app/admin/soporte', permanent: false, why: 'Operaciones · Soporte' },
   // Pantallas fusionadas (contenido duplicado con la web pública)
   { source: '/app/portal/:slug', destination: '/para/:slug', permanent: true, why: 'Portales por perfil = páginas públicas /para' },
 ];

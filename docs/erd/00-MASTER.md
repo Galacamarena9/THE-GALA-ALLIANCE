@@ -1,8 +1,13 @@
 <!-- Generado por scripts/erd/generate.mjs a partir de las migraciones. No editar a mano: `npm run erd`. -->
 # 00 · MASTER · Mapa de datos de The Gala Alliance
 
-**170 tablas** en 14 dominios, todas con RLS (170/170).
-Clasificación: Pública 19 · Interna 51 · Personal 69 · Sensible 31 · con posibles datos de menores: 55.
+**173 tablas** en 14 dominios, todas con RLS (173/173).
+Clasificación: Pública 19 · Interna 53 · Personal 70 · Sensible 31 · con posibles datos de menores: 55.
+
+**171 tablas** en 14 dominios, todas con RLS (171/171).
+Clasificación: Pública 19 · Interna 51 · Personal 69 · Sensible 32 · con posibles datos de menores: 55.
+
+Clasificación: Pública 19 · Interna 51 · Personal 70 · Sensible 31 · con posibles datos de menores: 55.
 
 Cómo leerlo: cada dominio tiene su fichero con el diagrama AS-IS (columnas reales), el inventario y el TO-BE. La arquitectura, las reglas y el plan están en [`docs/DATA_ARCHITECTURE.md`](../DATA_ARCHITECTURE.md).
 
@@ -12,7 +17,7 @@ Una flecha A → B significa que tablas de A apuntan (FK) a tablas de B.
 
 ```mermaid
 flowchart LR
-  D01["01 · Identidad y cuentas<br>6 tablas"]
+  D01["01 · Identidad y cuentas<br>7 tablas"]
   D02["02 · Familia, consentimiento y privacidad<br>9 tablas"]
   D03["03 · Passport del atleta<br>18 tablas"]
   D04["04 · Catálogo deportivo y eventos<br>7 tablas"]
@@ -22,7 +27,9 @@ flowchart LR
   D08["08 · Pipeline del atleta y Gala Match<br>8 tablas"]
   D09["09 · Discovery, shortlists y pipeline del staff<br>15 tablas"]
   D10["10 · Agencias y clubes<br>22 tablas"]
-  D11["11 · Comunicación, avisos y seguridad<br>13 tablas"]
+  D11["11 · Comunicación, avisos y seguridad<br>16 tablas"]
+
+  D11["11 · Comunicación, avisos y seguridad<br>14 tablas"]
   D12["12 · Marcas y negocio<br>15 tablas"]
   D13["13 · IA, academia, analítica y auditoría<br>24 tablas"]
   D14["14 · Clubs & Academies: trials, programas y participación<br>13 tablas"]
@@ -155,7 +162,7 @@ erDiagram
 
 | Dominio | Tablas | Cambios previstos |
 |---|---|---|
-| [01 · Identidad y cuentas](./01-identidad.md) | 6 | — |
+| [01 · Identidad y cuentas](./01-identidad.md) | 7 | — |
 | [02 · Familia, consentimiento y privacidad](./02-familia-privacidad.md) | 9 | — |
 | [03 · Passport del atleta](./03-passport.md) | 18 | — |
 | [04 · Catálogo deportivo y eventos](./04-catalogo.md) | 7 | — |
@@ -165,7 +172,9 @@ erDiagram
 | [08 · Pipeline del atleta y Gala Match](./08-pipeline-atleta.md) | 8 | `saved_items` |
 | [09 · Discovery, shortlists y pipeline del staff](./09-recruiting-staff.md) | 15 | `saved_athletes`, `saved_searches` |
 | [10 · Agencias y clubes](./10-agencias-clubes.md) | 22 | `club_roster_invites` |
-| [11 · Comunicación, avisos y seguridad](./11-comunicacion.md) | 13 | — |
+| [11 · Comunicación, avisos y seguridad](./11-comunicacion.md) | 16 | — |
+
+| [11 · Comunicación, avisos y seguridad](./11-comunicacion.md) | 14 | — |
 | [12 · Marcas y negocio](./12-marcas-negocio.md) | 15 | — |
 | [13 · IA, academia, analítica y auditoría](./13-ia-analitica.md) | 24 | — |
 | [14 · Clubs & Academies: trials, programas y participación](./14-clubs-academias.md) | 13 | — |
