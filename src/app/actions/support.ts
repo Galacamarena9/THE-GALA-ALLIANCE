@@ -7,42 +7,46 @@ import { logEvent } from '@/lib/events';
 import { createClient } from '@/lib/supabase/server';
 import { requireSession } from '@/lib/session';
 import { requireAdmin } from '@/lib/admin-guard';
-import { SUPPORT_CATEGORIES, SUPPORT_PRIORITIES, SUPPORT_STATUSES, USER_PRIORITIES, supportErrorMessage } from '@/lib/domain/support';
-import type { FormState } from './auth';
+import { SUPPORT_CATEGORIES, SUPPORT_PRIORITIES, SUPPORT_STATUSES, USER_PRIORITIES, supportErrorMessage, supportNoticeCode, type SupportNotice } from '@/lib/domain/support';
 
 /**
  * §9 Soporte. La persona abre tickets y responde en los suyos; el equipo responde, deja notas internas, cambia estado y
  * prioridad y escala. La base de datos decide quién puede qué (RLS + support_case_*); aquí solo validamos la entrada.
  */
 
+/** Vuelve a Ayuda con un aviso (sin JavaScript en el navegador: formularios de servidor). */
+function backToHelp(code: SupportNotice): never {
+  redirect(`/app/support?aviso=${code}`);
+}
+
 /** Lado del usuario: abrir un ticket (tema, prioridad y descripción). El estado y «urgente» los pone Gala. */
-export async function openSupportCase(_prev: FormState, formData: FormData): Promise<FormState> {
+export async function openSupportCase(formData: FormData) {
   const session = await requireSession();
   const p = z.object({
-    subject: z.string().trim().min(3, 'Pon un asunto').max(200),
-    body: z.string().trim().min(10, 'Cuéntanos qué pasa (mínimo 10 caracteres)').max(4000),
+    subject: z.string().trim().min(3).max(200),
+    body: z.string().trim().min(10).max(4000),
     category: z.enum(SUPPORT_CATEGORIES),
     priority: z.enum(USER_PRIORITIES).default('normal'),
   }).safeParse(Object.fromEntries(formData));
-  if (!p.success) return { error: p.error.issues[0]?.message ?? 'Revisa los campos.' };
+  if (!p.success) backToHelp('invalid');
   const supabase = await createClient();
-  const { error } = await supabase.from('support_cases').insert({ ...p.data, requester_id: session.userId });
-  if (error) return { error: error.message.includes('rate_limited') ? 'Has alcanzado el límite de hoy. Inténtalo mañana.' : 'No se ha podido enviar.' };
+  const { error } = await supabase.from('support_cases').insert({ ...p.data!, requester_id: session.userId });
+  if (error) backToHelp(supportNoticeCode(error.message));
+  await logEvent('support_case_opened', { category: p.data!.category });
   revalidatePath('/app/support');
-  await logEvent('support_case_opened', { category: p.data.category });
-  return { ok: true, message: 'Recibido. Te responderemos aquí y te avisaremos.' };
+  backToHelp('sent');
 }
 
 /** Lado del usuario: responder en su propio ticket. */
-export async function replySupportCase(_prev: FormState, formData: FormData): Promise<FormState> {
+export async function replySupportCase(formData: FormData) {
   await requireSession();
-  const p = z.object({ id: z.string().uuid(), body: z.string().trim().min(2, 'Escribe tu respuesta').max(4000) }).safeParse(Object.fromEntries(formData));
-  if (!p.success) return { error: p.error.issues[0]?.message ?? 'Revisa los campos.' };
+  const p = z.object({ id: z.string().uuid(), body: z.string().trim().min(2).max(4000) }).safeParse(Object.fromEntries(formData));
+  if (!p.success) backToHelp('invalid');
   const supabase = await createClient();
-  const { error } = await supabase.rpc('support_case_reply', { p_case: p.data.id, p_body: p.data.body });
-  if (error) return { error: supportErrorMessage(error.message) };
+  const { error } = await supabase.rpc('support_case_reply', { p_case: p.data!.id, p_body: p.data!.body });
+  if (error) backToHelp(supportNoticeCode(error.message));
   revalidatePath('/app/support');
-  return { ok: true, message: 'Respuesta enviada.' };
+  backToHelp('replied');
 }
 
 // ── Equipo de soporte ─────────────────────────────────────────────────────────────────────────────────────────

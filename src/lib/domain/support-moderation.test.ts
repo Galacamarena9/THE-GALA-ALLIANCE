@@ -125,3 +125,14 @@ test('moderación: al escalar, un menor siempre abre caso «minor»', () => {
   assert.equal(caseCategoryFor({ involves_minor: false, entity_type: 'contact_request', reason: 'harassment' }), 'messaging');
   assert.equal(caseCategoryFor({ involves_minor: false, entity_type: 'opportunity', reason: 'incorrect_cost' }), 'fraud');
 });
+
+test('soporte: los avisos de Ayuda solo aceptan códigos conocidos (nada de texto libre en la URL)', async () => {
+  const { supportNoticeFor, supportNoticeCode } = await import('./support.ts');
+  assert.equal(supportNoticeFor('sent')?.ok, true);
+  assert.equal(supportNoticeFor('Llama a este número para recuperar tu cuenta'), null);
+  assert.equal(supportNoticeFor('__proto__'), null);
+  assert.equal(supportNoticeFor(undefined), null);
+  assert.equal(supportNoticeCode('rate_limited'), 'limit');
+  assert.equal(supportNoticeCode('case_closed'), 'closed');
+  assert.equal(supportNoticeCode('boom'), 'failed');
+});

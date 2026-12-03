@@ -127,3 +127,27 @@ export function supportErrorMessage(message: string): string {
   if (message.includes('not_found')) return 'No encontramos ese caso.';
   return 'No se ha podido completar.';
 }
+
+/**
+ * Avisos de la pantalla Ayuda tras una acción. Viajan en la URL como código (nunca como texto libre: así nadie puede
+ * fabricar un enlace que muestre un mensaje falso «del equipo de Gala»).
+ */
+export const SUPPORT_NOTICES = {
+  sent: { ok: true, text: 'Recibido. Te responderemos aquí y te avisaremos.' },
+  replied: { ok: true, text: 'Respuesta enviada.' },
+  invalid: { ok: false, text: 'Revisa los campos.' },
+  limit: { ok: false, text: 'Has alcanzado el límite de hoy. Inténtalo mañana.' },
+  closed: { ok: false, text: 'Este caso está cerrado. Abre uno nuevo si lo necesitas.' },
+  failed: { ok: false, text: 'No se ha podido enviar.' },
+} as const;
+export type SupportNotice = keyof typeof SUPPORT_NOTICES;
+export function supportNoticeFor(code: unknown): (typeof SUPPORT_NOTICES)[SupportNotice] | null {
+  return typeof code === 'string' && Object.hasOwn(SUPPORT_NOTICES, code) ? SUPPORT_NOTICES[code as SupportNotice] : null;
+}
+/** Código de aviso para un error de la base de datos al abrir o responder un ticket. */
+export function supportNoticeCode(message: string): SupportNotice {
+  if (message.includes('rate_limited')) return 'limit';
+  if (message.includes('case_closed')) return 'closed';
+  if (message.includes('invalid_body')) return 'invalid';
+  return 'failed';
+}

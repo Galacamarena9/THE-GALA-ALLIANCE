@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { Badge, Card, CardTitle, EmptyState, Notice, PageHeader } from '@/components/ui';
 import { NewTicketForm, ReplyForm } from '@/components/support/SupportForms';
-import { SUPPORT_CATEGORY_LABEL, SUPPORT_STATUS_USER_LABEL, type SupportCategory, type SupportStatus } from '@/lib/domain/support';
+import { SUPPORT_CATEGORIES, SUPPORT_CATEGORY_LABEL, SUPPORT_PRIORITY_LABEL, SUPPORT_STATUS_USER_LABEL, USER_PRIORITIES, type SupportCategory, type SupportStatus } from '@/lib/domain/support';
 import type { T } from '@/lib/i18n/t';
 
 export type UserTicket = {
@@ -20,16 +20,17 @@ const TONE: Partial<Record<SupportStatus, 'warn' | 'ok' | 'neutral'>> = { waitin
  * §9 Ayuda: ruta clara a soporte humano, abrir un ticket y ver su estado y el historial de respuestas.
  * Solo recibe los tickets de la persona (la RLS ya lo garantiza) y nunca notas internas.
  */
-export function SupportCenter({ tickets, error = false, tx, locale = 'es', demo = false }: { tickets: UserTicket[]; error?: boolean; tx: T; locale?: string; demo?: boolean }) {
+export function SupportCenter({ tickets, error = false, tx, locale = 'es', demo = false, notice = null }: { tickets: UserTicket[]; error?: boolean; tx: T; locale?: string; demo?: boolean; notice?: { readonly ok: boolean; readonly text: string } | null }) {
   const date = (d: string) => new Intl.DateTimeFormat(locale === 'en' ? 'en-US' : 'es-ES', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(d));
   return (
     <>
       <PageHeader kicker={tx('Ayuda')} title={tx('¿En qué te ayudamos?')} description={tx('Escríbenos y te respondemos aquí. Nunca te pediremos tu contraseña ni códigos de acceso.')} />
       {demo && <div className="mb-5"><Notice tone="neutral">{tx('Ejemplo con datos ficticios.')}</Notice></div>}
+      {notice && <div className="mb-5" role="status"><Notice tone={notice.ok ? 'ok' : 'danger'}>{tx(notice.text)}</Notice></div>}
       <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
         <Card>
           <CardTitle kicker={tx('Nuevo ticket')}>{tx('Cuéntanos qué pasa')}</CardTitle>
-          <NewTicketForm />
+          <NewTicketForm categories={SUPPORT_CATEGORIES.map((c) => [c, tx(SUPPORT_CATEGORY_LABEL[c])] as const)} priorities={USER_PRIORITIES.map((p) => [p, tx(SUPPORT_PRIORITY_LABEL[p])] as const)} tx={tx} />
         </Card>
         <Card aria-labelledby="human-support">
           <CardTitle kicker={tx('Soporte humano')}><span id="human-support">{tx('Te responde una persona')}</span></CardTitle>
@@ -67,7 +68,7 @@ export function SupportCenter({ tickets, error = false, tx, locale = 'es', demo 
                   {!c.messages.some((m) => m.from === 'staff') && <p className="mt-2 text-sm text-muted">{tx('Aún sin respuesta. Te avisaremos.')}</p>}
                   {c.status === 'closed'
                     ? <p className="mt-3 text-xs text-faint">{tx('Ticket cerrado. Si necesitas algo más, abre uno nuevo.')}</p>
-                    : <ReplyForm caseId={c.id} />}
+                    : <ReplyForm caseId={c.id} tx={tx} />}
                 </Card>
               </li>
             );

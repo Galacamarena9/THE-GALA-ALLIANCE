@@ -2,12 +2,14 @@ import type { Metadata } from 'next';
 import { requireSession } from '@/lib/session';
 import { createClient } from '@/lib/supabase/server';
 import { getT } from '@/lib/i18n/server-t';
+import { supportNoticeFor } from '@/lib/domain/support';
 import { SupportCenter, type UserTicket } from '@/components/support/SupportCenter';
 
 export const metadata: Metadata = { title: 'Ayuda' };
 
 /** §9 Ayuda: abrir un ticket, ver su estado y el historial. Nunca notas internas (la RLS no las devuelve). */
-export default async function SupportPage() {
+export default async function SupportPage({ searchParams }: { searchParams: Promise<{ aviso?: string }> }) {
+  const sp = await searchParams;
   const session = await requireSession();
   const [supabase, tx] = await Promise.all([createClient(), getT()]);
   const { data, error } = await supabase.from('support_cases')
@@ -20,5 +22,6 @@ export default async function SupportPage() {
       .sort((a, b) => a.created_at.localeCompare(b.created_at))
       .map((n) => ({ id: n.id, body: n.body, from: n.author_kind === 'requester' ? 'me' as const : 'staff' as const, created_at: n.created_at })),
   }));
-  return <SupportCenter tickets={tickets} error={Boolean(error)} tx={tx} locale={tx.locale} />;
+  // Aviso de la última acción: solo códigos conocidos (un enlace no puede inventar un mensaje «del equipo»).
+  return <SupportCenter tickets={tickets} error={Boolean(error)} tx={tx} locale={tx.locale} notice={supportNoticeFor(sp.aviso)} />;
 }
