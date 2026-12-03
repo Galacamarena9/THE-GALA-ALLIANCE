@@ -7,7 +7,7 @@ import { daysUntil } from '@/lib/domain/labels';
 import { DOC_CHECKLIST, DOC_KIND_LABEL, VISA_KINDS, type DocKind } from '@/content/documents';
 import { Badge, ButtonLink, Card, CardTitle, EmptyState, Meter, Notice, PageHeader } from '@/components/ui';
 import { CustomDocumentForm, DocumentUpload } from '@/components/autonomy';
-import { removeDocumentFile, seedDocumentChecklist, setDocumentDueDate } from '@/app/actions/autonomy';
+import { removeDocumentFile, seedDocumentChecklist, setDocumentDueDate, setDocumentExpiry } from '@/app/actions/autonomy';
 
 export const metadata: Metadata = { title: 'Documentos' };
 
@@ -20,6 +20,9 @@ interface DocRow {
   mime_type: string | null;
   size_bytes: number | null;
   uploaded_at: string | null;
+  expires_on: string | null;
+  expiry_state: 'expiring' | 'expired' | null;
+  replaces_id: string | null;
 }
 
 export default async function DocumentsPage({ searchParams }: { searchParams: Promise<{ a?: string }> }) {
@@ -39,11 +42,13 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
   const athlete = athletes.find((a) => a.id === sp.a) ?? athletes[0];
   const supabase = await createClient();
   const [{ data }, plan] = await Promise.all([
-    supabase.from('athlete_documents').select('id, kind, title, due_date, storage_path, mime_type, size_bytes, uploaded_at')
+    supabase.from('athlete_documents').select('id, kind, title, due_date, storage_path, mime_type, size_bytes, uploaded_at, expires_on, expiry_state, replaces_id')
       .eq('athlete_id', athlete.id).order('due_date', { ascending: true, nullsFirst: false }),
     familyPlan([session.userId, athlete.id]),
   ]);
   const docs = (data ?? []) as DocRow[];
+  const titleById = new Map(docs.map((d) => [d.id, d.title]));
+  const superseded = new Set(docs.map((d) => d.replaces_id).filter((x): x is string => Boolean(x)));
   const done = docs.filter((d) => d.storage_path).length;
   const order = new Map(DOC_CHECKLIST.map((d, i) => [d.kind, i]));
   const hasVisa = PLAN_RANK[plan] >= PLAN_RANK.family_elite;
@@ -101,6 +106,9 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
                           <Badge tone={tone}>
                             {d.storage_path ? 'Subido' : left == null ? 'Sin fecha' : left < 0 ? `Vencido hace ${-left} días` : `Faltan ${left} días`}
                           </Badge>
+                          {d.expiry_state && <Badge tone={d.expiry_state === 'expired' ? 'danger' : 'warn'}>{d.expiry_state === 'expired' ? 'Caducado' : `Caduca el ${new Date(`${d.expires_on}T00:00:00`).toLocaleDateString('es-ES')}`}</Badge>}
+                          {superseded.has(d.id) && <span className="text-xs text-faint">Versión nueva pedida · esta se conserva en tu historial</span>}
+                          {d.replaces_id && <span className="text-xs text-faint">Sustituye a «{titleById.get(d.replaces_id) ?? 'versión anterior'}»</span>}
                           {d.storage_path && <a href={`/api/documents/${d.id}`} className="text-xs text-brass hover:underline">Descargar</a>}
                         </div>
                       </div>
@@ -112,7 +120,15 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
                             <input type="date" name="due_date" defaultValue={d.due_date ?? ''} aria-label={`Fecha objetivo de ${d.title}`} className="rounded-lg border border-line bg-ink px-2 py-1 text-xs text-paper" />
                             <button className="text-xs text-muted hover:text-paper">Guardar</button>
                           </form>
-                          <DocumentUpload docId={d.id} athleteId={athlete.id} hasFile={Boolean(d.storage_path)} />
+                          {d.storage_path && (
+                            <form action={setDocumentExpiry} className="flex items-center gap-1">
+                              <input type="hidden" name="id" value={d.id} />
+                              <input type="hidden" name="athlete_id" value={athlete.id} />
+                              <input type="date" name="expires_on" defaultValue={d.expires_on ?? ''} aria-label={`Fecha de caducidad de ${d.title}`} className="rounded-lg border border-line bg-ink px-2 py-1 text-xs text-paper" />
+                              <button className="text-xs text-muted hover:text-paper">Guardar caducidad</button>
+                            </form>
+                          )}
+                          {!(superseded.has(d.id) && d.storage_path) && <DocumentUpload docId={d.id} athleteId={athlete.id} hasFile={Boolean(d.storage_path)} />}
                           {d.storage_path && (
                             <form action={removeDocumentFile}>
                               <input type="hidden" name="id" value={d.id} />

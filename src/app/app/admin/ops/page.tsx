@@ -7,6 +7,8 @@ import { createClient } from '@/lib/supabase/server';
 import { Badge, Card, CardTitle, Notice, PageHeader, inputClass, buttonClass } from '@/components/ui';
 import { FlagForm } from '@/components/admin/OpsForms';
 import { decideApproval, resolveConflict, updateSupportCase } from '@/app/actions/admin-ops';
+import { AutomationRunsCard } from '@/components/admin/AutomationRunsCard';
+import type { AutomationRunRow } from '@/lib/domain/automations';
 
 export const metadata: Metadata = { title: 'Operaciones' };
 
@@ -34,6 +36,7 @@ export default async function AdminOpsPage({ searchParams }: { searchParams: Pro
     can.trust_safety ? supabase.from('admin_representation_conflicts').select('*').eq('status', 'open').order('detected_at') : Promise.resolve({ data: [] }),
     supabase.rpc('admin_jobs'),
   ]);
+  const runsRes = support ? null : await supabase.from('automation_runs').select('id, rule, status, notices, tasks, flagged, error, started_at, finished_at').order('started_at', { ascending: false }).limit(20);
   // Borrados de organización pendientes: qué organización es, cuánto afecta y quién lo pidió (para no aprobar a ciegas).
   const deleteIds = (approvals ?? []).filter((a) => a.action === 'organization_delete').map((a) => (a.payload as { organization_id?: string }).organization_id).filter((x): x is string => !!x);
   const requesterIds = [...new Set((approvals ?? []).map((a) => a.requested_by as string).filter(Boolean))];
@@ -211,6 +214,7 @@ export default async function AdminOpsPage({ searchParams }: { searchParams: Pro
           <ul className="divide-y divide-line text-sm">{(jobs as { jobname: string; schedule: string; last_status: string | null; last_run: string | null }[]).map((j) => <li key={j.jobname} className="flex justify-between py-2"><span className="text-paper">{j.jobname}</span><span className="text-faint">{j.schedule} · {j.last_status ?? 'sin ejecuciones'}{j.last_run ? ` · ${date(j.last_run)}` : ''}</span></li>)}</ul>
         ) : <p className="text-sm text-muted">pg_cron no está activo en este entorno: los jobs (caducidades, limpieza) no se ejecutan solos. Actívalo en Supabase.</p>}
       </Card>
+      <AutomationRunsCard runs={(runsRes?.data ?? []) as AutomationRunRow[]} error={Boolean(runsRes?.error)} />
 </>)}
       <p className="mt-6 text-xs text-faint"><Link href="/app/admin" className="text-brass hover:underline">Revisión</Link> · <Link href="/app/admin/safety" className="text-brass hover:underline">Trust &amp; Safety</Link> · <Link href="/app/admin/panel" className="text-brass hover:underline">Panel de mando</Link></p>
     </>

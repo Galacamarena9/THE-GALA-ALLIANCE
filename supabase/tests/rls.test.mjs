@@ -4824,6 +4824,117 @@ try {
     });
   }
 
+  // ---------------------------------------------------------------- Addendum §5 · Motor de automatizaciones
+  results.push('\nAutomatizaciones: avisos solo a quien tiene acceso, idempotencia y ajustes por agencia');
+  {
+    const run = async () => (await db.query(`select automation_run() r`)).rows[0].r;
+    const nts = async (who, kind) => (await db.query(`select title, body, link from notifications where user_id = $1 and kind = $2 order by id`, [who, kind])).rows;
+    const AO = await mkUser('au-owner', 'agent', 40); const AR = await mkUser('au-recruiter', 'agent', 30);
+    const AU = await mkUser('au-unassigned', 'agent', 31);
+    const T = await mkUser('au-athlete', 'athlete', 22); const M = await mkUser('au-minor', 'athlete', 16);
+    const P = await mkUser('au-parent', 'parent', 45); const Q = await mkUser('au-parent-nope', 'parent', 47);
+    const AG = (await as(AO, `insert into organizations (name, type, created_by) values ('Agencia Automática', 'agency', $1) returning id`, [AO])).rows[0].id;
+    await as(u.admin, `update organizations set verification_status = 'verified' where id = $1`, [AG]);
+    await db.query(`insert into organization_members (organization_id, user_id, member_role, agency_role) values ($1, $2, 'recruiter', 'recruiter'), ($1, $3, 'recruiter', 'recruiter')`, [AG, AR, AU]);
+    const repT = await repRequest(AO, AG, T, { categories: ['university'], perms: ['passport.view', 'offers.view', 'pipeline.view', 'pipeline.manage', 'deadlines.manage'] });
+    await as(T, `select representation_respond($1, true)`, [repT]);
+    await as(AO, `select representation_assign($1, $2, 'secondary')`, [repT, AR]);
+    await db.query(`insert into parent_athlete_links (parent_id, athlete_id, invited_by, status, approved_at, relationship, guardian_consent_given, can_view_applications)
+      values ($1, $3, $3, 'approved', now(), 'mother', true, true), ($2, $3, $3, 'approved', now(), 'father', true, false)`, [P, Q, M]);
+    await db.query(`update parent_athlete_links set can_view_costs = false where parent_id = $1`, [Q]);
+    const caseT = (await as(AR, `insert into recruiting_cases (agency_id, athlete_id, institution_name, sport_id, cycle) values ($1, $2, 'State U', 'basketball', '2027-28') returning id`, [AG, T])).rows[0].id;
+    await as(T, `insert into athlete_offers (athlete_id, university_name, deadline) values ($1, 'State U', current_date + 7)`, [T]);
+    await as(M, `insert into athlete_offers (athlete_id, university_name, deadline) values ($1, 'Minor College', current_date + 2)`, [M]);
+    const docT = (await as(T, `insert into athlete_documents (athlete_id, kind, title, storage_path, uploaded_at, expires_on) values ($1, 'passport', 'Pasaporte', $2, now(), current_date + 10) returning id`, [T, `${T}/pasaporte.pdf`])).rows[0].id;
+    await db.query(`update athlete_profiles set created_at = now() - interval '8 days' where user_id = $1`, [T]);
+    await run();
+
+    await check('AU-1 plazo a 7 días: atleta y agentes asignados con permiso; ni el miembro sin asignar ni otra agencia', async () => {
+      eq((await nts(T, 'offer.deadline')).length, 1, 'atleta');
+      eq((await nts(AO, 'offer.deadline')).length, 1, 'agente primario');
+      eq((await nts(AR, 'offer.deadline')).length, 1, 'agente secundario');
+      eq((await nts(AU, 'offer.deadline')).length, 0, 'miembro sin asignar');
+      eq((await nts(agent2, 'offer.deadline')).length, 0, 'otra agencia');
+      eq((await nts(AO, 'offer.deadline'))[0].link, `/app/portfolio/${T}`);
+    });
+    await check('AU-2 menor: aviso al tutor con permiso de ofertas, sin universidad; nunca al tutor sin permiso', async () => {
+      const p = (await nts(P, 'family.offer')).filter((n) => n.title === 'Una oferta vence en 2 días');
+      eq(p.length, 1, 'tutor con permiso');
+      if (/Minor College/.test(p[0].body)) throw new Error('el aviso a la familia no lleva la universidad');
+      eq((await nts(Q, 'family.offer')).length, 0, 'tutor sin permiso');
+    });
+    await check('AU-3 oferta registrada: agentes avisados y tarea de revisión en el proceso; el atleta que la registra no', async () => {
+      eq((await nts(AO, 'offer.recorded')).length, 1); eq((await nts(AR, 'offer.recorded')).length, 1);
+      eq((await nts(AU, 'offer.recorded')).length, 0, 'sin asignar');
+      eq((await nts(T, 'offer.recorded')).length, 0, 'la registró el propio atleta');
+      eq((await db.query(`select count(*)::int n from recruiting_case_tasks where case_id = $1 and title = 'Revisar la oferta de State U'`, [caseT])).rows[0].n, 1, 'tarea');
+      eq((await as(AU, `select count(*)::int n from recruiting_case_tasks where case_id = $1`, [caseT])).rows[0].n, 0, 'la tarea sigue la RLS del caso');
+    });
+    await check('AU-4 documento a 30 días: se marca, se pide versión nueva y se conserva el anterior; solo atleta (no agentes)', async () => {
+      eq((await db.query(`select expiry_state from athlete_documents where id = $1`, [docT])).rows[0].expiry_state, 'expiring');
+      eq((await db.query(`select count(*)::int n from athlete_documents where replaces_id = $1 and storage_path is null`, [docT])).rows[0].n, 1, 'versión nueva pedida');
+      eq((await nts(T, 'document.expiring')).length, 1);
+      eq((await db.query(`select count(*)::int n from notifications where kind like 'document.%' and user_id in ($1, $2)`, [AO, AR])).rows[0].n, 0);
+      await as(T, `update athlete_documents set expiry_state = null where id = $1`, [docT]);
+      eq((await db.query(`select expiry_state from athlete_documents where id = $1`, [docT])).rows[0].expiry_state, 'expiring', 'la marca no la quita el usuario');
+      await expectError(() => as(T, `update athlete_documents set storage_path = $2 where id = $1`, [docT, `${T}/otro.pdf`]), /document_superseded/);
+      eq((await as(T, `update athlete_documents set storage_path = null, uploaded_at = null, mime_type = null where id = $1`, [docT])).rowCount, 1, 'borrar sí se puede');
+      await as(T, `update athlete_documents set storage_path = $2, uploaded_at = now() where id = $1`, [docT, `${T}/pasaporte.pdf`]).catch(() => {});
+    });
+    await check('AU-5 Passport incompleto a los 7 días: un aviso con lo que falta', async () => {
+      const n = await nts(T, 'passport.incomplete');
+      eq(n.length, 1); if (!/Te falta: .*posición/.test(n[0].body)) throw new Error(n[0].body);
+    });
+    await check('AU-6 idempotencia: ejecutar otra vez (y borrar los avisos) no duplica avisos, tareas ni versiones', async () => {
+      const total = async () => (await db.query(`select count(*)::int n from notifications where user_id = any($1)`, [[T, M, P, Q, AO, AR, AU]])).rows[0].n;
+      const before = await total();
+      const ledger = (await db.query(`select count(*)::int n from automation_dispatches`)).rows[0].n;
+      const r2 = await run();
+      eq(await total(), before, 'avisos');
+      eq((await db.query(`select count(*)::int n from automation_dispatches`)).rows[0].n, ledger, 'libro');
+      eq(r2.offer_recorded.tasks, 0, 'tareas');
+      eq((await db.query(`select count(*)::int n from athlete_documents where replaces_id = $1`, [docT])).rows[0].n, 1, 'versiones');
+      await as(AO, `delete from notifications where user_id = $1`, [AO]);
+      await run();
+      eq((await nts(AO, 'offer.deadline')).length, 0, 'borrar un aviso no hace que vuelva');
+    });
+    await check('AU-7 ajustes: solo owner/admin de ESA agencia los cambia; el equipo los lee; queda auditado', async () => {
+      await expectError(() => as(AR, `insert into automation_settings (agency_id, offer_review) values ($1, false)`, [AG]), /row-level/);
+      await expectError(() => as(agent2, `insert into automation_settings (agency_id, offer_review) values ($1, false)`, [AG]), /row-level/);
+      await expectError(() => as(T, `insert into automation_settings (agency_id, offer_review) values ($1, false)`, [AG]), /row-level/);
+      await as(AO, `insert into automation_settings (agency_id, deadline_alerts, offer_review) values ($1, false, false)`, [AG]);
+      eq((await as(AR, `update automation_settings set offer_review = true where agency_id = $1`, [AG])).rowCount, 0, 'recruiter no actualiza');
+      eq((await as(AR, `select count(*)::int n from automation_settings where agency_id = $1`, [AG])).rows[0].n, 1, 'el equipo lo ve');
+      eq((await as(agent2, `select count(*)::int n from automation_settings where agency_id = $1`, [AG])).rows[0].n, 0, 'otra agencia no');
+      eq((await db.query(`select updated_by from automation_settings where agency_id = $1`, [AG])).rows[0].updated_by, AO);
+      eq((await db.query(`select count(*)::int n from audit_logs where action = 'automation_settings.updated' and organization_id = $1 and actor_id = $2`, [AG, AO])).rows[0].n, 1, 'auditoría');
+    });
+    await check('AU-8 regla desactivada por la agencia: sin avisos ni tarea para su equipo; el atleta sigue avisado', async () => {
+      const o2 = (await as(T, `insert into athlete_offers (athlete_id, university_name, deadline) values ($1, 'State U', current_date + 2) returning id`, [T])).rows[0].id;
+      await run();
+      eq((await nts(AR, 'offer.recorded')).length, 1, 'sin aviso nuevo de oferta');
+      eq((await nts(AR, 'offer.deadline')).length, 1, 'sin aviso nuevo de plazo');
+      eq((await db.query(`select count(*)::int n from recruiting_case_tasks where case_id = $1`, [caseT])).rows[0].n, 1, 'sin tarea');
+      eq((await db.query(`select count(*)::int n from notifications where user_id = $1 and kind = 'offer.deadline' and title like '%en 2 días'`, [T])).rows[0].n, 1, 'atleta');
+      eq((await db.query(`select count(*)::int n from automation_dispatches where object_id = $1 and recipient_id = $2`, [o2, AR])).rows[0].n, 0);
+    });
+    await check('AU-9 sin permiso offers.view (revocado) no hay aviso aunque la regla esté activa', async () => {
+      await as(AO, `update automation_settings set deadline_alerts = true, offer_review = true where agency_id = $1`, [AG]);
+      await db.query(`update representation_permissions set status = 'revoked', revoked_at = now() where representation_id = $1 and permission = 'offers.view'`, [repT]);
+      await as(T, `insert into athlete_offers (athlete_id, university_name) values ($1, 'Otra U')`, [T]);
+      await run();
+      eq((await nts(AR, 'offer.recorded')).length, 1, 'nada nuevo');
+    });
+    await check('AU-10 registro de ejecuciones y libro: solo admins; el motor no se llama desde la API', async () => {
+      if ((await as(u.admin, `select count(*)::int n from automation_runs where status = 'ok'`)).rows[0].n < 4) throw new Error('el admin no ve ejecuciones');
+      eq((await as(AO, `select count(*)::int n from automation_runs`)).rows[0].n, 0);
+      eq((await as(T, `select count(*)::int n from automation_dispatches`)).rows[0].n, 0);
+      for (const fn of ['automation_run()', `automation_user_can('${T}', 'agent', '${T}', 'offers.view')`, `automation_rule_documents(1)`]) {
+        await expectError(() => as(AO, `select ${fn}`), /permission denied/);
+      }
+    });
+  }
+
   results.push('\nFase 8: mínimo privilegio (con los privilegios por defecto de Supabase)');
   await check('MP-1 la API no hereda privilegios por defecto: tablas nuevas cerradas, token_hash y registros de cookies ilegibles', async () => {
     await db.query(`create table public.f8_probe (id int primary key)`);

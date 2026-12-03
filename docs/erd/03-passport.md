@@ -13,6 +13,7 @@ erDiagram
   ATHLETE_PROFILES ||--o{ ATHLETE_CAREER : "athlete_id"
   ATHLETE_PROFILES ||--o{ ATHLETE_DISCOVERY_SETTINGS : "athlete_id"
   ATHLETE_PROFILES ||--o{ ATHLETE_DOCUMENTS : "athlete_id"
+  ATHLETE_DOCUMENTS |o--o{ ATHLETE_DOCUMENTS : "replaces_id"
   PROFILES |o--o{ ATHLETE_DOCUMENTS : "uploaded_by"
   ATHLETE_PROFILES ||--o{ ATHLETE_FINANCES : "athlete_id"
   ATHLETE_PROFILES ||--o{ ATHLETE_GOALS : "athlete_id"
@@ -107,6 +108,10 @@ erDiagram
     timestamptz uploaded_at
     timestamptz created_at
     text content_sha256
+    date expires_on
+    text expiry_state
+    timestamptz expiry_flagged_at
+    uuid replaces_id FK
   }
   ATHLETE_FINANCES {
     uuid athlete_id PK,FK
