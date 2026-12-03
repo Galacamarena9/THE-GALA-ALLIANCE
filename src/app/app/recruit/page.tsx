@@ -11,6 +11,11 @@ import { logEvent } from '@/lib/events';
 import { Badge, ButtonLink, Card, CardTitle, PageHeader } from '@/components/ui';
 import { RecruitShell } from '@/components/recruit/RecruitShell';
 import { AskGala } from '@/components/AskGala';
+import { loadRecruitChecklist } from '@/lib/data/onboarding-checklist';
+import { StartHere } from '@/components/onboarding/StartHere';
+
+/** Acciones que ya cubre «Empieza aquí» mientras la lista está a la vista (no repetir lo mismo dos veces). */
+const COVERED_BY_CHECKLIST = new Set(['verify', 'programs', 'needs', 'invite']);
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getT())('Recruiting') };
@@ -30,14 +35,15 @@ export default async function RecruitHome({ searchParams }: { searchParams: Prom
   const session = await requireSession();
   const { org: wanted } = await searchParams;
   const { orgs, org } = await currentRecruitOrg(session.userId, wanted);
-  const home = org ? await loadCoachHome(org) : null;
+  const [home, checklist] = org ? await Promise.all([loadCoachHome(org), loadRecruitChecklist(session.userId, org)]) : [null, null];
+  const checklistOpen = checklist?.mode === 'list';
   if (org) void logEvent('coach_dashboard_viewed');
   const actions = org && home ? coachActions({
     verified: org.verified, hasPrograms: home.programs > 0, activeNeeds: home.needs.length,
     newApplications: home.candidates.filter((c) => c.source === 'application' && c.internal_stage === 'new').length,
     toReview: home.toReview, overdueTasks: home.overdueTasks, dueTodayTasks: home.dueTodayTasks, expiringOpportunities: home.expiring,
     sharedInfo: home.sharedInfo, members: home.members, trialApplications: home.trialApplications, upcomingTrial: home.upcomingTrial,
-  }) : [];
+  }).filter((a) => !(checklistOpen && COVERED_BY_CHECKLIST.has(a.key))) : [];
   const f = home ? funnel(home.candidates.map((c) => c.internal_stage as string)) : [];
 
   return (
@@ -46,6 +52,7 @@ export default async function RecruitHome({ searchParams }: { searchParams: Prom
       <RecruitShell org={org} orgs={orgs} active="/app/recruit">
         {org && home && (
           <div className="space-y-6">
+            {checklist && <StartHere view={checklist} tx={tx} />}
             <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
               {[
                 [tx('Oportunidades activas'), home.activeOpportunities, '/app/opportunities?view=mine'],

@@ -4234,6 +4234,41 @@ export type Database = {
           },
         ]
       }
+      onboarding_checklist_state: {
+        Row: {
+          completed_at: string | null
+          hidden_at: string | null
+          kind: string
+          logged_steps: string[]
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          completed_at?: string | null
+          hidden_at?: string | null
+          kind: string
+          logged_steps?: string[]
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          completed_at?: string | null
+          hidden_at?: string | null
+          kind?: string
+          logged_steps?: string[]
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "onboarding_checklist_state_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       opportunities: {
         Row: {
           address: string | null

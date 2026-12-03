@@ -21,6 +21,7 @@ export async function updateOrganization(_prev: FormState, formData: FormData): 
     .object({
       id: z.string().uuid(),
       name: z.string().trim().min(2).max(160),
+      country: z.string().trim().toUpperCase().regex(/^([A-Z]{2})?$/, 'País: código de 2 letras (ES, US…)').optional(),
       city: z.string().trim().max(120).optional(),
       state: z.string().trim().max(60).optional(),
       website: https,
@@ -33,7 +34,7 @@ export async function updateOrganization(_prev: FormState, formData: FormData): 
   const supabase = await createClient();
   const { error, count } = await supabase
     .from('organizations')
-    .update({ ...data, city: data.city || null, state: data.state || null, description: data.description || null, international_support: data.international_support || null }, { count: 'exact' })
+    .update({ ...data, country: data.country || null, city: data.city || null, state: data.state || null, description: data.description || null, international_support: data.international_support || null }, { count: 'exact' })
     .eq('id', id);
   if (error || !count) return { error: 'No se ha podido guardar (solo los administradores de la organización pueden editarla).' };
   revalidatePath('/app/organization');
@@ -49,13 +50,15 @@ export async function submitVerification(formData: FormData) {
 }
 
 export async function createTeamInvitation(_prev: FormState, formData: FormData): Promise<FormState> {
-  const session = await requireSession(['university', 'coach']);
+  const session = await requireSession(['university', 'coach', 'agent']);
   const id = z.string().uuid().safeParse(formData.get('organization_id'));
   if (!id.success) return { error: 'Organización no válida.' };
   const supabase = await createClient();
+  // En una agencia entra como «recruiter» (su rol de agencia lo ajusta un administrador en Equipo y permisos).
+  const { data: org } = await supabase.from('organizations').select('type').eq('id', id.data).maybeSingle();
   const { data, error } = await supabase
     .from('organization_invitations')
-    .insert({ organization_id: id.data, invited_by: session.userId, member_role: 'coach' })
+    .insert({ organization_id: id.data, invited_by: session.userId, member_role: org?.type === 'agency' ? 'recruiter' : 'coach' })
     .select('token')
     .single();
   if (error || !data) return { error: 'Solo los administradores de la organización pueden invitar.' };

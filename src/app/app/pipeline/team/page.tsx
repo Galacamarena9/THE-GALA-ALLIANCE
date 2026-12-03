@@ -16,7 +16,7 @@ export default async function AgencyTeamPage() {
   return (
     <>
       <p className="mb-3 text-sm"><Link href="/app/pipeline" className="text-brass hover:underline">← Procesos</Link></p>
-      <PageHeader kicker="Agencia" title="Equipo y permisos" description="Qué puede hacer cada persona. Solo los administradores de la agencia cambian roles; para invitar a alguien, ve a Agencia." />
+      <PageHeader kicker="Agencia" title="Equipo y permisos" description={<>Qué puede hacer cada persona. Solo los administradores de la agencia cambian roles. Para invitar a alguien, ve a <Link href="/app/organization#equipo" className="text-brass underline">Organización → Equipo</Link>.</>} />
       {!data.agencies.length && <EmptyState title="Sin agencia">Crea o únete a una agencia para gestionar su equipo.</EmptyState>}
       <div className="space-y-6">
         {data.agencies.map((a) => {

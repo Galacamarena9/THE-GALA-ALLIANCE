@@ -28,7 +28,9 @@ export type FunnelEvent =
   // Ciclo 2 · escribir a coaches y saber quién responde
   | 'coach_outreach_sent' | 'coach_reply_logged' | 'guardian_attested'
   // Embudo de lanzamiento: los registra la BD (waitlist_submit/confirm) sin usuario ni PII y solo con consentimiento de analítica.
-  | 'lead_created' | 'lead_confirmed';
+  | 'lead_created' | 'lead_confirmed'
+  // Empieza aquí · activación de agencias y coaches (dedupe por paso: onb:<lista>:<paso>)
+  | 'onboarding_step_completed';
 
 export async function logEvent(event: FunnelEvent, props: Record<string, string | number | boolean> = {}, dedupeKey?: string) {
   try {

@@ -4824,6 +4824,45 @@ try {
     });
   }
 
+  results.push('\nEmpieza aquí: primeros pasos (estado propio) e invitaciones al equipo de la agencia');
+  await check('ONB-1 cada persona solo ve y cambia su propio estado de la lista; anon nada', async () => {
+    await as(u.agent, `insert into onboarding_checklist_state (user_id, kind, logged_steps) values ($1, 'agency', '{profile}')`, [u.agent]);
+    await as(u.agent, `update onboarding_checklist_state set hidden_at = now() where user_id = $1 and kind = 'agency'`, [u.agent]);
+    eq((await as(u.agent, `select count(*)::int n from onboarding_checklist_state where hidden_at is not null`)).rows[0].n, 1, 'propio');
+    eq((await as(u.coach, `select count(*)::int n from onboarding_checklist_state`)).rows[0].n, 0, 'ajeno visible');
+    eq((await as(u.coach, `update onboarding_checklist_state set hidden_at = null where user_id = $1 returning 1`, [u.agent])).rowCount, 0, 'ajeno editable');
+    eq((await as(u.coach, `delete from onboarding_checklist_state where user_id = $1 returning 1`, [u.agent])).rowCount, 0, 'ajeno borrable');
+    await expectError(() => as(u.coach, `insert into onboarding_checklist_state (user_id, kind) values ($1, 'recruit')`, [u.agent]), /row-level/);
+    await expectError(() => as(u.agent, `update onboarding_checklist_state set user_id = $2 where user_id = $1`, [u.agent, u.coach]), /row-level|foreign key/);
+    await expectError(() => as(u.agent, `insert into onboarding_checklist_state (user_id, kind) values ($1, 'otro')`, [u.agent]), /check/);
+    await expectError(() => as(u.agent, `update onboarding_checklist_state set logged_steps = '{"<script>"}' where user_id = $1`, [u.agent]), /check/);
+    await expectError(() => as(null, `select * from onboarding_checklist_state`), /permission denied/);
+  });
+  await check('ONB-2 evento onboarding_step_completed admitido y deduplicado por clave', async () => {
+    await as(u.agent, `select log_event('onboarding_step_completed', '{"kind":"agency","step":"profile"}', 'onb:agency:profile')`);
+    await as(u.agent, `select log_event('onboarding_step_completed', '{"kind":"agency","step":"profile"}', 'onb:agency:profile')`);
+    await as(u.agent, `select log_event('onboarding_completed', '{"kind":"agency","source":"checklist"}', 'onb:agency:completed')`);
+    eq((await db.query(`select count(*)::int n from product_events where user_id = $1 and dedupe_key like 'onb:agency:%'`, [u.agent])).rows[0].n, 2, 'sin duplicados');
+  });
+  await check('ONB-3 la agencia invita a su equipo: solo agentes adultos aceptan; un coach no', async () => {
+    const agent3 = randomUUID();
+    await db.query(`insert into auth.users (id, email, raw_user_meta_data) values ($1, 'agent3@test.dev', $2)`, [agent3, { display_name: 'agent3' }]);
+    await as(agent3, `insert into user_roles (user_id, role) values ($1, 'agent')`, [agent3]);
+    await as(agent3, `insert into private_profile_data (user_id, date_of_birth) values ($1, $2)`, [agent3, yearsAgo(30)]);
+    // Agencia nueva (la de las pruebas anteriores ya tiene ocupados los puestos de su plan).
+    const owner = randomUUID();
+    await db.query(`insert into auth.users (id, email, raw_user_meta_data) values ($1, 'owner-onb@test.dev', $2)`, [owner, { display_name: 'owner-onb' }]);
+    await as(owner, `insert into user_roles (user_id, role) values ($1, 'agent')`, [owner]);
+    await as(owner, `insert into private_profile_data (user_id, date_of_birth) values ($1, $2)`, [owner, yearsAgo(40)]);
+    const onbAgency = (await as(owner, `insert into organizations (name, type, created_by) values ('Onb Agency', 'agency', $1) returning id`, [owner])).rows[0].id;
+    const tk = (await as(owner, `insert into organization_invitations (organization_id, invited_by, member_role) values ($1, $2, 'recruiter') returning token`, [onbAgency, owner])).rows[0].token;
+    await expectError(() => as(u.coach2, `select accept_organization_invitation($1)`, [tk]), /agent_role_required/);
+    await expectError(() => as(agent3, `insert into organization_invitations (organization_id, invited_by) values ($1, $2)`, [onbAgency, agent3]), /row-level/);
+    await as(agent3, `select accept_organization_invitation($1)`, [tk]);
+    eq((await as(agent3, `select count(*)::int n from organization_members where organization_id = $1 and user_id = $2`, [onbAgency, agent3])).rows[0].n, 1, 'miembro');
+    await expectError(() => as(agent3, `select accept_organization_invitation($1)`, [tk]), /invitation_invalid/);
+  });
+
   results.push('\nFase 8: mínimo privilegio (con los privilegios por defecto de Supabase)');
   await check('MP-1 la API no hereda privilegios por defecto: tablas nuevas cerradas, token_hash y registros de cookies ilegibles', async () => {
     await db.query(`create table public.f8_probe (id int primary key)`);
