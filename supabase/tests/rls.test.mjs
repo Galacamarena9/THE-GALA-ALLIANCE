@@ -4824,6 +4824,96 @@ try {
     });
   }
 
+  // ---------------------------------------------------------------- Addendum §1/§3 · Super Admin global y BI de la fundadora
+  results.push('\nSuper Admin global: panel agregado, ingresos del webhook y gestión de cuentas');
+  await check('SA-1 panel global: solo super admin; nadie más (ni anónimo, ni usuarios, ni soporte, ni finanzas)', async () => {
+    for (const who of [u.coach, u.adult, u.agent, support, fin, ts]) {
+      await expectError(() => as(who, `select admin_global_overview()`), /admin_only/);
+    }
+    await expectError(() => as(null, `select admin_global_overview()`), /permission denied/);
+    for (const who of [sa, u.admin]) {
+      const m = (await as(who, `select admin_global_overview(current_date - 30, current_date) m`)).rows[0].m;
+      for (const k of ['users', 'by_role', 'organizations', 'opportunities', 'processes', 'messages', 'reports', 'by_country', 'by_sport']) eq(k in m, true, k);
+      eq(m.segmented, false);
+      eq(typeof m.users.total, 'number', 'sin filtros: total exacto');
+      eq(m.by_country.rows.every((r) => r.users >= 5), true, 'k-anonimato por país');
+      eq(m.by_sport.every((r) => r.athletes === null || r.athletes >= 5), true, 'k-anonimato por deporte');
+      eq(JSON.stringify(m).includes(u.adult) || JSON.stringify(m).includes(T), false, 'ningún id de persona');
+    }
+  });
+  await check('SA-2 panel global: filtros validados y segmentos pequeños ocultos (<5)', async () => {
+    const few = [];
+    for (let i = 0; i < 3; i++) few.push(await mkUser(`is-ath-${i}`, 'athlete', 22));
+    await db.query(`update profiles set country = 'IS' where id = any($1::uuid[])`, [few]);
+    const m = (await as(sa, `select admin_global_overview(null, null, 'is', null, 'athlete') m`)).rows[0].m;
+    eq(m.segmented, true);
+    eq(m.filters.country, 'IS');
+    eq(m.users.total, null, '3 personas: oculto');
+    eq(m.by_role.athlete, null, 'rol con 3: oculto');
+    eq(m.by_role.coach, 0, 'cero no identifica');
+    eq(m.by_country.rows.length, 0, 'país con <5 no se lista');
+    eq(m.by_country.hidden_groups, 1);
+    for (let i = 3; i < 6; i++) few.push(await mkUser(`is-ath-${i}`, 'athlete', 22));
+    await db.query(`update profiles set country = 'IS' where id = any($1::uuid[])`, [few]);
+    eq((await as(sa, `select admin_global_overview(null, null, 'IS', null, 'athlete') m`)).rows[0].m.users.total, 6, '6 personas: visible');
+    await expectError(() => as(sa, `select admin_global_overview(null, null, 'España')`), /invalid_country/);
+    await expectError(() => as(sa, `select admin_global_overview(null, null, null, 'quidditch')`), /invalid_sport/);
+    await expectError(() => as(sa, `select admin_global_overview(null, null, null, null, 'admin')`), /invalid_role/);
+    await expectError(() => as(sa, `select admin_global_overview(current_date, current_date - 1)`), /invalid_range/);
+    await expectError(() => as(sa, `select admin_global_overview(current_date - 1000, current_date)`), /range_too_long/);
+  });
+  await check('SA-3 ingresos: finanzas o super admin; sale solo de lo que escribió el webhook de Stripe', async () => {
+    for (const who of [u.coach, u.agent, support, ts]) await expectError(() => as(who, `select admin_revenue_overview()`), /admin_only/);
+    await expectError(() => as(null, `select admin_revenue_overview()`), /permission denied/);
+    const r = (await as(fin, `select admin_revenue_overview(current_date - 30, current_date) r`)).rows[0].r;
+    for (const k of ['source', 'subscriptions', 'paying_agencies', 'trials', 'canceled_in_range', 'past_due_now', 'payment_failed_in_range', 'ledger']) eq(k in r, true, k);
+    eq(r.source.events_total >= 1, true, 'eventos del webhook');
+    eq(r.payment_failed_in_range >= 1, true, 'pago fallido del webhook (P15)');
+    eq(r.subscriptions.every((s) => Object.keys(s).sort().join(',') === 'agency,audience,count,currency,interval,name,plan,price_cents,quantity,status'), true, 'solo agregados');
+    eq(JSON.stringify(r).includes('cus_'), false, 'sin ids de cliente');
+    await as(sa, `select admin_revenue_overview()`);
+  });
+  await check('SA-4 buscar persona: soporte o T&S; datos mínimos; menor sin país; email solo exacto; auditado sin el email', async () => {
+    for (const who of [u.coach, u.adult, fin]) await expectError(() => as(who, `select * from admin_user_lookup('adult')`), /admin_only/);
+    await expectError(() => as(null, `select * from admin_user_lookup('adult')`), /permission denied/);
+    await expectError(() => as(support, `select * from admin_user_lookup('ad')`), /query_too_short/);
+    await db.query(`update profiles set country = 'ES' where id = $1`, [u.minor]);
+    const byName = (await as(support, `select * from admin_user_lookup('minor')`)).rows;
+    const mrow = byName.find((r) => r.user_id === u.minor);
+    eq(!!mrow, true, 'encuentra por nombre');
+    eq(mrow.is_minor, true);
+    eq(mrow.country, null, 'del menor no se enseña el país');
+    eq(Object.keys(mrow).some((k) => /email$|phone|birth/.test(k)), false, 'sin email, teléfono ni nacimiento');
+    eq((await as(support, `select * from admin_user_lookup('adult@test.dev')`)).rows[0]?.user_id, u.adult, 'email exacto');
+    eq((await as(support, `select * from admin_user_lookup('@test.dev')`)).rows.length, 0, 'trozo de email: nada');
+    const audit = (await db.query(`select details from audit_logs where action = 'admin_user_lookup' and actor_id = $1 order by id`, [support])).rows;
+    eq(audit.length >= 3, true, 'cada búsqueda auditada');
+    eq(audit.some((a) => JSON.stringify(a.details).includes('adult@test.dev')), false, 'el email buscado no se guarda');
+  });
+  await check('SA-5 suspender/reactivar: solo T&S, motivo obligatorio, bloquea en la base de datos y deja auditoría', async () => {
+    const V = await mkUser('sa-victim', 'athlete', 27);
+    await expectError(() => as(support, `select admin_set_user_suspension($1, true, 'Suplantación confirmada por documentos')`, [V]), /admin_only/);
+    await expectError(() => as(u.coach, `select admin_set_user_suspension($1, true, 'Suplantación confirmada por documentos')`, [V]), /admin_only/);
+    await expectError(() => as(null, `select admin_set_user_suspension($1, true, 'Suplantación confirmada por documentos')`, [V]), /permission denied/);
+    await expectError(() => as(ts, `select admin_set_user_suspension($1, true, 'corto')`, [V]), /reason_required/);
+    await expectError(() => as(ts, `select admin_set_user_suspension($1, true, 'Me suspendo para probar')`, [ts]), /cannot_moderate_self/);
+    await expectError(() => as(ts, `select admin_set_user_suspension($1, true, 'Suspender a otra admin no vale')`, [sa]), /cannot_suspend_admin/);
+    eq((await as(ts, `select admin_set_user_suspension($1, true, 'Suplantación confirmada por documentos') s`, [V])).rows[0].s, 'suspended');
+    eq((await as(ts, `select admin_set_user_suspension($1, true, 'Suplantación confirmada por documentos') s`, [V])).rows[0].s, 'already_suspended', 'idempotente');
+    eq((await as(V, `select is_restricted($1, null, 'messaging') r`, [V])).rows[0].r, true, 'bloqueada en la BD');
+    eq((await as(support, `select suspended from admin_user_lookup($1::text)`, [V])).rows[0].suspended, true, 'el estado se ve');
+    const s1 = (await db.query(`select reason from audit_logs where action = 'admin_user_suspended' and entity_id = $1 and actor_id = $2`, [V, ts])).rows;
+    eq(s1.length, 1, 'auditada'); eq(s1[0].reason, 'Suplantación confirmada por documentos');
+    eq((await db.query(`select count(*)::int n from audit_logs where action = 'moderation_suspended' and actor_id = $1`, [ts])).rows[0].n >= 1, true, 'y en moderación');
+    eq((await db.query(`select count(*)::int n from notifications where user_id = $1 and kind = 'moderation.action'`, [V])).rows[0].n, 1, 'la persona recibe aviso y puede apelar');
+    await expectError(() => as(ts, `select admin_set_user_suspension($1, false, 'ok')`, [V]), /reason_required/);
+    eq((await as(ts2, `select admin_set_user_suspension($1, false, 'Documentación verificada: era la titular') s`, [V])).rows[0].s, 'reactivated');
+    eq((await as(V, `select is_restricted($1, null, 'messaging') r`, [V])).rows[0].r, false, 'reactivada');
+    eq((await db.query(`select count(*)::int n from audit_logs where action = 'admin_user_reactivated' and entity_id = $1 and actor_id = $2`, [V, ts2])).rows[0].n, 1);
+    eq((await as(ts, `select admin_set_user_suspension($1, false, 'Nada que reactivar aquí') s`, [V])).rows[0].s, 'not_suspended');
+    await expectError(() => as(u.coach, `insert into moderation_actions (subject_user, action, reason) values ($1, 'suspended', 'Atajo sin función ni rol')`, [V]), /permission denied|row-level/);
+  });
+
   results.push('\nFase 8: mínimo privilegio (con los privilegios por defecto de Supabase)');
   await check('MP-1 la API no hereda privilegios por defecto: tablas nuevas cerradas, token_hash y registros de cookies ilegibles', async () => {
     await db.query(`create table public.f8_probe (id int primary key)`);

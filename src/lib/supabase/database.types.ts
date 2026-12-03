@@ -10113,6 +10113,16 @@ export type Database = {
           supply: number
         }[]
       }
+      admin_global_overview: {
+        Args: {
+          p_country?: string
+          p_from?: string
+          p_role?: string
+          p_sport?: string
+          p_to?: string
+        }
+        Returns: Json
+      }
       admin_marketplace_metrics: { Args: { p_days?: number }; Returns: Json }
       admin_metrics: { Args: { p_days?: number }; Returns: Json }
       admin_platform_health: { Args: never; Returns: Json }
@@ -10136,6 +10146,10 @@ export type Database = {
         Args: { p_action: string; p_payload: Json; p_reason: string }
         Returns: string
       }
+      admin_revenue_overview: {
+        Args: { p_from?: string; p_to?: string }
+        Returns: Json
+      }
       admin_search: {
         Args: { p_query: string }
         Returns: {
@@ -10143,6 +10157,27 @@ export type Database = {
           id: string
           kind: string
           label: string
+        }[]
+      }
+      admin_set_user_suspension: {
+        Args: { p_reason: string; p_suspend: boolean; p_user: string }
+        Returns: string
+      }
+      admin_user_lookup: {
+        Args: { p_query: string }
+        Returns: {
+          consents: Json
+          country: string
+          created_at: string
+          display_name: string
+          email_confirmed: boolean
+          is_minor: boolean
+          roles: string[]
+          suspended: boolean
+          suspended_since: string
+          suspension_reason: string
+          user_id: string
+          verification: string
         }[]
       }
       agency_can_read_notes: {

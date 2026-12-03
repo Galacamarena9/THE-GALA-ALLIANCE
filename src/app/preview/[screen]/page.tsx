@@ -32,6 +32,9 @@ import { Athlete360View } from '@/app/app/portfolio/[athleteId]/Athlete360View';
 import { previewAthlete360 } from '@/lib/preview/athlete-360';
 import { parseA360Tab } from '@/lib/domain/athlete-360';
 import { OutreachView } from '@/app/app/admin/difusion/OutreachView';
+import { GlobalView } from '@/app/app/admin/global/GlobalView';
+import { parseGlobalTab } from '@/lib/domain/founder-bi';
+import { previewGlobalFilters, previewGlobalOverview, previewRevenue, previewUsers } from '@/lib/preview/founder-bi';
 import { OutreachResponseView } from '@/app/difusion/[token]/OutreachResponseView';
 import { previewOutreach } from '@/lib/preview/outreach';
 import { DEFAULT_OUTREACH } from '@/lib/domain/outreach';
@@ -118,7 +121,7 @@ const demoPublicOppEn: PublicOpportunity = {
  */
 export const metadata: Metadata = { title: 'Probador interno', robots: { index: false, follow: false } };
 
-const SCREENS = ['agent-inbox', 'agent-thread', 'agent-thread-revoked', 'agent-discovery', 'agent-discovery-eligible', 'agent-discovery-empty', 'agent-discovery-forbidden', 'agent-discovery-error', 'agent-discovery-pick', 'admin-difusion', 'admin-difusion-empty', 'difusion-respuesta', 'difusion-hecho', 'athlete-360', 'athlete-360-empty', 'athlete-360-viewer', 'athlete-360-locked', 'portfolio-100', 'portfolio-empty', 'agent-home', 'agent-home-empty', 'agent-home-partial', 'agent-home-no-agency', 'agent-home-error', 'portfolio', 'athlete-home', 'coach-home', 'pipeline', 'pipeline-table', 'coach-outreach', 'plan-trial', 'plan-full', 'plan-none', 'recruit-shell', 'guardian-verify', 'guardian-pending', 'guardian-queue', 'match', 'opportunity', 'passport', 'galamatch', 'command-center', 'athlete-pipeline', 'club-trials', 'trial-club', 'trial-athlete', 'family-trials', 'program-athlete', 'family-home', 'family-costs', 'family-costs-eur', 'thread-minor-paused', 'thread-org-paused', 'family-welcome', 'shell-agent', 'shell-athlete', 'shell-university', 'shell-operations', 'recruit-discover', 'recruit-compare', 'org-public'] as const;
+const SCREENS = ['admin-global', 'admin-global-segment', 'admin-global-revenue', 'admin-global-revenue-empty', 'admin-global-users', 'admin-global-users-support', 'admin-global-forbidden', 'agent-inbox', 'agent-thread', 'agent-thread-revoked', 'agent-discovery', 'agent-discovery-eligible', 'agent-discovery-empty', 'agent-discovery-forbidden', 'agent-discovery-error', 'agent-discovery-pick', 'admin-difusion', 'admin-difusion-empty', 'difusion-respuesta', 'difusion-hecho', 'athlete-360', 'athlete-360-empty', 'athlete-360-viewer', 'athlete-360-locked', 'portfolio-100', 'portfolio-empty', 'agent-home', 'agent-home-empty', 'agent-home-partial', 'agent-home-no-agency', 'agent-home-error', 'portfolio', 'athlete-home', 'coach-home', 'pipeline', 'pipeline-table', 'coach-outreach', 'plan-trial', 'plan-full', 'plan-none', 'recruit-shell', 'guardian-verify', 'guardian-pending', 'guardian-queue', 'match', 'opportunity', 'passport', 'galamatch', 'command-center', 'athlete-pipeline', 'club-trials', 'trial-club', 'trial-athlete', 'family-trials', 'program-athlete', 'family-home', 'family-costs', 'family-costs-eur', 'thread-minor-paused', 'thread-org-paused', 'family-welcome', 'shell-agent', 'shell-athlete', 'shell-university', 'shell-operations', 'recruit-discover', 'recruit-compare', 'org-public'] as const;
 
 // Gala Match con el motor real y datos ficticios: un Passport completo y otro con muchos datos ausentes.
 const demoOpp = { sport_id: 'basketball', position_ids: [1], graduation_years: [2027], division: 'ncaa_d2' as const, min_gpa_4: 2.5, english_required: 'TOEFL 80', annual_cost_usd: 40000, aid_amount_usd: 30000 };
@@ -282,6 +285,20 @@ export default async function PreviewPage({ params, searchParams }: { params: Pr
             {[demoFull, demoThin].map((m, i) => <section key={i} className="rounded-[var(--radius-card)] border border-line bg-surface p-6"><MatchBreakdown match={m} editHref="#" /></section>)}
           </div>
         )}
+        {screen.startsWith('admin-global') && await (async () => {
+          const sp = await searchParams;
+          const tab = screen === 'admin-global' ? parseGlobalTab(sp.tab)
+            : screen.startsWith('admin-global-revenue') ? 'ingresos' : screen.startsWith('admin-global-users') ? 'usuarios' : 'resumen';
+          const segmented = screen === 'admin-global-segment';
+          const sports = [{ id: 'basketball', name: 'Baloncesto' }, { id: 'soccer', name: 'Fútbol' }, { id: 'tennis', name: 'Tenis' }];
+          if (screen === 'admin-global-forbidden') return <GlobalView tab="resumen" filters={previewGlobalFilters()} sports={sports} overview={{ ok: false, reason: 'forbidden' }} aviso={null} demo />;
+          return (
+            <GlobalView tab={tab} filters={previewGlobalFilters(segmented)} sports={sports} demo aviso={null}
+              overview={{ ok: true, data: previewGlobalOverview(segmented) }}
+              revenue={{ ok: true, data: previewRevenue(screen === 'admin-global-revenue-empty') }}
+              users={{ canSearch: true, canSuspend: screen !== 'admin-global-users-support', query: 'ejemplo', rows: previewUsers(), error: null }} />
+          );
+        })()}
         {screen.startsWith('admin-difusion') && (
           <OutreachView rows={screen === 'admin-difusion-empty' ? [] : previewOutreach()} filters={DEFAULT_OUTREACH} aviso={null} emailReady={false} demo />
         )}

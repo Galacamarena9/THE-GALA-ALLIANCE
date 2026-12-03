@@ -113,6 +113,7 @@ export const PERSONAL_SERVICES: Record<AppRole, NavItem[]> = {
     { href: '/app/organization', label: 'Marca', icon: 'building', desc: 'Datos de la marca, verificación y equipo.' },
   ],
   admin: [
+    { href: '/app/admin/global', label: 'Panel global', icon: 'chart', desc: 'Plataforma, ingresos (Stripe) y gestión de cuentas.' },
     { href: '/app/admin/panel', label: 'Panel de mando', icon: 'chart', desc: 'Métricas, embudo, automatizaciones y ventas.' },
     { href: '/app/admin', label: 'Revisión y verificación', icon: 'shield', desc: 'Colas de verificación y denuncias.' },
     { href: '/app/admin/safety', label: 'Trust & Safety', icon: 'shield', desc: 'Casos, medidas proporcionales y apelaciones.' },
@@ -378,7 +379,8 @@ function operationsMode(): NavMode {
   return {
     id: 'operations', label: 'Operaciones Gala',
     primary: [verification, compliance, trust, moderation, support],
-    more: [it('/app/admin/difusion', 'Difusión', 'compass', 'Agencias, universidades y federaciones a las que invitar, con su respuesta.'),
+    more: [it('/app/admin/global', 'Panel global', 'chart', 'Plataforma, ingresos (Stripe) y gestión de cuentas, con filtros por fecha, país, deporte y rol.'),
+      it('/app/admin/difusion', 'Difusión', 'compass', 'Agencias, universidades y federaciones a las que invitar, con su respuesta.'),
       it('/app/admin/lista-de-espera', 'Lista de espera', 'users', 'Agencias apuntadas al piloto (doble opt-in), con exportación y reenvío.'),
       it('/app/admin/panel', 'Panel de mando', 'chart', 'Métricas, embudo, automatizaciones y ventas.'),
       it('/app/admin/analytics', 'Analítica', 'chart', 'Liquidez, activación y retención, con sus definiciones.'), MESSAGES, ...TOOLS],
