@@ -217,7 +217,7 @@ export default async function PreviewPage({ params, searchParams }: { params: Pr
         )}
         {(screen === 'onboarding-coach' || screen === 'onboarding-coach-done') && (
           <>
-            <PageHeader kicker={tx('Club o universidad · Hoy')} title={`${tx('Hola')}, Marta`} />
+            <PageHeader kicker={tx('Club o universidad · Hoy')} title={`${tx('Hola')}, Marta`} size="hero" />
             <RecruitShell
               active="/app/recruit"
               orgs={[]}

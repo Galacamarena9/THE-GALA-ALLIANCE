@@ -101,9 +101,9 @@ export function FamilyHome({ links, current, home, action, today, switchHref, ve
               <CardTitle kicker="Proceso">Dónde está</CardTitle>
               <dl className="grid grid-cols-3 gap-2 text-center">
                 {([['Guardadas', home.process.saved], ['Candidaturas', home.process.applications], ['Ofertas', home.process.offers]] as const).map(([k, v]) => (
-                  <div key={k} className="rounded-xl border border-line p-3">
-                    <dd className="text-2xl font-semibold tabular-nums text-paper">{v}</dd>
-                    <dt className="text-xs text-muted">{k}</dt>
+                  <div key={k} className="flex flex-col-reverse rounded-xl bg-ink/70 px-2 py-3 ring-1 ring-line/70">
+                    <dt className="mt-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-muted">{k}</dt>
+                    <dd className="font-display text-[1.9rem] leading-none tabular-nums text-paper">{v}</dd>
                   </div>
                 ))}
               </dl>

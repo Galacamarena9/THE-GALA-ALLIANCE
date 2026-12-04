@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Badge, Card, CardTitle, EmptyState, Notice, PageHeader, buttonClass, inputClass } from '@/components/ui';
+import { Badge, Card, CardTitle, EmptyState, Notice, PageHeader, Stat, buttonClass, inputClass } from '@/components/ui';
 import { setUserSuspension } from '@/app/actions/admin-global';
 import {
   CONSENT_LABEL, ORG_KINDS, ORG_KIND_LABEL, ROLE_LABEL, SEGMENT_ROLES, VERIFICATION_LABEL, accountWarnings, activeShare, countLabel, filtersQuery, money,
@@ -15,16 +15,6 @@ const dateTime = (d: string) => new Intl.DateTimeFormat('es-ES', { day: 'numeric
 const ALL_ROLE_LABEL: Record<string, string> = { ...ROLE_LABEL, admin: 'Equipo Gala' };
 const STATUS_LABEL: Record<string, string> = { active: 'Al día', trialing: 'En prueba', past_due: 'Cobro fallido (gracia)', unpaid: 'Impagada', canceled: 'Cancelada', incomplete: 'Incompleta', incomplete_expired: 'Caducada', paused: 'Pausada' };
 const pct = (v: number | null) => (v == null ? '—' : `${v.toLocaleString('es-ES')} %`);
-
-function Stat({ label, value, hint, tone }: { label: string; value: string; hint?: string; tone?: 'danger' | 'warn' }) {
-  return (
-    <div className="rounded-2xl border border-line bg-surface p-4">
-      <dt className="text-xs uppercase tracking-wide text-faint">{label}</dt>
-      <dd className={`mt-1 font-display text-3xl font-bold tabular-nums ${tone === 'danger' ? 'text-danger' : tone === 'warn' ? 'text-warn' : 'text-paper'}`}>{value}</dd>
-      {hint && <dd className="mt-1 text-xs text-muted">{hint}</dd>}
-    </div>
-  );
-}
 
 function LoadError({ reason, what }: { reason: 'forbidden' | 'error'; what: string }) {
   return reason === 'forbidden'
@@ -67,12 +57,12 @@ function FiltersForm({ tab, filters, sports, base }: { tab: GlobalTab; filters: 
   const segment = tab === 'resumen';
   return (
     <Card className="mb-5">
-      <form method="get" action={base} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(5,minmax(0,1fr))_auto] lg:items-end" aria-label="Filtros">
+      <form method="get" action={base} className="grid grid-cols-2 gap-3 lg:grid-cols-[repeat(5,minmax(0,1fr))_auto] lg:items-end" aria-label="Filtros">
         <input type="hidden" name="tab" value={tab} />
         <label className="text-xs text-muted">Desde<input type="date" name="desde" defaultValue={filters.from} className={`${inputClass} mt-1`} /></label>
         <label className="text-xs text-muted">Hasta<input type="date" name="hasta" defaultValue={filters.to} className={`${inputClass} mt-1`} /></label>
         {segment && (<>
-          <label className="text-xs text-muted">País (código de 2 letras)
+          <label className="col-span-2 text-xs text-muted sm:col-span-1">País (código de 2 letras)
             <input name="pais" defaultValue={filters.country ?? ''} maxLength={2} pattern="[A-Za-z]{2}" placeholder="ES" autoComplete="off" className={`${inputClass} mt-1 uppercase`} />
           </label>
           <label className="text-xs text-muted">Deporte
@@ -88,7 +78,7 @@ function FiltersForm({ tab, filters, sports, base }: { tab: GlobalTab; filters: 
             </select>
           </label>
         </>)}
-        <div className="flex gap-2">
+        <div className="col-span-2 flex gap-2 lg:col-span-1">
           <button className={buttonClass('primary', 'md')}>Aplicar</button>
           <Link href={`${base}?tab=${tab}`} className={buttonClass('ghost', 'md')}>Quitar</Link>
         </div>
@@ -105,11 +95,11 @@ function OverviewSection({ o }: { o: GlobalOverview }) {
     <div className="space-y-5" data-section="resumen">
       {o.segmented && <Notice tone="neutral">Vista filtrada: cualquier recuento de personas entre 1 y 4 se muestra como «&lt;5» para que nadie sea identificable.</Notice>}
       {empty && <EmptyState title="Aún no hay personas en este segmento">Prueba con otras fechas o quita algún filtro.</EmptyState>}
-      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Resumen de la plataforma">
+      <dl className="stagger grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Resumen de la plataforma">
         <Stat label="Usuarios" value={countLabel(o.users.total)} hint={`${countLabel(o.users.new)} altas en el periodo`} />
         <Stat label="Activos en el periodo" value={countLabel(o.users.active)} hint={share == null ? 'con al menos una acción' : `${pct(share)} del total`} />
         <Stat label="Mensajes" value={countLabel(o.messages)} hint="enviados en el periodo" />
-        <Stat label="Denuncias abiertas" value={String(o.reports.open)} tone={o.reports.child_safety_open ? 'danger' : o.reports.open ? 'warn' : undefined}
+        <Stat label="Denuncias abiertas" value={String(o.reports.open)} tone={o.reports.child_safety_open ? 'danger' : o.reports.open ? 'warn' : 'default'}
           hint={o.reports.child_safety_open ? `${o.reports.child_safety_open} de seguridad infantil` : `${o.reports.new} nuevas en el periodo`} />
         <Stat label="Oportunidades activas" value={String(o.opportunities.active)} hint={`${o.opportunities.new} nuevas en el periodo`} />
         <Stat label="Oportunidades caducadas" value={String(o.opportunities.expired)} hint={`${o.opportunities.pending_review} en revisión`} />
@@ -195,7 +185,7 @@ function RevenueSection({ r }: { r: RevenueRaw }) {
             <Stat label="Suscripciones de pago" value={String(s.payingSubscriptions)} hint={`${s.payingAgencies} ${s.payingAgencies === 1 ? 'agencia' : 'agencias'} de pago`} />
             <Stat label="En prueba ahora" value={String(s.trialingNow)} />
             <Stat label="Conversión prueba → pago" value={pct(s.conversion)} hint={s.trialsEnded ? `${s.trialsConverted} de ${s.trialsEnded} pruebas terminadas` : 'Ninguna prueba ha terminado en el periodo'} />
-            <Stat label="Pagos fallidos" value={String(s.paymentFailedInRange)} tone={s.paymentFailedInRange ? 'warn' : undefined} hint={`${s.pastDueNow} en periodo de gracia ahora`} />
+            <Stat label="Pagos fallidos" value={String(s.paymentFailedInRange)} tone={s.paymentFailedInRange ? 'warn' : 'default'} hint={`${s.pastDueNow} en periodo de gracia ahora`} />
             <Stat label="Cancelaciones" value={String(s.canceledInRange)} hint="en el periodo" />
           </dl>
         </Card>

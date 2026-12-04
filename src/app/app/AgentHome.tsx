@@ -97,12 +97,12 @@ export function AgentHomeView({ displayName, data, today = new Date().toISOStrin
 
 function Header({ first, date, agency }: { first: string; date: string; agency?: AgentHomeData['agency'] }) {
   return (
-    <header className="stadium flex flex-wrap items-end justify-between gap-4 px-6 py-8 sm:px-10 sm:py-10" style={{ ['--stadium-photo' as string]: 'url(/media/agent-workspace-sm.webp)' }}>
-      <div>
+    <header className="stadium page-enter flex flex-wrap items-end justify-between gap-4 px-5 py-6 sm:px-10 sm:py-10" style={{ ['--stadium-photo' as string]: 'url(/media/agent-workspace-sm.webp)' }}>
+      <div className="min-w-0">
         <p className="stadium-tag">Agencia · Hoy</p>
-        <h1 className="mt-4 font-display text-[2.6rem] leading-[0.95] text-white sm:text-6xl">Hola, <em>{first}</em>.</h1>
-        <p className="mt-4 text-lg text-muted">Tus atletas, sus procesos y lo que hay que mover hoy. Nada más.</p>
-        <p className="mt-1 text-xs text-faint"><span className="inline-block first-letter:uppercase">{date}</span>{agency ? ` · ${agency.name}${agency.verified ? ' ✓' : ''}` : ''}</p>
+        <h1 className="mt-3 font-display text-[2.3rem] leading-[0.95] text-white sm:mt-4 sm:text-6xl">Hola, <em>{first}</em>.</h1>
+        <p className="mt-3 hidden text-lg text-muted sm:block">Tus atletas, sus procesos y lo que hay que mover hoy. Nada más.</p>
+        <p className="mt-2 text-xs text-faint sm:mt-1"><span className="inline-block first-letter:uppercase">{date}</span>{agency ? ` · ${agency.name}${agency.verified ? ' ✓' : ''}` : ''}</p>
       </div>
       <Link href="/app/discover" className={buttonClass('primary')}><Search className="h-4 w-4" aria-hidden /> Buscar talento</Link>
     </header>

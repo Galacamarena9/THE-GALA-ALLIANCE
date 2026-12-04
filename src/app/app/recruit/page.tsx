@@ -48,7 +48,7 @@ export default async function RecruitHome({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <PageHeader kicker={tx('Club o universidad · Hoy')} title={`${tx('Hola')}, ${session.displayName.split(' ')[0]}`} description={tx('Qué perfiles necesitas, quién encaja y en qué punto va cada candidato. Con datos reales de tu organización.')} />
+      <PageHeader kicker={tx('Club o universidad · Hoy')} title={`${tx('Hola')}, ${session.displayName.split(' ')[0]}`} description={tx('Qué perfiles necesitas, quién encaja y en qué punto va cada candidato. Con datos reales de tu organización.')} size="hero" />
       <RecruitShell org={org} orgs={orgs} active="/app/recruit">
         {org && home && (
           <div className="space-y-6">

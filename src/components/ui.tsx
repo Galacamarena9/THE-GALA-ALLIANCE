@@ -44,11 +44,11 @@ export function Card({ className, children, ...props }: ComponentProps<'section'
 export function CardTitle({ children, kicker, action }: { children: ReactNode; kicker?: string; action?: ReactNode }) {
   return (
     <div className="mb-4 flex items-start justify-between gap-4">
-      <div>
+      <div className="min-w-0">
         {kicker && <p className="kicker mb-2">{kicker}</p>}
-        <h2 className="font-display text-[22px] font-bold uppercase leading-none text-paper">{children}</h2>
+        <h2 className="font-display text-[20px] font-bold uppercase leading-none text-paper sm:text-[22px]">{children}</h2>
       </div>
-      {action}
+      {action && <div className="shrink-0 text-sm font-semibold">{action}</div>}
     </div>
   );
 }
@@ -61,9 +61,11 @@ const toneClass: Record<Tone, string> = {
   warn: 'border-warn/40 bg-warn/10 text-warn',
   danger: 'border-danger/40 bg-danger/10 text-danger',
 };
-export function Badge({ tone = 'neutral', children, className }: { tone?: Tone; children: ReactNode; className?: string }) {
+/** Etiqueta de estado única. `dot`: punto de color delante (estados de proceso, verificación…). */
+export function Badge({ tone = 'neutral', children, className, dot }: { tone?: Tone; children: ReactNode; className?: string; dot?: boolean }) {
   return (
-    <span className={cx('inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium', toneClass[tone], className)}>
+    <span className={cx('inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-semibold', toneClass[tone], className)}>
+      {dot && <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-current" />}
       {children}
     </span>
   );
@@ -78,19 +80,59 @@ export function stadiumPhoto(seed: string) {
   return STADIUM_PHOTOS[h % STADIUM_PHOTOS.length];
 }
 
-/** Cabecera de pantalla v6 «Estadio»: banda verde con foto, etiqueta flúor y titular de marcador. */
-export function PageHeader({ kicker, title, description, action, photo }: { kicker?: string; title: ReactNode; description?: ReactNode; action?: ReactNode; photo?: string }) {
+/**
+ * Cabecera de pantalla v7 «Estadio»: banda verde con foto, etiqueta flúor y titular de marcador.
+ * `size="compact"` (por defecto) para pantallas internas: título, contexto y una acción principal sin comerse la pantalla.
+ * `size="hero"` solo para inicios y portadas de rol. `meta`: una línea corta de contexto (fecha, organización…).
+ */
+export function PageHeader({ kicker, title, description, action, photo, meta, size = 'compact' }: { kicker?: string; title: ReactNode; description?: ReactNode; action?: ReactNode; photo?: string; meta?: ReactNode; size?: 'compact' | 'hero' }) {
   const seed = `${kicker ?? ''}${typeof title === 'string' ? title : ''}`;
+  const hero = size === 'hero';
   return (
-    <header className="stadium mb-8 flex flex-col gap-5 px-6 py-7 sm:flex-row sm:items-end sm:justify-between sm:px-9 sm:py-9" style={{ ['--stadium-photo' as string]: `url(${photo ?? stadiumPhoto(seed)})` }}>
+    <header
+      className={cx('stadium page-enter flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between', hero ? 'mb-7 px-6 py-7 sm:px-10 sm:py-10' : 'mb-6 px-5 py-5 sm:px-8 sm:py-6')}
+      style={{ ['--stadium-photo' as string]: `url(${photo ?? stadiumPhoto(seed)})` }}
+    >
       <div className="min-w-0 max-w-4xl">
-        {kicker && <p className="stadium-tag mb-4">{kicker}</p>}
-        <h1 className="font-display text-[2.1rem] leading-[0.95] text-white sm:text-[2.6rem] lg:text-[3rem]">{title}</h1>
-        {description && <p className="mt-3 max-w-2xl text-base leading-relaxed text-muted">{description}</p>}
+        {kicker && <p className={cx('stadium-tag', hero ? 'mb-4' : 'mb-3')}>{kicker}</p>}
+        <h1 className={cx('font-display leading-[0.95] text-white', hero ? 'text-[2.4rem] sm:text-[3rem] lg:text-[3.6rem]' : 'text-[1.7rem] sm:text-[2.1rem] lg:text-[2.4rem]')}>{title}</h1>
+        {description && <p className={cx('mt-2.5 max-w-2xl leading-relaxed text-muted', hero ? 'text-base sm:text-lg' : 'text-sm sm:text-[15px]')}>{description}</p>}
+        {meta && <p className="mt-2 text-xs text-faint">{meta}</p>}
       </div>
-      {action}
+      {action && <div className="flex shrink-0 flex-wrap items-center gap-2">{action}</div>}
     </header>
   );
+}
+
+/**
+ * KPI único de la app: etiqueta corta, cifra de marcador y una nota de contexto. Va siempre dentro de <StatGrid>
+ * (lista de definiciones). `href`: la cifra lleva a donde se resuelve. `tone="accent"`: bloque verde con cifra flúor (lo que pide acción o la cifra principal).
+ */
+export function Stat({ label, value, hint, tone = 'default', href, index, valueAttrs }: { label: ReactNode; value: ReactNode; hint?: ReactNode; tone?: 'default' | 'accent' | 'danger' | 'warn'; href?: string; index?: number; valueAttrs?: Record<`data-${string}`, string> }) {
+  const accent = tone === 'accent';
+  const body = (
+    <>
+      <dt className={cx('flex flex-wrap items-center gap-x-2 text-[11px] font-bold uppercase tracking-[0.12em] text-muted')}>
+        {index != null && <span aria-hidden className="tabular-nums text-brass">{String(index).padStart(2, '0')}</span>}
+        {label}
+      </dt>
+      <dd {...valueAttrs} className={cx('mt-2.5 break-words font-display text-[2rem] leading-none tabular-nums sm:text-[2.5rem]', accent ? 'text-lime' : tone === 'danger' ? 'text-danger' : tone === 'warn' ? 'text-warn' : 'text-paper')}>{value}</dd>
+      {hint && <dd className="mt-1.5 text-xs leading-snug text-faint">{hint}</dd>}
+    </>
+  );
+  const shell = cx(
+    'group block min-w-0 rounded-[var(--radius-card)] px-4 py-4 sm:px-5 sm:py-5',
+    accent ? 'night-scope bg-night shadow-[var(--shadow-gold)]' : 'bg-surface ring-1 ring-line/70 shadow-[0_1px_2px_rgb(15_26_20/0.04)]',
+  );
+  return href
+    ? <div className="min-w-0"><Link href={href} className={cx(shell, 'transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-[var(--shadow-elevated)]')}>{body}</Link></div>
+    : <div className={shell}>{body}</div>;
+}
+
+/** Rejilla de KPIs: 2 columnas en móvil y las que pidas en escritorio. */
+export function StatGrid({ children, cols = 4, className, label }: { children: ReactNode; cols?: 2 | 3 | 4 | 5; className?: string; label?: string }) {
+  const c = { 2: 'sm:grid-cols-2', 3: 'sm:grid-cols-3', 4: 'sm:grid-cols-2 lg:grid-cols-4', 5: 'sm:grid-cols-3 lg:grid-cols-5' }[cols];
+  return <dl aria-label={label} className={cx('stagger grid grid-cols-2 gap-3', c, className)}>{children}</dl>;
 }
 
 export function Field({ label, hint, error, children, htmlFor }: { label: string; hint?: string; error?: string; children: ReactNode; htmlFor?: string }) {
@@ -109,17 +151,20 @@ export function Field({ label, hint, error, children, htmlFor }: { label: string
 export const inputClass =
   'w-full rounded-xl border border-line-strong bg-ink/60 px-3 py-2.5 text-sm text-paper placeholder:text-faint transition-all duration-200 hover:border-faint focus:border-brass/60 focus:outline-none focus:ring-2 focus:ring-brass/20';
 
-/** Estado vacío «Estadio»: franja verde con foto propia arriba, titular de marcador y una acción clara. */
-export function EmptyState({ title, children, action, photo }: { title: string; children?: ReactNode; action?: ReactNode; photo?: string }) {
+/**
+ * Estado vacío «Estadio»: dorsal flúor sobre franja verde con foto, titular de marcador, una explicación corta y
+ * el siguiente paso (`action`). Compacto para no competir con la cabecera de la pantalla.
+ */
+export function EmptyState({ title, children, action, photo, icon }: { title: string; children?: ReactNode; action?: ReactNode; photo?: string; icon?: ReactNode }) {
   return (
-    <div className="overflow-hidden rounded-[var(--radius-card)] bg-surface text-center shadow-[0_1px_2px_rgb(15_26_20/0.04),0_10px_28px_-16px_rgb(15_26_20/0.18)] ring-1 ring-line/60">
-      <div className="stadium flex h-24 items-center justify-center !rounded-none" style={{ ['--stadium-photo' as string]: `url(${photo ?? stadiumPhoto(title)})` }} aria-hidden>
-        <span className="block h-4 w-12 -skew-x-12 bg-lime" />
+    <div className="page-enter overflow-hidden rounded-[var(--radius-card)] bg-surface text-center shadow-[0_1px_2px_rgb(15_26_20/0.04)] ring-1 ring-line/70">
+      <div className="stadium flex h-16 items-center justify-center !rounded-none" style={{ ['--stadium-photo' as string]: `url(${photo ?? stadiumPhoto(title)})` }} aria-hidden>
+        {icon ? <span className="flex h-9 w-9 -skew-x-[10deg] items-center justify-center bg-lime text-night [&_svg]:h-5 [&_svg]:w-5 [&_svg]:skew-x-[10deg]">{icon}</span> : <span className="block h-3.5 w-11 -skew-x-12 bg-lime" />}
       </div>
-      <div className="flex flex-col items-center px-6 pb-10 pt-7">
-        <p className="font-display text-[22px] font-bold uppercase leading-none text-paper">{title}</p>
-        {children && <div className="mt-2 max-w-md text-sm text-muted">{children}</div>}
-        {action && <div className="mt-5">{action}</div>}
+      <div className="flex flex-col items-center px-6 pb-8 pt-6">
+        <p className="font-display text-[20px] font-bold uppercase leading-none text-paper sm:text-[22px]">{title}</p>
+        {children && <div className="mt-2.5 max-w-md text-sm leading-relaxed text-muted">{children}</div>}
+        {action && <div className="mt-5 flex flex-wrap justify-center gap-2">{action}</div>}
       </div>
     </div>
   );
