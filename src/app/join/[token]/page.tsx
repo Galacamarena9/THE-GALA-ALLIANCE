@@ -9,6 +9,7 @@ import { getSession } from '@/lib/session';
 import { ORG_TYPE_LABEL } from '@/lib/domain/labels';
 import { planLimitMessage } from '@/lib/domain/plan-limits';
 import type { OrgType } from '@/lib/types';
+import { InvalidLink } from '@/components/InvalidLink';
 
 export const metadata: Metadata = { title: 'Unirse al equipo', robots: { index: false } };
 
@@ -42,7 +43,7 @@ export default async function JoinTeamPage({ params, searchParams }: { params: P
         <Card>
           <p className="text-[13px] font-semibold text-brass">Invitación de equipo</p>
           {!valid ? (
-            <Notice tone="danger">Enlace no válido.</Notice>
+            <InvalidLink>Enlace no válido.</InvalidLink>
           ) : !session ? (
             <>
               <h1 className="mt-2 text-2xl text-paper">Te han invitado a un equipo de recruiting</h1>

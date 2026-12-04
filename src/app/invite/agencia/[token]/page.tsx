@@ -6,6 +6,7 @@ import { SubmitButton } from '@/components/SubmitButton';
 import { createClient } from '@/lib/supabase/server';
 import { getSession } from '@/lib/session';
 import { claimAgencyInvite } from '@/app/actions/portfolio-invites';
+import { InvalidLink } from '@/components/InvalidLink';
 
 export const metadata: Metadata = { title: 'Invitación de una agencia', robots: { index: false } };
 
@@ -30,7 +31,7 @@ export default async function AgencyInvitePage({ params, searchParams }: { param
         <Card>
           <p className="eyebrow text-brass">Invitación de una agencia</p>
           {!valid || !preview?.valid ? (
-            <div className="mt-3"><Notice tone="warn">Este enlace ya no es válido: caducó, se usó o la agencia lo canceló. Pídele uno nuevo.</Notice></div>
+            <InvalidLink tone="warn">Este enlace ya no es válido: caducó, se usó o la agencia lo canceló. Pídele uno nuevo.</InvalidLink>
           ) : (
             <>
               <h1 className="mt-3 font-display text-4xl leading-none text-paper">{preview.agency_name} quiere <em>acompañarte</em></h1>

@@ -72,8 +72,10 @@ const btnLime = 'inline-flex min-h-[52px] items-center gap-2 rounded-full bg-lim
 const btnWhite = 'inline-flex min-h-[52px] items-center rounded-full bg-white px-6 text-[15px] font-extrabold text-night transition-transform hover:-translate-y-0.5';
 const btnGhost = 'group inline-flex min-h-[52px] items-center gap-2 rounded-full border-[1.5px] border-white/60 px-5 text-[15px] font-bold text-white transition-colors hover:border-white';
 
-export default async function Home() {
+export default async function Home({ searchParams }: { searchParams: Promise<{ cuenta?: string }> }) {
   const tx = await getT();
+  // QA: confirmación visible tras borrar la cuenta (antes se volvía a la portada sin aviso).
+  const deleted = (await searchParams).cuenta === 'eliminada';
   const locale = tx.locale;
   return (
     <I18nProvider locale={locale}>
@@ -84,6 +86,7 @@ export default async function Home() {
         <PublicHeader locale={locale} />
 
         <main id="main-content">
+          {deleted && <p role="status" className="bg-night px-5 py-3 text-center text-sm font-semibold text-lime">{tx('Tu cuenta se ha eliminado. Gracias por haber estado aquí.')}</p>}
           {/* 1 · Hero (artboard C): qué es, para quién y qué hacer, con la app a la vista. */}
           <section aria-labelledby="hero-title" className="mx-auto max-w-7xl px-3 pt-3 sm:px-6 sm:pt-5">
             <div className="relative isolate overflow-hidden rounded-[28px] bg-night">

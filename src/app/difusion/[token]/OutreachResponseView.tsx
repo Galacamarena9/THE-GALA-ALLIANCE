@@ -3,6 +3,7 @@ import { Card, Notice } from '@/components/ui';
 import { SubmitButton } from '@/components/SubmitButton';
 import { respondOutreach } from '@/app/actions/outreach';
 import { RESPONSE_ANSWERS, RESPONSE_COPY, type ResponseAnswer } from '@/lib/domain/outreach';
+import { InvalidLink } from '@/components/InvalidLink';
 
 export interface OutreachPreview { organizationName: string; status: string; valid: boolean }
 
@@ -31,7 +32,7 @@ export function OutreachResponseView({ token, preview, ask, done, demo = false }
               <p className="mt-3 text-sm text-muted">{DONE[done] ?? DONE.invalid}</p>
             </div>
           ) : !token || !preview ? (
-            <Notice tone="danger">Este enlace no es válido.</Notice>
+            <InvalidLink>Este enlace no es válido.</InvalidLink>
           ) : (
             <>
               <h1 className="mt-2 text-3xl text-paper">{preview.organizationName}</h1>

@@ -209,7 +209,7 @@ export async function startCheckout(formData: FormData) {
   const plan = planByCode(String(formData.get('plan_code') ?? ''));
   const key = process.env.STRIPE_SECRET_KEY;
   if (!key) warnNotConfigured('stripe', 'autonomy.startCheckout');
-  if (!plan || !plan.checkoutCents || !key) redirect('/precios');
+  if (!plan || !plan.checkoutCents || !key) redirect('/precios?pago=no_disponible');
   // Contenido digital de entrega inmediata: consentimiento expreso y renuncia informada al desistimiento.
   if (formData.get('withdrawal_waiver') !== 'on') redirect('/precios?pago=consentimiento');
   const site = await requestSiteUrl();

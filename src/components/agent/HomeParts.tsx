@@ -14,13 +14,14 @@ const BAR: Record<DueState, string> = { overdue: 'bg-danger', today: 'bg-danger'
 const DUE_TONE: Record<DueState, string> = { overdue: 'text-danger', today: 'text-danger', soon: 'text-warn', upcoming: 'text-muted', new: 'text-brass' };
 
 /** Resumen: cinco cifras con contexto; cada una lleva a donde se resuelve. */
-export function SummaryStrip({ s, className }: { s: AgentHomeSummary; className?: string }) {
+/** `deadlinesHref`: «#hoy» solo cuando el tablero «Lo que toca hoy» está en la página; si no, a Procesos. */
+export function SummaryStrip({ s, className, deadlinesHref = '#hoy' }: { s: AgentHomeSummary; className?: string; deadlinesHref?: string }) {
   const items: { label: string; value: number; note: string; href: string; alert?: boolean }[] = [
     { label: 'Atletas', value: s.athletes, note: 'representados', href: '/app/portfolio' },
     { label: 'Necesitan atención', value: s.needAttention, note: 'acciones pendientes', href: '/app/portfolio?view=attention', alert: s.needAttention > 0 },
     { label: 'Oportunidades', value: s.activeOpportunities, note: 'abiertas que encajan', href: '/app/opportunities' },
     { label: 'Ofertas', value: s.offers, note: 'vivas', href: '/app/portfolio?view=offers' },
-    { label: 'Plazos hoy', value: s.deadlinesToday, note: s.deadlinesToday ? 'vencen hoy' : 'ninguno hoy', href: '#hoy', alert: s.deadlinesToday > 0 },
+    { label: 'Plazos hoy', value: s.deadlinesToday, note: s.deadlinesToday ? 'vencen hoy' : 'ninguno hoy', href: deadlinesHref, alert: s.deadlinesToday > 0 },
   ];
   return (
     <section aria-label="Resumen" className={cx('grid grid-cols-2 gap-3 sm:grid-cols-5', className)}>

@@ -14,7 +14,8 @@ import { AGENT_REPORT_REASONS } from '@/lib/domain/reports';
 
 export const metadata: Metadata = { title: 'Agentes' };
 
-export default async function AthleteAgentsPage() {
+export default async function AthleteAgentsPage({ searchParams }: { searchParams: Promise<{ invitacion?: string }> }) {
+  const { invitacion } = await searchParams;
   const session = await requireSession(['athlete']);
   const supabase = await createClient();
   const { data: reps } = await supabase
@@ -44,6 +45,7 @@ export default async function AthleteAgentsPage() {
   return (
     <>
       <PageHeader kicker="Agencias" title={<>Quién quiere <em>acompañarte</em></>} description="Tú decides. Una agencia solo puede compartir tu perfil y acompañarte en el proceso si la autorizas, y puedes retirar la autorización cuando quieras." />
+      {invitacion === 'aceptada' && <div className="mb-5"><Notice tone="ok">Invitación aceptada. La agencia aparece abajo; revisa qué puede hacer y cámbialo cuando quieras.</Notice></div>}
       <Notice tone="warn">
         <strong className="text-paper">Si vas a competir en la NCAA:</strong> no firmes acuerdos cuya tarifa dependa de conseguir una beca o de su importe, ni aceptes regalos o viajes de una agencia. Ante la duda, pregunta al departamento de cumplimiento (compliance) de la universidad. The Gala Alliance es software: no representa a atletas ni garantiza becas.
       </Notice>

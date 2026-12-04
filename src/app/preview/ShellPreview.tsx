@@ -15,7 +15,7 @@ export function ShellPreview({ role, people = [] }: { role: AppRole; people?: Se
     <div className="min-h-dvh">
       <header className="sticky top-0 z-40 border-b border-line bg-surface">
         <div className="flex h-16 items-center gap-3 px-4 sm:px-6 lg:pl-0">
-          <div className="app-brand w-auto shrink-0 lg:w-[260px] lg:px-6"><Logo href="#" /></div>
+          <div className="app-brand w-auto shrink-0 lg:w-[260px] lg:px-6"><Logo href="/" /></div>
           <div className="flex min-w-0 flex-1 justify-end md:justify-start"><CommandPalette mode={mode} people={people} /></div>
         </div>
       </header>

@@ -9,12 +9,13 @@ import { roadmapFor } from '@/lib/domain/roadmap';
 import { matchAthleteToOpportunity, OVER_BUDGET_LABEL, TIER_LABEL } from '@/lib/domain/match';
 import { ATHLETE_STATUS_LABEL } from '@/lib/domain/labels';
 import type { ApplicationStatus, Opportunity } from '@/lib/types';
-import { Badge, ButtonLink, Card, CardTitle, EmptyState, Meter, PageHeader, cx } from '@/components/ui';
+import { Badge, ButtonLink, Card, CardTitle, EmptyState, Meter, Notice, PageHeader, cx } from '@/components/ui';
 
 export const metadata: Metadata = { title: 'Mi camino' };
 
 
-export default async function MyPathPage() {
+export default async function MyPathPage({ searchParams }: { searchParams: Promise<{ roster?: string }> }) {
+  const { roster } = await searchParams;
   const session = await requireSession(['athlete']);
   const supabase = await createClient();
   const passport = await loadPassport(session.userId);
@@ -52,6 +53,7 @@ export default async function MyPathPage() {
   return (
     <>
       <PageHeader kicker="Mi camino" title={`Hola, ${session.displayName.split(' ')[0]}`} description="Lo que importa hoy para acercarte a una universidad en EE. UU." size="hero" />
+      {roster === '1' && <div className="mb-5"><Notice tone="ok">Te has unido al roster de tu club.</Notice></div>}
 
       <div className="grid gap-5 lg:grid-cols-[1.35fr_1fr]">
         <Card className="paper-grain">
