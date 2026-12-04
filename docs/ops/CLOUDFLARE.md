@@ -10,7 +10,7 @@ Sustituye a Netlify (sin créditos). Decisión D-29.
 - Límites del plan gratis: 100.000 peticiones al día y 10 ms de CPU por petición. Si alguna página da el error 1102 (CPU), el plan Workers Paid cuesta 5 $/mes.
 
 ## Conectar (lo hace Gala, una vez)
-1. Cloudflare → Workers & Pages → Create → Import a repository → `Galacamarena9/THE-GALA-ALLIANCE`, rama `main`.
+1. Cloudflare → Workers & Pages → Create → Import a repository → `Galacamarena9/THE-GALA-ALLIANCE`, rama `main`. Nombre del Worker: `the-gala-alliance` (debe coincidir con `name` en `wrangler.jsonc`). URL: `https://the-gala-alliance.gala-camarena.workers.dev`.
 2. Build command: `npx opennextjs-cloudflare build` · Deploy command: `npx opennextjs-cloudflare deploy`.
 3. Variables (Settings → Variables and Secrets), valores de staging:
    - Texto: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_SITE_URL` (la URL `*.workers.dev`), `ENABLE_PREVIEW=1` mientras sea demo, `NEXT_PUBLIC_SITE_ENV=staging` (no indexar durante el piloto), `STRIPE_MODE=test`, `ANTHROPIC_MODEL`, `EMAIL_FROM`.

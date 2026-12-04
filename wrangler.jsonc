@@ -1,9 +1,12 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "thegalaalliance",
+  "name": "the-gala-alliance",
   "main": ".open-next/worker.js",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // Las variables de entorno se gestionan en el panel de Cloudflare (Settings → Variables and Secrets):
+  // sin esto, cada despliegue borraría las que no estén en este archivo.
+  "keep_vars": true
 }
