@@ -227,7 +227,7 @@ export async function AthleteCommandCenter({ d, firstName, isMinor }: { d: Athle
           {/* 5. Recorrido real. */}
           <Card>
             <CardTitle kicker="Tu recorrido">Del Passport a la decisión</CardTitle>
-            <ol className="-mx-1 flex snap-x gap-1 overflow-x-auto px-1 pb-1 lg:grid lg:grid-cols-7 lg:overflow-visible" aria-label="Etapas del recruiting">
+            <ol tabIndex={0} className="-mx-1 flex snap-x gap-1 overflow-x-auto px-1 pb-1 lg:grid lg:grid-cols-7 lg:overflow-visible" aria-label="Etapas del recruiting">
               {d.journey.map((s, i) => (
                 <li key={s.key} className="min-w-[84px] shrink-0 snap-start text-center lg:min-w-0" aria-current={s.current ? 'step' : undefined}>
                   <span className={`mx-auto grid h-8 w-8 place-items-center rounded-full border text-xs font-bold ${s.done ? 'border-brass bg-brass text-ink' : s.current ? 'border-brass text-brass ring-4 ring-brass/10' : 'border-line text-faint'}`}>
