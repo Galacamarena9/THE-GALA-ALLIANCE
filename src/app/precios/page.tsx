@@ -1,5 +1,6 @@
 import { I18nProvider } from '@/lib/i18n/client';
 import { Notice, PageHeader } from '@/components/ui';
+import { paymentNotice } from '@/lib/billing/notices';
 import { getT } from '@/lib/i18n/server-t';
 import { founderSeats } from '@/lib/domain/fee-attestation';
 import type { Metadata } from 'next';
@@ -37,17 +38,10 @@ const GROUPS: { id: string; title: string; intro: string; audiences: PlanAudienc
   { id: 'organizaciones', title: 'Universidades, academias y marcas', intro: 'Se verifican solas con el correo de su dominio oficial. Gratis durante el piloto.', audiences: ['organization', 'academy', 'brand'], cols: 'md:grid-cols-3' },
 ];
 
-/** QA: vuelta desde el pago (Stripe o la acción de pago) con un aviso claro, nunca en silencio. */
-const PAGO_NOTICE: Record<string, { tone: 'neutral' | 'warn' | 'danger'; text: string }> = {
-  cancelado: { tone: 'neutral', text: 'Has cancelado el pago. No se ha cobrado nada.' },
-  consentimiento: { tone: 'warn', text: 'Para pagar, marca la casilla de acceso inmediato y vuelve a intentarlo.' },
-  no_disponible: { tone: 'neutral', text: 'El pago online aún no está disponible para este plan. Puedes enviar una solicitud y te escribimos; no se cobra nada.' },
-  error: { tone: 'danger', text: 'No hemos podido abrir el pago. No se ha cobrado nada; inténtalo de nuevo en unos minutos.' },
-};
-
 export default async function PricingPage({ searchParams }: { searchParams: Promise<{ pago?: string }> }) {
   const tx = await getT();
-  const pago = PAGO_NOTICE[(await searchParams).pago ?? ''] ?? null;
+  // Vuelta del pago (error, cancelado, falta el consentimiento): antes se volvía sin explicar nada.
+  const pay = paymentNotice((await searchParams).pago);
   // Página pública: si la autenticación no responde, se muestra igualmente como visitante.
   const session = await getSession().catch(() => null);
   const payments = Boolean(process.env.STRIPE_SECRET_KEY);
@@ -69,7 +63,7 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
       <PublicHeader locale={tx.locale} />
       <main id="main-content" className="mx-auto max-w-6xl px-5 py-14 sm:px-8">
         <PageHeader kicker={tx('Planes y servicios')} title={tx('Pagas por ayuda experta, nunca por que te vean')} description={tx(VISIBILITY_PROMISE)} photo="/media/arena-bg-sm.webp" />
-        {pago && <div className="mt-6" data-testid="pago-aviso"><Notice tone={pago.tone}>{tx(pago.text)}</Notice></div>}
+        {pay && <div className="mt-6" role="status" data-testid="payment-notice"><Notice tone={pay.tone}>{tx(pay.text)}</Notice></div>}
 
         {GROUPS.map((g) => {
           const plans = PLANS.filter((p) => g.audiences.includes(p.audience));

@@ -1,5 +1,9 @@
 'use server';
 
+import { warnNotConfigured } from '@/lib/integrations';
+
+import { log } from '@/lib/observability/log';
+
 import { must } from '@/lib/supabase/must';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -183,10 +187,32 @@ function mapScorecardRow(r: Record<string, unknown>, now: string) {
   };
 }
 
+/** Llamada a College Scorecard que nunca lanza (sin red → null). La clave va en la URL: nunca se registra la URL. */
+async function scorecardFetch(url: URL): Promise<Response | null> {
+  try {
+    let res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(15_000) });
+    if (!res.ok && res.status === 400) {
+      // Si la API rechaza el campo de programas, se importa el resto (los programas quedan como "no disponibles").
+      url.searchParams.set('fields', SCORECARD_FIELDS);
+      res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(15_000) });
+    }
+    if (!res.ok) log('warn', 'scorecard.request_failed', { status: res.status });
+    return res;
+  } catch {
+    log('warn', 'scorecard.request_failed', { outcome: 'network' });
+    return null;
+  }
+}
+
+const SCORECARD_STATUS: Record<number, string> = {
+  403: 'College Scorecard ha rechazado la clave (COLLEGE_SCORECARD_API_KEY). Revisa que esté bien copiada.',
+  429: 'College Scorecard limita las peticiones por hora. Espera un rato y reanuda.',
+};
+
 export async function importFromScorecard(_prev: FormState, formData: FormData): Promise<FormState> {
   await requireAdmin();
   const key = process.env.COLLEGE_SCORECARD_API_KEY;
-  if (!key) return { error: 'Falta COLLEGE_SCORECARD_API_KEY en las variables de entorno (clave gratuita en api.data.gov/signup).' };
+  if (!key) { warnNotConfigured('scorecard', 'admin.importFromScorecard'); return { error: 'Falta COLLEGE_SCORECARD_API_KEY en las variables de entorno (clave gratuita en api.data.gov/signup).' }; }
   const query = z.string().trim().min(3).max(120).safeParse(formData.get('name'));
   if (!query.success) return { error: 'Escribe el nombre de la universidad.' };
 
@@ -196,13 +222,10 @@ export async function importFromScorecard(_prev: FormState, formData: FormData):
   url.searchParams.set('fields', `${SCORECARD_FIELDS},${SCORECARD_PROGRAMS}`);
   url.searchParams.set('per_page', '5');
 
-  let res = await fetch(url, { cache: 'no-store' });
-  if (!res.ok && res.status === 400) {
-    url.searchParams.set('fields', SCORECARD_FIELDS);
-    res = await fetch(url, { cache: 'no-store' });
-  }
-  if (!res.ok) return { error: `College Scorecard respondió ${res.status}.` };
-  const json = (await res.json()) as { results?: Record<string, unknown>[] };
+  const res = await scorecardFetch(url);
+  if (!res) return { error: 'No hemos podido conectar con College Scorecard. Inténtalo de nuevo en unos minutos.' };
+  if (!res.ok) return { error: SCORECARD_STATUS[res.status] ?? `College Scorecard respondió ${res.status}.` };
+  const json = (await res.json().catch(() => ({}))) as { results?: Record<string, unknown>[] };
   const rows = json.results ?? [];
   if (!rows.length) return { error: 'No hay resultados con ese nombre en College Scorecard.' };
 
@@ -266,7 +289,7 @@ const BULK_PER_PAGE = 100;
 export async function importScorecardBatch(startPage: number): Promise<ScorecardBatchResult> {
   await requireAdmin();
   const key = process.env.COLLEGE_SCORECARD_API_KEY;
-  if (!key) return { ok: false, error: 'Falta COLLEGE_SCORECARD_API_KEY en las variables de entorno de Netlify (clave gratuita en api.data.gov/signup).' };
+  if (!key) { warnNotConfigured('scorecard', 'admin.importScorecardBatch'); return { ok: false, error: 'Falta COLLEGE_SCORECARD_API_KEY en las variables de Cloudflare (clave gratuita en api.data.gov/signup).' }; }
   const page0 = z.number().int().min(0).max(1000).safeParse(startPage);
   if (!page0.success) return { ok: false, error: 'Página no válida.' };
 
@@ -286,14 +309,10 @@ export async function importScorecardBatch(startPage: number): Promise<Scorecard
     url.searchParams.set('per_page', String(BULK_PER_PAGE));
     url.searchParams.set('page', String(page));
 
-    let res = await fetch(url, { cache: 'no-store' });
-    if (!res.ok && res.status === 400) {
-      // Si la API rechaza el campo de programas, se importa el resto (los programas quedan como "no disponibles").
-      url.searchParams.set('fields', SCORECARD_FIELDS);
-      res = await fetch(url, { cache: 'no-store' });
-    }
-    if (!res.ok) return { ok: false, error: `College Scorecard respondió ${res.status} en la página ${page}. Puedes reanudar desde aquí.` };
-    const json = (await res.json()) as { metadata?: { total?: number }; results?: Record<string, unknown>[] };
+    const res = await scorecardFetch(url);
+    if (!res) return { ok: false, error: `No hemos podido conectar con College Scorecard en la página ${page}. Puedes reanudar desde aquí.` };
+    if (!res.ok) return { ok: false, error: `${SCORECARD_STATUS[res.status] ?? `College Scorecard respondió ${res.status}`} (página ${page}). Puedes reanudar desde aquí.` };
+    const json = (await res.json().catch(() => ({}))) as { metadata?: { total?: number }; results?: Record<string, unknown>[] };
     total = json.metadata?.total ?? total;
     const rows = json.results ?? [];
     if (!rows.length) return { ok: true, imported, total, nextPage: null };

@@ -1,0 +1,56 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { integrationFlags, integrationStatus } from './integrations.ts';
+import { resolveSiteUrl } from './env.ts';
+
+const FULL = {
+  NEXT_PUBLIC_SUPABASE_URL: 'https://x.supabase.co', NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_xxxxxxxxxxxx',
+  NEXT_PUBLIC_SITE_URL: 'https://the-gala-alliance.gala-camarena.workers.dev', SUPABASE_SECRET_KEY: 'sb_secret_abcdefghijkl',
+  STRIPE_SECRET_KEY: 'sk_test_abcdefghijkl', STRIPE_WEBHOOK_SECRET: 'whsec_abcdefghijkl', RESEND_API_KEY: 're_abcdefghijkl',
+  EMAIL_FROM: 'The Gala Alliance <hola@galaalliance.com>', ANTHROPIC_API_KEY: 'sk-ant-abcdefghijkl', COLLEGE_SCORECARD_API_KEY: 'abc',
+  NEXT_PUBLIC_TURNSTILE_SITE_KEY: '0x4AAA',
+};
+
+test('servicios · con todo configurado, todas las integraciones en verde', () => {
+  const flags = integrationFlags(FULL);
+  assert.deepEqual(Object.values(flags).every(Boolean), true, JSON.stringify(flags));
+});
+
+test('servicios · el estado nunca contiene valores de las claves (solo nombres de variables)', () => {
+  const dump = JSON.stringify([integrationStatus(FULL), integrationStatus({}), integrationFlags(FULL)]);
+  for (const v of Object.values(FULL)) if (v.length > 6) assert.ok(!dump.includes(v), `fuga de valor: ${v.slice(0, 6)}…`);
+});
+
+test('servicios · staging de hoy: faltan secretos y lo dice con el nombre de la variable', () => {
+  const s = integrationStatus({ NEXT_PUBLIC_SUPABASE_URL: 'https://x.supabase.co', NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'k', EMAIL_FROM: 'The Gala Alliance <onboarding@resend.dev>' });
+  const by = Object.fromEntries(s.map((i) => [i.key, i]));
+  assert.equal(by.supabase.configured, true);
+  for (const k of ['supabaseAdmin', 'stripe', 'stripeWebhook', 'email', 'ai', 'scorecard']) assert.equal(by[k].configured, false, k);
+  assert.deepEqual(by.stripeWebhook.missing, ['STRIPE_WEBHOOK_SECRET', 'SUPABASE_SECRET_KEY']);
+  assert.deepEqual(by.email.missing, ['RESEND_API_KEY']);
+  assert.match(by.email.note ?? '', /solo entrega a la dueña/);
+  assert.deepEqual(by.siteUrl.missing, ['NEXT_PUBLIC_SITE_URL']);
+});
+
+test('servicios · Stripe informa del modo y una URL localhost se marca', () => {
+  const test1 = integrationStatus({ ...FULL, STRIPE_MODE: 'test' }).find((i) => i.key === 'stripe')!;
+  assert.match(test1.note ?? '', /prueba/);
+  const live = integrationStatus({ ...FULL, STRIPE_MODE: 'live' }).find((i) => i.key === 'stripe')!;
+  assert.match(live.note ?? '', /real/);
+  const local = integrationStatus({ ...FULL, NEXT_PUBLIC_SITE_URL: 'http://localhost:3000' }).find((i) => i.key === 'siteUrl')!;
+  assert.equal(local.configured, false);
+  assert.match(local.note ?? '', /localhost/);
+});
+
+test('URL pública: la configurada manda; si falta o es localhost en la web publicada, la de la visita', () => {
+  const prod = 'https://the-gala-alliance.gala-camarena.workers.dev';
+  assert.equal(resolveSiteUrl({ NEXT_PUBLIC_SITE_URL: `${prod}/` }, 'https://otra.example'), prod);
+  assert.equal(resolveSiteUrl({}, prod), prod);
+  assert.equal(resolveSiteUrl({ NEXT_PUBLIC_SITE_URL: 'http://localhost:3000' }, prod), prod);
+  assert.equal(resolveSiteUrl({ NEXT_PUBLIC_SITE_URL: 'http://localhost:3000' }, 'http://localhost:3144'), 'http://localhost:3000');
+  assert.equal(resolveSiteUrl({ SITE_URL: prod }), prod);
+  assert.equal(resolveSiteUrl({}), 'http://localhost:3000');
+  // Un origen raro (con ruta, credenciales o protocolo extraño) se ignora.
+  assert.equal(resolveSiteUrl({}, 'javascript:alert(1)'), 'http://localhost:3000');
+  assert.equal(resolveSiteUrl({}, 'https://evil.example/path'), 'http://localhost:3000');
+});

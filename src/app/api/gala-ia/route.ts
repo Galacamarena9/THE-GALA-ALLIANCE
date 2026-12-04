@@ -6,6 +6,8 @@ import { getSession } from '@/lib/session';
 import { createClient } from '@/lib/supabase/server';
 import { loadCatalog } from '@/lib/data/athlete';
 import { DEFAULT_PREFS, handle, provider, type AiPrefs } from '@/lib/ai/orchestrator';
+import { log } from '@/lib/observability/log';
+import { warnNotConfigured } from '@/lib/integrations';
 
 export const runtime = 'nodejs';
 
@@ -35,6 +37,7 @@ export async function POST(request: NextRequest) {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'auth_required' }, { status: 401 });
 
+  if (!provider.available()) warnNotConfigured('ai', '/api/gala-ia');
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: 'invalid_request' }, { status: 400 });
   if (parsed.data.messages.at(-1)?.role !== 'user') return NextResponse.json({ error: 'invalid_request' }, { status: 400 });
@@ -44,15 +47,24 @@ export async function POST(request: NextRequest) {
   const { data: aiOn } = await supabase.rpc('flag_enabled', { p_key: 'gala_ai' });
   if (aiOn === false) return NextResponse.json({ error: 'Gala IA está en pausa temporalmente. El resto de la plataforma funciona con normalidad.' }, { status: 503 });
   const { data: allowed, error: quotaError } = await supabase.rpc('consume_ai_request');
-  if (quotaError) return NextResponse.json({ error: 'quota_check_failed' }, { status: 500 });
+  if (quotaError) {
+    log('error', 'ai.quota_check_failed', { code: quotaError.code });
+    return NextResponse.json({ error: 'Gala IA no está disponible ahora mismo. Inténtalo en unos minutos.' }, { status: 503 });
+  }
   if (!allowed) return NextResponse.json({ error: 'Has llegado al límite de Gala IA (40 al día, 6 por minuto). Espera un momento.' }, { status: 429 });
 
   if (parsed.data.mode === 'search') {
-    if (!process.env.ANTHROPIC_API_KEY) return NextResponse.json({ error: 'La búsqueda en lenguaje natural no está activada. Usa los filtros.' }, { status: 503 });
+    if (!process.env.ANTHROPIC_API_KEY) {
+      warnNotConfigured('ai', '/api/gala-ia');
+      return NextResponse.json({ error: 'La búsqueda en lenguaje natural no está activada. Usa los filtros.' }, { status: 503 });
+    }
     const client = new Anthropic();
     const catalog = await loadCatalog();
     const positionCodes = catalog.positions.map((p) => `${p.sport_id}:${p.name_es}=${p.id}`).join(', ');
-    const response = await client.messages.create({
+    let response: Anthropic.Message;
+    // Si el proveedor falla (clave inválida, sin saldo, caído), se dice claramente y se ofrecen los filtros: nunca un 500.
+    try {
+    response = await client.messages.create({
       model: MODEL,
       max_tokens: 400,
       system: `Conviertes peticiones de búsqueda de talento deportivo en filtros estructurados. Solo usa valores existentes. Posiciones disponibles (deporte:nombre=id): ${positionCodes}. Deportes: ${catalog.sports.map((s) => s.id).join(', ')}. No infieras datos sensibles (etnia, salud, religión) ni filtres por ellos.`,
@@ -77,9 +89,12 @@ export async function POST(request: NextRequest) {
       ],
       tool_choice: { type: 'tool', name: 'set_filters' },
       messages: [{ role: 'user', content: parsed.data.messages.at(-1)!.content }],
-    }).catch(() => null);
-    // QA: si el proveedor de IA falla (red, clave, límite), respuesta clara en vez de un 500 sin cuerpo.
-    if (!response) return NextResponse.json({ error: 'ai_unavailable' }, { status: 502 });
+    });
+    } catch (e) {
+      const status = typeof (e as { status?: unknown })?.status === 'number' ? (e as { status: number }).status : 0;
+      log('error', 'ai.search_failed', { status });
+      return NextResponse.json({ error: 'La búsqueda en lenguaje natural no responde ahora mismo. Usa los filtros.' }, { status: 503 });
+    }
     const tool = response.content.find((b) => b.type === 'tool_use');
     if (!tool || tool.type !== 'tool_use') return NextResponse.json({ error: 'no_filters' }, { status: 502 });
     const f = tool.input as Record<string, unknown>;

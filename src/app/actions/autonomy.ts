@@ -1,5 +1,8 @@
 'use server';
 
+import { stripeRequest } from '@/lib/billing/stripe';
+import { requestSiteUrl } from '@/lib/site-url';
+import { warnNotConfigured } from '@/lib/integrations';
 import { must, bestEffort } from '@/lib/supabase/must';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -205,10 +208,11 @@ export async function startCheckout(formData: FormData) {
   if (paysThroughFamily(session)) redirect('/app/plan?pago=familia');
   const plan = planByCode(String(formData.get('plan_code') ?? ''));
   const key = process.env.STRIPE_SECRET_KEY;
+  if (!key) warnNotConfigured('stripe', 'autonomy.startCheckout');
   if (!plan || !plan.checkoutCents || !key) redirect('/precios?pago=no_disponible');
   // Contenido digital de entrega inmediata: consentimiento expreso y renuncia informada al desistimiento.
   if (formData.get('withdrawal_waiver') !== 'on') redirect('/precios?pago=consentimiento');
-  const site = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000';
+  const site = await requestSiteUrl();
   const body = new URLSearchParams({
     mode: 'payment',
     'line_items[0][quantity]': '1',
@@ -223,15 +227,11 @@ export async function startCheckout(formData: FormData) {
     cancel_url: `${site}/precios?pago=cancelado`,
     locale: 'es',
   });
-  // Si Stripe no responde (red, clave revocada…), aviso claro en /precios en vez de pantalla de error.
-  const json = await fetch('https://api.stripe.com/v1/checkout/sessions', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/x-www-form-urlencoded' },
-    body,
-    cache: 'no-store',
-  }).then((r) => r.json() as Promise<{ url?: string }>).catch(() => ({} as { url?: string }));
+  // Nunca lanza: si Stripe no responde, la persona vuelve a precios con un aviso (y queda en el log).
+  const res = await stripeRequest<{ url?: string }>('/checkout/sessions', key, { body });
+  if (!res.ok || !res.data.url) redirect('/precios?pago=error');
   await logEvent('plan_requested', { plan: plan.code, channel: 'checkout' });
-  redirect(json.url ?? '/precios?pago=error');
+  redirect(res.data.url);
 }
 
 // ---------------------------------------------------------------- Admin

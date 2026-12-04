@@ -1,5 +1,8 @@
 import 'server-only';
 import { createClient } from '@supabase/supabase-js';
+import { sendViaResend } from '@/lib/email/resend';
+import { log } from '@/lib/observability/log';
+import { warnNotConfigured } from '@/lib/integrations';
 
 export type SendResult = 'sent' | 'not_configured' | 'failed';
 
@@ -14,23 +17,26 @@ export async function sendVerificationEmail(verificationId: string, to: string, 
   const secret = process.env.SUPABASE_SECRET_KEY;
   const resendKey = process.env.RESEND_API_KEY;
   const from = process.env.EMAIL_FROM;
-  if (!url || !secret || !resendKey || !from) return 'not_configured';
+  if (!url || !secret || !resendKey || !from) {
+    warnNotConfigured(!url || !secret ? 'supabaseAdmin' : 'email', 'verification.email');
+    return 'not_configured';
+  }
   try {
     const admin = createClient(url, secret, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data: token, error } = await admin.rpc('email_verification_issue', { p_id: verificationId });
-    if (error || typeof token !== 'string') return 'failed';
+    if (error || typeof token !== 'string') {
+      log('error', 'verification.issue_failed', { code: error?.code ?? 'no_token' });
+      return 'failed';
+    }
     const link = `${siteUrl}/app/verify/email?id=${verificationId}&t=${token}`;
-    const res = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${resendKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        from, to: [to],
-        subject: 'Confirma tu correo institucional · The Gala Alliance',
-        html: `<p>Pulsa para confirmar que este correo es tuyo. El enlace caduca en 30 minutos y solo funciona una vez, con tu sesión iniciada.</p><p><a href="${link}">Confirmar correo</a></p><p>Si no lo has pedido tú, ignora este mensaje.</p>`,
-      }),
+    return await sendViaResend({
+      to, tag: 'verification',
+      subject: 'Confirma tu correo institucional · The Gala Alliance',
+      html: `<p>Pulsa para confirmar que este correo es tuyo. El enlace caduca en 30 minutos y solo funciona una vez, con tu sesión iniciada.</p><p><a href="${link}">Confirmar correo</a></p><p>Si no lo has pedido tú, ignora este mensaje.</p>`,
+      text: `Confirma que este correo es tuyo (caduca en 30 minutos, un solo uso, con tu sesión iniciada): ${link}\n\nSi no lo has pedido tú, ignora este mensaje.`,
     });
-    return res.ok ? 'sent' : 'failed';
   } catch {
+    log('error', 'verification.send_failed', { outcome: 'exception' });
     return 'failed';
   }
 }
