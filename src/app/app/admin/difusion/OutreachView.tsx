@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { ExternalLink, Mail, Send, Trash2 } from 'lucide-react';
-import { Badge, Card, CardTitle, Field, Notice, PageHeader, buttonClass, cx, inputClass } from '@/components/ui';
+import { Badge, Card, CardTitle, Field, Notice, PageHeader, Stat, buttonClass, cx, inputClass } from '@/components/ui';
 import { SubmitButton } from '@/components/SubmitButton';
 import { addOutreachContact, deleteOutreachContact, importOutreachSeed, sendOutreachInvites, setOutreachStatus } from '@/app/actions/outreach';
 import {
@@ -41,15 +41,12 @@ export function OutreachView({ rows, filters, aviso, emailReady, demo = false }:
           <Notice tone="warn">El envío de correo no está configurado en este entorno (faltan RESEND_API_KEY y EMAIL_FROM). Puedes preparar la lista; las invitaciones no saldrán hasta configurarlo.</Notice>
         )}
 
-        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5" aria-label="Resumen de la lista">
+        <dl className="stagger grid grid-cols-2 gap-3 sm:grid-cols-5" aria-label="Resumen de la lista">
           {[
             ['En la lista', counts.total], ['Listas para invitar', counts.ready], ['Esperando respuesta', counts.waiting],
             ['Quieren probarla', counts.interested], ['Ya dentro', counts.inside],
           ].map(([k, v], i) => (
-            <div key={k} className={cx('stat-tile flex flex-col', i === 0 && 'is-hero')}>
-              <dt className="stat-tile-label !mt-0 mb-1.5">{k}</dt>
-              <dd className="stat-tile-value">{v}</dd>
-            </div>
+            <Stat key={k} label={k} value={v} tone={i === 0 ? 'accent' : 'default'} />
           ))}
         </dl>
 

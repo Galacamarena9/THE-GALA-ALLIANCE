@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { requireAdmin } from '@/lib/admin-guard';
 import { createClient } from '@/lib/supabase/server';
-import { Card, CardTitle, Notice, PageHeader } from '@/components/ui';
+import { Card, CardTitle, Notice, PageHeader, Stat } from '@/components/ui';
 
 export const metadata: Metadata = { title: 'Analítica' };
 
@@ -21,15 +21,6 @@ type M = {
   top_events: { event: string; count: number }[];
 };
 
-function Stat({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
-  return (
-    <div className="rounded-2xl border border-line bg-surface p-4">
-      <p className="text-xs uppercase tracking-wide text-faint">{label}</p>
-      <p className="mt-1 font-display text-3xl font-bold text-paper tabular-nums">{value}</p>
-      {hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
-    </div>
-  );
-}
 const pct = (v: number | null) => (v == null ? '—' : `${v} %`);
 const money = (cents: number, cur: string) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: cur, maximumFractionDigits: 0 }).format(cents / 100);
 
@@ -59,7 +50,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
         {[7, 30, 90].map((d) => <Link key={d} href={`/app/admin/analytics?d=${d}`} className={`rounded-full px-4 py-1.5 ${d === days ? 'bg-brass text-ink' : 'text-muted hover:text-paper'}`}>{d} días</Link>)}
       </nav>
 
-      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <dl className="stagger grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Indicadores clave">
         <Stat label="Conexiones cualificadas" value={northStar} hint={def.get('north_star')} />
         <Stat label="Activación de atletas" value={pct(m.athlete_activation.rate)} hint={`${m.athlete_activation.activated} de ${m.athlete_activation.signups} altas (14 días)`} />
         <Stat label="Liquidez" value={pct(m.liquidity.rate)} hint={`${m.liquidity.with_application_14d} de ${m.liquidity.published} oportunidades con candidatura en 14 días`} />
@@ -68,7 +59,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
         <Stat label="Activos 7 días" value={m.active.weekly} hint={`${m.active.athletes_weekly} atletas · ${m.active.organizations_weekly} organizaciones`} />
         <Stat label="Activos 30 días" value={m.active.monthly} />
         <Stat label="Ingresos (Stripe)" value={Object.entries(m.revenue).map(([c, v]) => money(v, c)).join(' · ') || '0'} hint={def.get('revenue')} />
-      </section>
+      </dl>
 
       <div className="mt-5 grid gap-5 xl:grid-cols-2">
         <Card>
