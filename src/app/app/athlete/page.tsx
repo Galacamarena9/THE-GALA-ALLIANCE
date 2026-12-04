@@ -9,12 +9,13 @@ import { roadmapFor } from '@/lib/domain/roadmap';
 import { matchAthleteToOpportunity, OVER_BUDGET_LABEL, TIER_LABEL } from '@/lib/domain/match';
 import { ATHLETE_STATUS_LABEL } from '@/lib/domain/labels';
 import type { ApplicationStatus, Opportunity } from '@/lib/types';
-import { Badge, ButtonLink, Card, CardTitle, EmptyState, Meter, PageHeader, cx } from '@/components/ui';
+import { Badge, ButtonLink, Card, CardTitle, EmptyState, Meter, Notice, PageHeader, cx } from '@/components/ui';
 
 export const metadata: Metadata = { title: 'Mi camino' };
 
 
-export default async function MyPathPage() {
+export default async function MyPathPage({ searchParams }: { searchParams: Promise<{ roster?: string }> }) {
+  const { roster } = await searchParams;
   const session = await requireSession(['athlete']);
   const supabase = await createClient();
   const passport = await loadPassport(session.userId);
