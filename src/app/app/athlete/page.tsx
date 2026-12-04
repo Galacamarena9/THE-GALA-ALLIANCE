@@ -51,7 +51,7 @@ export default async function MyPathPage() {
 
   return (
     <>
-      <PageHeader kicker="Mi camino" title={`Hola, ${session.displayName.split(' ')[0]}`} description="Lo que importa hoy para acercarte a una universidad en EE. UU." />
+      <PageHeader kicker="Mi camino" title={`Hola, ${session.displayName.split(' ')[0]}`} description="Lo que importa hoy para acercarte a una universidad en EE. UU." size="hero" />
 
       <div className="grid gap-5 lg:grid-cols-[1.35fr_1fr]">
         <Card className="paper-grain">

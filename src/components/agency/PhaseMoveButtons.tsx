@@ -14,19 +14,19 @@ export function PhaseMoveButtons({ caseId, stage, athleteName }: { caseId: strin
   const prev = phaseMove(stage, 'prev');
   const next = phaseMove(stage, 'next');
   if (!prev && !next) return null;
-  const btn = 'inline-flex min-h-9 items-center gap-1 rounded-full border border-line px-2.5 text-xs font-semibold text-muted hover:border-brass hover:text-paper focus-visible:outline-2 focus-visible:outline-brass';
+  const btn = 'inline-flex min-h-9 w-full min-w-0 items-center justify-center gap-1 rounded-full border border-line px-2.5 py-1 text-center text-xs font-semibold text-muted hover:border-brass hover:text-paper focus-visible:outline-2 focus-visible:outline-brass';
   return (
-    <div className="mt-2 flex items-center justify-between gap-2" data-testid="case-phase-move">
+    <div className="mt-2 grid grid-cols-2 gap-2" data-testid="case-phase-move">
       {prev ? (
-        <form action={moveCase}>
+        <form action={moveCase} className="min-w-0">
           <input type="hidden" name="id" value={caseId} /><input type="hidden" name="stage" value={prev.stage} />
-          <button className={btn} aria-label={tx(`Mover a ${athleteName} a la fase anterior: ${prev.label}`)}><ChevronLeft className="h-3.5 w-3.5" aria-hidden />{tx(prev.label)}</button>
+          <button className={btn} aria-label={tx(`Mover a ${athleteName} a la fase anterior: ${prev.label}`)}><ChevronLeft className="h-3.5 w-3.5 shrink-0" aria-hidden /><span className="leading-tight">{tx(prev.label)}</span></button>
         </form>
       ) : <span />}
       {next && (
-        <form action={moveCase}>
+        <form action={moveCase} className="col-start-2 min-w-0">
           <input type="hidden" name="id" value={caseId} /><input type="hidden" name="stage" value={next.stage} />
-          <button className={btn} aria-label={tx(`Mover a ${athleteName} a la fase siguiente: ${next.label}`)}>{tx(next.label)}<ChevronRight className="h-3.5 w-3.5" aria-hidden /></button>
+          <button className={btn} aria-label={tx(`Mover a ${athleteName} a la fase siguiente: ${next.label}`)}><span className="leading-tight">{tx(next.label)}</span><ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden /></button>
         </form>
       )}
     </div>

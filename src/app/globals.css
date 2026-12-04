@@ -503,3 +503,29 @@ html { scroll-padding-top: 6rem; }
 .data-table thead th:first-child { border-top-left-radius: 10px; border-bottom-left-radius: 10px; }
 .data-table thead th:last-child { border-top-right-radius: 10px; border-bottom-right-radius: 10px; }
 .data-table :is(th, td):first-child { padding-left: 0.75rem; }
+
+/* =============================================================================
+   App v7 «Estadio» (dic 2026): movimiento sutil, KPIs, tablas de datos y shell.
+   Todo el movimiento se apaga con «reducir movimiento» (regla global de arriba).
+   ============================================================================= */
+@keyframes page-enter { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.page-enter { animation: page-enter 0.32s cubic-bezier(.22,1,.36,1) both; }
+/* Entrada escalonada de rejillas (KPIs, atajos): máx. 8 hijos con retardo, el resto sin esperar. */
+.stagger > * { animation: page-enter 0.36s cubic-bezier(.22,1,.36,1) both; }
+.stagger > :nth-child(2) { animation-delay: 40ms; } .stagger > :nth-child(3) { animation-delay: 80ms; }
+.stagger > :nth-child(4) { animation-delay: 120ms; } .stagger > :nth-child(5) { animation-delay: 160ms; }
+.stagger > :nth-child(6) { animation-delay: 200ms; } .stagger > :nth-child(7) { animation-delay: 240ms; }
+.stagger > :nth-child(8) { animation-delay: 280ms; }
+
+/* Tablas de datos (.data-table, definida arriba): fila resaltada al pasar y cifras alineadas. */
+.data-table tbody tr { transition: background-color 0.15s ease; }
+.data-table tbody tr:hover { background: color-mix(in srgb, var(--color-surface-2) 55%, transparent); }
+.data-table td { font-variant-numeric: tabular-nums; }
+
+/* Shell: la marca cabe en la columna de la barra lateral sin pisar la búsqueda. */
+.app-brand a > span:last-child { font-size: 14px; }
+@media (max-width: 380px) { .app-brand a > span:last-child { font-size: 12.5px; } }
+/* Foco visible y uniforme sobre verde (barra lateral, barra inferior, bandas). */
+:is(.night-scope, .stadium) :focus-visible { outline-color: var(--color-lime); }
+@keyframes drawer-in { from { transform: translateX(-16px); opacity: 0.6; } to { transform: none; opacity: 1; } }
+.drawer-in { animation: drawer-in 0.24s cubic-bezier(.22,1,.36,1) both; }

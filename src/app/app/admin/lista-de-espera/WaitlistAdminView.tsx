@@ -1,4 +1,4 @@
-import { Badge, Card, CardTitle, Notice, PageHeader, buttonClass, cx } from '@/components/ui';
+import { Badge, Card, CardTitle, Notice, PageHeader, Stat, buttonClass, cx } from '@/components/ui';
 import { resendWaitlistConfirmation } from '@/app/actions/waitlist';
 import {
   ATHLETE_BAND_LABEL, EMAIL_STATUS_LABEL, WAITLIST_SPORT_LABEL, WAITLIST_STATUS_LABEL, waitlistCounts,
@@ -20,12 +20,9 @@ export function WaitlistAdminView({ rows, tx, emailReady, aviso, demo = false }:
       <div className="space-y-5">
         {aviso && <Notice tone="brass">{tx(aviso)}</Notice>}
         {!emailReady && <Notice tone="warn">{tx('El envío de correo no está configurado en este entorno (falta la clave del proveedor de correo y el remitente). Los leads quedan pendientes con el email pendiente de configurar; reenvíalos cuando esté listo.')}</Notice>}
-        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label={tx('Resumen de la lista de espera')}>
+        <dl className="stagger grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label={tx('Resumen de la lista de espera')}>
           {([['Confirmados', c.confirmed], ['Pendientes de confirmar', c.pending], ['Email pendiente de enviar', c.emailPending], ['Bajas', c.unsubscribed]] as const).map(([k, v], i) => (
-            <div key={k} className={cx('stat-tile flex flex-col', i === 0 && 'is-hero')}>
-              <dt className="stat-tile-label !mt-0 mb-1.5">{tx(k)}</dt>
-              <dd className="stat-tile-value" data-count={k}>{v}</dd>
-            </div>
+            <Stat key={k} label={tx(k)} value={v} tone={i === 0 ? 'accent' : 'default'} valueAttrs={{ 'data-count': k }} />
           ))}
         </dl>
         <Card>
