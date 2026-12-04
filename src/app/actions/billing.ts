@@ -1,6 +1,5 @@
 'use server';
 
-import { must } from '@/lib/supabase/must';
 import { redirect } from 'next/navigation';
 import { createClient as createServiceClient } from '@supabase/supabase-js';
 import { z } from 'zod';
@@ -19,8 +18,13 @@ async function stripe(path: string, key: string, body: URLSearchParams, idempote
   const headers: Record<string, string> = { Authorization: `Bearer ${key}`, 'Content-Type': 'application/x-www-form-urlencoded' };
   // Reintentos seguros: si la misma creación se repite, Stripe devuelve el mismo objeto en vez de duplicarlo.
   if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
-  const res = await fetch(`${STRIPE}${path}`, { method: 'POST', headers, body, cache: 'no-store' });
-  return (await res.json()) as { id?: string; url?: string; error?: { message: string } };
+  // Un fallo de red o una respuesta no JSON vuelve como error: la acción redirige con aviso, nunca pantalla de error.
+  try {
+    const res = await fetch(`${STRIPE}${path}`, { method: 'POST', headers, body, cache: 'no-store' });
+    return (await res.json()) as { id?: string; url?: string; error?: { message: string } };
+  } catch {
+    return { error: { message: 'stripe_unreachable' } };
+  }
 }
 
 interface CatalogPlan { code: string; name: string; stripe_price_id: string | null; price_cents: number | null; currency: string | null; billing_interval: string }
@@ -49,8 +53,8 @@ async function ensureCustomer(orgId: string, key: string): Promise<string | null
   const customer = await stripe('/customers', key, new URLSearchParams({ name: (org?.name as string) ?? 'Organización', 'metadata[billing_account_id]': String(accountId), 'metadata[organization_id]': orgId }), `customer-${accountId}`);
   if (!customer.id) return null;
   const admin = createServiceClient(url, secret, { auth: { persistSession: false, autoRefreshToken: false } });
-  must(await admin.rpc('billing_set_customer', { p_account: accountId, p_customer: customer.id }), 'rpc.billing_set_customer');
-  return customer.id;
+  const { error: setErr } = await admin.rpc('billing_set_customer', { p_account: accountId, p_customer: customer.id });
+  return setErr ? null : customer.id;
 }
 
 /** Días de prueba que quedan para el checkout de una agencia: 0 si la prueba ya acabó o si ya tuvo una suscripción. */

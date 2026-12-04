@@ -205,7 +205,7 @@ export async function startCheckout(formData: FormData) {
   if (paysThroughFamily(session)) redirect('/app/plan?pago=familia');
   const plan = planByCode(String(formData.get('plan_code') ?? ''));
   const key = process.env.STRIPE_SECRET_KEY;
-  if (!plan || !plan.checkoutCents || !key) redirect('/precios');
+  if (!plan || !plan.checkoutCents || !key) redirect('/precios?pago=no_disponible');
   // Contenido digital de entrega inmediata: consentimiento expreso y renuncia informada al desistimiento.
   if (formData.get('withdrawal_waiver') !== 'on') redirect('/precios?pago=consentimiento');
   const site = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000';
@@ -223,13 +223,13 @@ export async function startCheckout(formData: FormData) {
     cancel_url: `${site}/precios?pago=cancelado`,
     locale: 'es',
   });
-  const res = await fetch('https://api.stripe.com/v1/checkout/sessions', {
+  // Si Stripe no responde (red, clave revocada…), aviso claro en /precios en vez de pantalla de error.
+  const json = await fetch('https://api.stripe.com/v1/checkout/sessions', {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/x-www-form-urlencoded' },
     body,
     cache: 'no-store',
-  });
-  const json = (await res.json()) as { url?: string };
+  }).then((r) => r.json() as Promise<{ url?: string }>).catch(() => ({} as { url?: string }));
   await logEvent('plan_requested', { plan: plan.code, channel: 'checkout' });
   redirect(json.url ?? '/precios?pago=error');
 }

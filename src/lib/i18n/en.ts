@@ -1,5 +1,20 @@
 /** Diccionario castellano → inglés de la interfaz (fase 4b: recruiting). Se completa por pantallas. */
 export const EN: Record<string, string> = {
+  // — QA total: avisos de vuelta del pago en /precios —
+  "Sin conexión. Revisa tu red e inténtalo de nuevo.": "No connection. Check your network and try again.",
+  "La búsqueda en lenguaje natural no está activada. Usa los filtros.": "Natural-language search isn't switched on. Use the filters.",
+  "Tu sesión ha caducado. Vuelve a entrar para usar Gala IA.": "Your session has expired. Sign in again to use Gala AI.",
+  "No hemos entendido la petición. Escríbela de otra forma.": "We didn't understand the request. Try wording it differently.",
+  "Gala IA no está disponible ahora mismo. Inténtalo en unos minutos.": "Gala AI isn't available right now. Try again in a few minutes.",
+  "No hemos podido convertir tu búsqueda en filtros. Usa los filtros de abajo.": "We couldn't turn your search into filters. Use the filters below.",
+  "Has llegado al límite de Gala IA (40 al día, 6 por minuto). Espera un momento.": "You've reached the Gala AI limit (40 a day, 6 a minute). Wait a moment.",
+  "Tu cuenta se ha eliminado. Gracias por haber estado aquí.": "Your account has been deleted. Thank you for being here.",
+  "Añadido 1 atleta desde tus listas.": "Added 1 athlete from your lists.",
+  "No había atletas nuevos que añadir desde tus listas.": "There were no new athletes to add from your lists.",
+  "Has cancelado el pago. No se ha cobrado nada.": "You cancelled the payment. Nothing has been charged.",
+  "Para pagar, marca la casilla de acceso inmediato y vuelve a intentarlo.": "To pay, tick the immediate access box and try again.",
+  "El pago online aún no está disponible para este plan. Puedes enviar una solicitud y te escribimos; no se cobra nada.": "Online payment isn't available for this plan yet. You can send a request and we'll write to you; nothing is charged.",
+  "No hemos podido abrir el pago. No se ha cobrado nada; inténtalo de nuevo en unos minutos.": "We couldn't open the payment. Nothing has been charged; try again in a few minutes.",
   // — §9 Ayuda y soporte (feat/support-moderation) —
   "Asunto": "Subject",
   "Ayuda": "Help",
@@ -2777,6 +2792,7 @@ export const EN_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Con tu (Opportunity Passport)$/, (m) => `With your ${m[1]}`],
   [/^Total (\d+) años$/, (m) => `Total ${m[1]} ${pl(m[1], 'year', 'years')}`],
   [/^Pregunta (\d+) de (\d+)$/, (m) => `Question ${m[1]} of ${m[2]}`],
+  [/^Añadidos (\d+) atletas desde tus listas\.$/, (m) => `Added ${m[1]} ${pl(m[1], 'athlete', 'athletes')} from your lists.`],
   [/^Compartido hasta (.+)$/, (m) => `Shared until ${m[1]}`],
   [/^El % es compatibilidad con los criterios de «(.+)», no una valoración del talento\. Los datos que el atleta no comparte no penalizan: bajan la confianza\.$/, (m) => `The % is compatibility with the criteria of “${m[1]}”, not an assessment of talent. Data the athlete doesn't share isn't penalized: it lowers the confidence.`],
   [/^(\d+) años$/, (m) => `${m[1]} ${pl(m[1], 'year', 'years')}`],

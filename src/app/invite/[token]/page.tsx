@@ -5,6 +5,7 @@ import { SubmitButton } from '@/components/SubmitButton';
 import { createClient } from '@/lib/supabase/server';
 import { getSession } from '@/lib/session';
 import { acceptFamilyInvitation } from '@/app/actions/family';
+import { InvalidLink } from '@/components/InvalidLink';
 
 export const metadata: Metadata = { title: 'Invitación familiar', robots: { index: false } };
 
@@ -29,7 +30,7 @@ export default async function InvitePage({ params, searchParams }: { params: Pro
         <Card>
           <p className="text-[13px] font-semibold text-brass">Invitación familiar</p>
           {!validFormat ? (
-            <Notice tone="danger">Este enlace no es válido.</Notice>
+            <InvalidLink>Este enlace no es válido.</InvalidLink>
           ) : !session ? (
             <>
               <h1 className="mt-2 text-2xl text-paper">Te han invitado a vincular vuestras cuentas</h1>
@@ -40,7 +41,7 @@ export default async function InvitePage({ params, searchParams }: { params: Pro
               </div>
             </>
           ) : !preview?.valid ? (
-            <Notice tone="warn">Esta invitación ha caducado, ya se usó o fue cancelada. Pide un enlace nuevo.</Notice>
+            <InvalidLink tone="warn">Esta invitación ha caducado, ya se usó o fue cancelada. Pide un enlace nuevo.</InvalidLink>
           ) : !session.roles.includes(preview.expects_role as 'athlete' | 'parent') ? (
             <Notice tone="warn">
               Esta invitación es para una cuenta de {preview.expects_role === 'athlete' ? 'atleta' : 'familia'}. Entra con la cuenta adecuada.

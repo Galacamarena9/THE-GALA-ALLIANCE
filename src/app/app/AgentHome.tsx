@@ -74,7 +74,7 @@ export function AgentHomeView({ displayName, data, today = new Date().toISOStrin
       )}
 
       {/* Escritorio: resumen arriba. Móvil: Hoy → Mis atletas → Mensajes → Pipeline, y el resumen al final. */}
-      <SummaryStrip s={data.summary} className="order-last sm:order-none" />
+      <SummaryStrip s={data.summary} className="order-last sm:order-none" deadlinesHref={noAthletes ? '/app/pipeline' : '#hoy'} />
 
       {noAthletes ? (
         <ImportFirst pendingProposals={data.pendingProposals} />

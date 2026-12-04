@@ -1,5 +1,6 @@
 'use client';
 
+import { aiErrorText } from '@/components/ai-errors';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Icon } from '@/components/Icon';
@@ -21,12 +22,12 @@ export function AiSearchBar() {
     setNote(null);
     try {
       const res = await fetch('/api/gala-ia', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'search', messages: [{ role: 'user', content: q.slice(0, 500) }] }) });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error ?? tx('No se ha podido interpretar la búsqueda.'));
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.url) throw new Error(aiErrorText(json.error, 'No se ha podido interpretar la búsqueda.'));
       setNote(json.explanation);
       router.push(json.url);
     } catch (err) {
-      setNote(err instanceof Error ? err.message : 'Error');
+      setNote(err instanceof TypeError ? 'Sin conexión. Revisa tu red e inténtalo de nuevo.' : err instanceof Error ? err.message : 'No se ha podido interpretar la búsqueda.');
     } finally {
       setBusy(false);
     }

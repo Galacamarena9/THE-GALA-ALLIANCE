@@ -89,8 +89,10 @@ function agentPrices(name: string) {
   return { list: Number.isFinite(list) ? list : null, founder: Number.isFinite(founder) ? founder : null };
 }
 
-export default async function Home() {
+export default async function Home({ searchParams }: { searchParams: Promise<{ cuenta?: string }> }) {
   const tx = await getT();
+  // QA: confirmación visible tras borrar la cuenta (antes se volvía a la portada sin aviso).
+  const deleted = (await searchParams).cuenta === 'eliminada';
   const solo = agentPrices('Agente');
   const team = agentPrices('Agencia');
   return (
@@ -103,6 +105,7 @@ export default async function Home() {
         <PublicHeader locale={tx.locale} />
 
         <main id="main-content">
+          {deleted && <p role="status" className="bg-night px-5 py-3 text-center text-sm font-semibold text-lime">{tx('Tu cuenta se ha eliminado. Gracias por haber estado aquí.')}</p>}
           {/* 0 · Barra en vivo (v6 «Estadio») */}
           <div className="bg-night text-[13px] font-bold">
             <div className="mx-auto flex max-w-7xl items-center gap-8 overflow-hidden whitespace-nowrap px-5 py-2.5 sm:px-8">

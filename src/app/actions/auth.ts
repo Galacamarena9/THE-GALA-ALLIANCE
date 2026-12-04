@@ -140,5 +140,5 @@ export async function updatePassword(_prev: FormState, formData: FormData): Prom
   const { error } = await supabase.auth.updateUser({ password });
   if (error) return { error: 'No se pudo guardar. Prueba otra contraseña o pide un enlace nuevo.' };
   await supabase.auth.signOut({ scope: 'others' });
-  redirect('/app?password=updated');
+  redirect('/app/settings?password=updated');
 }

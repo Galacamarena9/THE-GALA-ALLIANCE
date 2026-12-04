@@ -77,7 +77,9 @@ export async function POST(request: NextRequest) {
       ],
       tool_choice: { type: 'tool', name: 'set_filters' },
       messages: [{ role: 'user', content: parsed.data.messages.at(-1)!.content }],
-    });
+    }).catch(() => null);
+    // QA: si el proveedor de IA falla (red, clave, límite), respuesta clara en vez de un 500 sin cuerpo.
+    if (!response) return NextResponse.json({ error: 'ai_unavailable' }, { status: 502 });
     const tool = response.content.find((b) => b.type === 'tool_use');
     if (!tool || tool.type !== 'tool_use') return NextResponse.json({ error: 'no_filters' }, { status: 502 });
     const f = tool.input as Record<string, unknown>;
