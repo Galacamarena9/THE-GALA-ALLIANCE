@@ -5,7 +5,6 @@ import { ButtonLink } from '@/components/ui';
 import { MobileMenu } from '@/components/PublicMobileMenu';
 import { AUDIENCES, type FooterAudience } from '@/content/audiences';
 import { BRAND } from '@/content/brand';
-import { ScrollSolid } from '@/components/landing/elite/Motion';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { makeT } from '@/lib/i18n/t';
 import type { Locale } from '@/lib/i18n/locale';
@@ -19,17 +18,14 @@ const NAV = [
   { href: '/seguridad', label: 'Seguridad' },
 ];
 
-/**
- * Cabecera pública fija. Con `overlay` (portada) empieza transparente sobre la foto y se vuelve sólida al hacer scroll;
- * en el resto de páginas es sólida desde el principio y deja su hueco.
- */
+/** Cabecera pública fija y sólida que deja su hueco. Sin JavaScript (antes cargaba `motion` en todas las páginas públicas). */
 /** `locale` solo en páginas traducidas (portada y precios); en el resto la cabecera sigue en castellano y sin selector. */
-export function PublicHeader({ overlay = false, locale }: { overlay?: boolean; locale?: Locale }) {
+export function PublicHeader({ locale }: { locale?: Locale }) {
   const tx = makeT(locale ?? 'es');
   const solid = 'border-b border-line/70 bg-ink/90 backdrop-blur-xl';
   return (
     <>
-      <ScrollSolid className={`fixed inset-x-0 top-0 z-50 transition-[background-color,border-color] duration-500 ${overlay ? 'border-b border-transparent' : solid}`} solidClass={solid}>
+      <header className={`fixed inset-x-0 top-0 z-50 ${solid}`}>
         <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-[100] focus:rounded-md focus:bg-brass focus:px-4 focus:py-2 focus:text-sm focus:text-ink">
           {tx('Saltar al contenido')}
         </a>
@@ -74,8 +70,8 @@ export function PublicHeader({ overlay = false, locale }: { overlay?: boolean; l
           {locale && <LanguageSwitcher current={locale} />}
           <MobileMenu items={[...NAV.map((n) => ({ ...n, label: tx(n.label) })), { href: '/inversores', label: tx('Inversores') }, ...AUDIENCES.map((a) => ({ href: `/para/${a.slug}`, label: locale === 'en' ? `For ${tx(a.nav).toLowerCase()}` : `Para ${a.nav.toLowerCase()}` }))]} />
         </div>
-      </ScrollSolid>
-      {overlay ? null : <div className="h-16" aria-hidden />}
+      </header>
+      <div className="h-16" aria-hidden />
     </>
   );
 }
