@@ -1,5 +1,6 @@
 'use client';
 
+import { aiErrorText } from '@/components/ai-errors';
 import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -139,7 +140,7 @@ export function AskGala({ compact = false, initialQuestion = '', context = 'defa
       });
       if (!res.ok || !res.body) {
         const j = await res.json().catch(() => ({}));
-        throw new Error(j.error ?? 'No se ha podido responder.');
+        throw new Error(aiErrorText(j.error, 'No se ha podido responder.'));
       }
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
@@ -170,7 +171,7 @@ export function AskGala({ compact = false, initialQuestion = '', context = 'defa
         a = { ...a, status: undefined, error: 'Respuesta detenida: puede estar incompleta.' };
         paint();
       } else {
-        setError(e instanceof Error ? e.message : 'Error');
+        setError(e instanceof TypeError ? 'Sin conexión. Revisa tu red e inténtalo de nuevo.' : e instanceof Error ? e.message : 'No se ha podido responder.');
         setMessages(history.slice(0, -1));
         setInput(q);
       }

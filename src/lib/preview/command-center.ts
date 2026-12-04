@@ -19,7 +19,7 @@ const readiness = computeReadiness({
 const in7 = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
 const input: DashboardInput = {
   readiness, unseenMatches: 2, savedUniversities: 2, savedOpportunities: 1, applications: [], offers: [],
-  officialDeadlines: [{ id: 'o1', title: 'Beca deportiva demo', date: in7, href: '#' }], highMatchOpportunities: 1, isMinor: false, seeksUSCollege: true,
+  officialDeadlines: [{ id: 'o1', title: 'Beca deportiva demo', date: in7, href: '/app/opportunities' }], highMatchOpportunities: 1, isMinor: false, seeksUSCollege: true,
 };
 
 export const previewCommandCenter = {
@@ -29,7 +29,7 @@ export const previewCommandCenter = {
     matches: { ok: true, data: { unseen: scored, unseenCount: 2, top: scored, directoryEmpty: false } },
     opportunities: { ok: true, data: [{ opp: { id: 'o1', title: 'Beca deportiva demo', org_name: 'Organización Ficticia', deadline: in7 }, m: scored[0].m, saved: true }] },
     shortlist: { ok: true, data: { items: [{ target_id: 'i1', name: 'Universidad Ficticia del Norte', m: scored[0].m }], total: 2, withActive: 1 } },
-    deadlines: { ok: true, data: [{ id: 'o1', title: 'Beca deportiva demo', date: in7, href: '#', kind: 'official', label: 'Plazo oficial' }] },
+    deadlines: { ok: true, data: [{ id: 'o1', title: 'Beca deportiva demo', date: in7, href: '/app/opportunities', kind: 'official', label: 'Plazo oficial' }] },
     changes: [], views: { total: 4, uniqueMembers: 2, universities: 1, clubs: 1, organizations: ['Organización Ficticia'] }, linkViews: 3,
     activity: { ok: true, data: [] }, applications: [], offers: [],
   },

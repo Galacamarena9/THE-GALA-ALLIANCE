@@ -7,6 +7,7 @@ import { getSession } from '@/lib/session';
 import { acceptRosterInvite } from '@/app/actions/autonomy';
 import { ORG_TYPE_LABEL } from '@/lib/domain/labels';
 import type { OrgType } from '@/lib/types';
+import { InvalidLink } from '@/components/InvalidLink';
 
 export const metadata: Metadata = { title: 'Unirte al roster', robots: { index: false } };
 
@@ -31,9 +32,9 @@ export default async function RosterInvitePage({ params, searchParams }: { param
         <Card>
           <p className="text-[13px] font-semibold text-brass">Roster de club</p>
           {!validFormat || !preview ? (
-            <Notice tone="danger">Este enlace no es válido.</Notice>
+            <InvalidLink>Este enlace no es válido.</InvalidLink>
           ) : !preview.valid ? (
-            <Notice tone="warn">Este enlace ha caducado o se ha desactivado. Pide uno nuevo a tu club.</Notice>
+            <InvalidLink tone="warn">Este enlace ha caducado o se ha desactivado. Pide uno nuevo a tu club.</InvalidLink>
           ) : (
             <>
               <h1 className="mt-2 text-2xl text-paper">{preview.organization_name} te invita a su roster {preview.season}</h1>

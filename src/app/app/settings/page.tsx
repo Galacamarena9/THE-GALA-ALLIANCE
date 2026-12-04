@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { requireSession } from '@/lib/session';
 import { createClient } from '@/lib/supabase/server';
 import { siteUrl } from '@/lib/env';
-import { Badge, Card, CardTitle, PageHeader, buttonClass } from '@/components/ui';
+import { Badge, Card, CardTitle, Notice, PageHeader, buttonClass } from '@/components/ui';
 import { InviteLink } from '@/components/InviteLink';
 import { restrictFamilyLink, revokeFamilyLink, reviewFamilyLink, updateFamilyPermissions } from '@/app/actions/family';
 import { guardianReview } from '@/lib/domain/family';
@@ -25,9 +25,9 @@ function todayIso() {
   return new Date().toISOString().slice(0, 10);
 }
 
-export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ mfa?: string; familia?: string }> }) {
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ mfa?: string; familia?: string; password?: string }> }) {
   const session = await requireSession();
-  const { mfa, familia } = await searchParams;
+  const { mfa, familia, password } = await searchParams;
   const tx = await getT();
   const supabase = await createClient();
   const isAthlete = session.roles.includes('athlete');
@@ -53,6 +53,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   return (
     <>
       <PageHeader kicker="Privacidad" title="Tus datos, tus decisiones" description="Controla quién te ve, descarga tus datos y ejerce tus derechos en cualquier momento." />
+      {password === 'updated' && <div className="mb-5"><Notice tone="ok">Contraseña actualizada. Hemos cerrado tu sesión en los demás dispositivos.</Notice></div>}
 
       <div className="space-y-5">
         <Card>

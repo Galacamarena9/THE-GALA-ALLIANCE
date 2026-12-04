@@ -193,7 +193,7 @@ export default async function PreviewPage({ params, searchParams }: { params: Pr
           return (
             <DiscoveryView roster={roster} sports={sports} athlete={roster[0]} state="ok" demo cards={cards} hiddenIneligible={all.length - cards.length}
               filters={{ sport: 'basketball', ...(eligibleOnly ? { eligible: true as const } : {}) }} activeSearchId="00000000-0000-4000-8000-00000000c001"
-              searches={[{ id: '00000000-0000-4000-8000-00000000c001', label: 'NCAA con beca', href: '#', newCount: cards.filter((c) => c.isNew).length }]} />
+              searches={[{ id: '00000000-0000-4000-8000-00000000c001', label: 'NCAA con beca', href: '/app/opportunities/discover', newCount: cards.filter((c) => c.isNew).length }]} />
           );
         })()}
         {(screen === 'guardian-verify' || screen === 'guardian-pending') && (
@@ -277,7 +277,7 @@ export default async function PreviewPage({ params, searchParams }: { params: Pr
               locale={locale}
               firstName={screen === 'athlete-home' ? 'Lucía' : 'Marta'}
               status={tx('2 pasos por completar')}
-              next={{ label: screen === 'athlete-home' ? tx('Apúntate a tu primera beca') : tx('Explora el escaparate de atletas'), href: '#' }}
+              next={{ label: screen === 'athlete-home' ? tx('Apúntate a tu primera beca') : tx('Explora el escaparate de atletas'), href: screen === 'athlete-home' ? '/app/opportunities' : '/app/discover' }}
               stats={screen === 'athlete-home' ? [{ label: tx('Passport listo'), value: 82, suffix: '%' }, { label: tx('Primeros pasos'), value: 3, note: tx('de 5') }, { label: tx('Avisos sin leer'), value: 2 }] : [{ label: tx('Primeros pasos'), value: 2, note: tx('de 4') }, { label: tx('Avisos sin leer'), value: 1 }]}
             />
             <ShortcutTiles items={ROLE_SHORTCUTS[screen === 'athlete-home' ? 'athlete' : 'coach']!} locale={locale} />
@@ -323,7 +323,7 @@ export default async function PreviewPage({ params, searchParams }: { params: Pr
         {screen === 'opportunity' && <PublicOpportunityView o={locale === 'en' ? demoPublicOppEn : demoPublicOpp} sport={tx('Baloncesto')} positions={[tx('Base'), tx('Escolta')]} locale={locale} />}
         {screen === 'match' && (
           <div className="grid gap-5 md:grid-cols-2">
-            {[demoFull, demoThin].map((m, i) => <section key={i} className="rounded-[var(--radius-card)] border border-line bg-surface p-6"><MatchBreakdown match={m} editHref="#" /></section>)}
+            {[demoFull, demoThin].map((m, i) => <section key={i} className="rounded-[var(--radius-card)] border border-line bg-surface p-6"><MatchBreakdown match={m} /></section>)}
           </div>
         )}
         {screen.startsWith('admin-global') && await (async () => {

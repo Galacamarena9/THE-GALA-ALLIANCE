@@ -204,5 +204,5 @@ export async function updatePassword(_prev: FormState, formData: FormData): Prom
   if (error?.code === 'same_password') return { error: 'La contraseña nueva tiene que ser distinta de la anterior.' };
   if (error) return { error: 'No se pudo guardar. Prueba otra contraseña o pide un enlace nuevo.' };
   await supabase.auth.signOut({ scope: 'others' });
-  redirect('/app?password=updated');
+  redirect('/app/settings?password=updated');
 }

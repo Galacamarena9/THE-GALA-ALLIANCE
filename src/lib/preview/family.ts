@@ -12,8 +12,8 @@ export const previewFamilyToday = '2026-11-20';
 export const previewFamilyChild: FamilyChildHome = {
   approvals: [{ kind: 'document', athleteName: 'Lucía', what: 'Universidad Ficticia del Norte pide el expediente académico', href: '/app/requests' }],
   deadlines: [
-    { date: '2026-11-25', label: 'Plazo: Beca de baloncesto 2027', athleteName: 'Lucía', kind: 'official', href: '#' },
-    { date: '2026-12-05', label: 'Revisión financiera en familia', athleteName: 'Lucía', kind: 'personal', href: '#' },
+    { date: '2026-11-25', label: 'Plazo: Beca de baloncesto 2027', athleteName: 'Lucía', kind: 'official', href: '/app/family' },
+    { date: '2026-12-05', label: 'Revisión financiera en familia', athleteName: 'Lucía', kind: 'personal', href: '/app/family' },
   ],
   offers: [],
   process: { saved: 7, applications: 2, offers: 0 },

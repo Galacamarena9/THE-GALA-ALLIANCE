@@ -6,7 +6,7 @@ import { requireSession } from '@/lib/session';
 import { createClient } from '@/lib/supabase/server';
 import { loadCatalog } from '@/lib/data/athlete';
 import { currentRecruitOrg, loadMembers } from '@/lib/data/recruit';
-import { Badge, Card, EmptyState, PageHeader, buttonClass } from '@/components/ui';
+import { Badge, Card, EmptyState, Notice, PageHeader, buttonClass } from '@/components/ui';
 import { RecruitShell } from '@/components/recruit/RecruitShell';
 import { OrgNoteForm } from '@/components/recruit/RecruitForms';
 import { AssignSheet, PromoteSheet } from '@/components/recruit/ShortlistActions';
@@ -17,7 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getT())('Shortlist') };
 }
 
-export default async function ShortlistDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
+export default async function ShortlistDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; imported?: string }> }) {
   const tx = await getT();
   const session = await requireSession();
   const [{ id }, sp] = await Promise.all([params, searchParams]);
@@ -58,6 +58,9 @@ export default async function ShortlistDetail({ params, searchParams }: { params
           <Link href={`/app/recruit/compare?ids=${ids.slice(0, 3).join(',')}`} className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm font-semibold text-paper">{tx('Comparar')}</Link>
           {org.caps.has('export') && <a href={`/api/recruit/export?list=${id}`} className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm font-semibold text-paper">{tx('Exportar CSV')}</a>}
         </span> : undefined} />
+      {sp.imported != null && /^\d+$/.test(sp.imported) && (
+        <div className="mb-5"><Notice tone={sp.imported === '0' ? 'neutral' : 'ok'}>{sp.imported === '0' ? tx('No había atletas nuevos que añadir desde tus listas.') : sp.imported === '1' ? tx('Añadido 1 atleta desde tus listas.') : tx(`Añadidos ${sp.imported} atletas desde tus listas.`)}</Notice></div>
+      )}
       <RecruitShell org={org} orgs={orgs} active="/app/recruit/shortlists">
         <nav aria-label={tx('Filtrar atletas')} className="flex gap-2 text-xs">
           {[['all', tx('Todos')], ['to_review', tx('Por revisar')], ['reviewed', tx('Revisados')], ['active', tx('En recruiting')]].map(([k, l]) => (
