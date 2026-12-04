@@ -1,30 +1,19 @@
 import { must, bestEffort } from '@/lib/supabase/must';
-import { createHmac, timingSafeEqual } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { planByCode } from '@/content/plans';
 import { log } from '@/lib/observability/log';
+import { stripeRequest, verifyStripeSignature } from '@/lib/billing/stripe';
+import { warnNotConfigured } from '@/lib/integrations';
 
 /**
  * Webhook de Stripe: concede el plan automáticamente al confirmarse el pago y lo retira si se reembolsa.
  * Única pieza del servidor que usa la clave secreta de Supabase (SUPABASE_SECRET_KEY): nunca llega al navegador.
- * Idempotente: la referencia (id de la sesión de pago) es única por origen, así que un reintento de Stripe no duplica.
+ * Idempotente: la referencia (id de la sesión de pago) es única por origen, así que un reintento de Stripe no duplica
+ * ni el plan ni los avisos; los eventos de suscripción los deduplica billing_apply_event por id de evento.
+ * Sin configurar responde 503 (Stripe reintenta durante 3 días) y deja un aviso en los logs.
  */
 export const runtime = 'nodejs';
-
-const TOLERANCE_SECONDS = 300;
-
-function verifySignature(payload: string, header: string | null, secret: string) {
-  if (!header) return false;
-  const parts = Object.fromEntries(header.split(',').map((kv) => kv.split('=') as [string, string]));
-  const t = Number(parts.t);
-  const v1 = header.split(',').filter((kv) => kv.startsWith('v1=')).map((kv) => kv.slice(3));
-  if (!t || !v1.length || Math.abs(Date.now() / 1000 - t) > TOLERANCE_SECONDS) return false;
-  const expected = createHmac('sha256', secret).update(`${t}.${payload}`).digest();
-  return v1.some((sig) => {
-    const got = Buffer.from(sig, 'hex');
-    return got.length === expected.length && timingSafeEqual(got, expected);
-  });
-}
+export const dynamic = 'force-dynamic';
 
 interface StripeEvent {
   id: string;
@@ -45,12 +34,24 @@ export async function POST(req: Request) {
   const secret = process.env.STRIPE_WEBHOOK_SECRET;
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SECRET_KEY;
-  if (!secret || !url || !serviceKey) return new Response('not configured', { status: 503 });
+  if (!secret || !url || !serviceKey) {
+    warnNotConfigured('stripeWebhook', '/api/stripe/webhook');
+    return new Response('not configured', { status: 503 });
+  }
 
   const payload = await req.text();
-  if (!verifySignature(payload, req.headers.get('stripe-signature'), secret)) return new Response('bad signature', { status: 400 });
+  if (!verifyStripeSignature(payload, req.headers.get('stripe-signature'), secret)) {
+    log('warn', 'stripe_webhook_bad_signature', { route: '/api/stripe/webhook' });
+    return new Response('bad signature', { status: 400 });
+  }
 
-  const event = JSON.parse(payload) as StripeEvent;
+  let event: StripeEvent;
+  try {
+    event = JSON.parse(payload) as StripeEvent;
+    if (!event?.type || !event.data?.object) throw new Error('shape');
+  } catch {
+    return new Response('bad payload', { status: 400 });
+  }
   // Launch Suite G6: un entorno solo acepta eventos de su modo (test en staging, live en producción).
   const live = process.env.STRIPE_MODE === 'live';
   if (Boolean(event.livemode) !== live) {
@@ -80,8 +81,13 @@ export async function POST(req: Request) {
     const { data: links } = await db.from('parent_athlete_links').select('athlete_id').eq('parent_id', userId).eq('status', 'approved');
     const users = [userId, ...(links ?? []).map((l) => l.athlete_id as string)];
     const rows = users.map((u) => ({ user_id: u, plan_code: plan.code, source: 'stripe', reference: u === userId ? s.id : `${s.id}:${u}` }));
-    const { error } = await db.from('entitlements').upsert(rows, { onConflict: 'source,reference', ignoreDuplicates: true });
-    if (error) return new Response('db error', { status: 500 }); // Stripe reintentará.
+    const { data: inserted, error } = await db.from('entitlements').upsert(rows, { onConflict: 'source,reference', ignoreDuplicates: true }).select('user_id');
+    if (error) {
+      log('error', 'stripe_webhook_failed', { type: event.type, code: error.code });
+      return new Response('db error', { status: 500 }); // Stripe reintentará.
+    }
+    // Reintento de un evento ya aplicado: nada nuevo que avisar ni auditar.
+    if (!inserted?.length) return Response.json({ granted: 0, duplicate: true });
     bestEffort(await db.from('audit_logs').insert({ actor_id: null, action: 'entitlement.granted', entity: 'entitlements', details: { plan: plan.code, checkout: s.id, users: users.length } }), 'audit_logs.insert');
     bestEffort(await db.from('notifications').insert(users.map((u) => ({ user_id: u, kind: 'system', title: `Plan ${plan.name} activado`, body: 'Ya tienes acceso a todo lo incluido. Empieza en Mi plan.', link: '/app/plan' }))), 'notifications.insert');
     return Response.json({ granted: users.length });
@@ -92,12 +98,13 @@ export async function POST(req: Request) {
     if (!c.refunded || !c.payment_intent) return Response.json({ ignored: true });
     // Buscamos la sesión de pago asociada para retirar el plan concedido con esa referencia.
     const key = process.env.STRIPE_SECRET_KEY;
-    if (!key) return Response.json({ ignored: true });
-    const res = await fetch(`https://api.stripe.com/v1/checkout/sessions?payment_intent=${encodeURIComponent(c.payment_intent)}&limit=1`, {
-      headers: { Authorization: `Bearer ${key}` }, cache: 'no-store',
-    });
-    const list = (await res.json()) as { data?: { id: string }[] };
-    const sessionId = list.data?.[0]?.id;
+    if (!key) {
+      warnNotConfigured('stripe', '/api/stripe/webhook');
+      return new Response('stripe key missing', { status: 503 }); // Stripe reintentará cuando esté la clave.
+    }
+    const list = await stripeRequest<{ data?: { id: string }[] }>(`/checkout/sessions?payment_intent=${encodeURIComponent(c.payment_intent)}&limit=1`, key);
+    if (!list.ok) return new Response('stripe error', { status: 502 }); // reintento de Stripe
+    const sessionId = list.data.data?.[0]?.id;
     if (!sessionId) return Response.json({ ignored: true });
     must(await db.from('entitlements').update({ revoked_at: new Date().toISOString() }).eq('source', 'stripe').or(`reference.eq.${sessionId},reference.like.${sessionId}:%`), 'entitlements.update');
     bestEffort(await db.from('audit_logs').insert({ actor_id: null, action: 'entitlement.revoked', entity: 'entitlements', details: { checkout: sessionId, reason: 'refund' } }), 'audit_logs.insert');

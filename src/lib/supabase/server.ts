@@ -2,6 +2,7 @@ import 'server-only';
 import { cookies } from 'next/headers';
 import { createServerClient } from '@supabase/ssr';
 import { supabaseEnv } from '@/lib/env';
+import { SUPABASE_COOKIE_OPTIONS } from './cookie-options';
 
 /**
  * Cliente de Supabase para Server Components, Server Actions y Route Handlers.
@@ -13,6 +14,7 @@ export async function createClient() {
   const { url, publishableKey } = supabaseEnv();
 
   return createServerClient(url, publishableKey, {
+    cookieOptions: SUPABASE_COOKIE_OPTIONS,
     cookies: {
       getAll() {
         return cookieStore.getAll();

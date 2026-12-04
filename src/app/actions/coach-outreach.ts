@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { requireSession } from '@/lib/session';
 import { createClient } from '@/lib/supabase/server';
 import { logEvent } from '@/lib/events';
-import { siteUrl } from '@/lib/env';
+import { requestSiteUrl } from '@/lib/site-url';
 import { fillLink, mailtoHref } from '@/lib/domain/coach-outreach';
 
 export interface PrepareState {
@@ -47,7 +47,7 @@ export async function prepareOutreach(_prev: PrepareState, formData: FormData): 
   if (error || !row) return { error: explain(error?.message ?? '') };
   const { data: saved } = await supabase.from('case_outreach').select('to_email').eq('id', row.id).maybeSingle();
   const to = saved?.to_email ?? d.to_email ?? '';
-  const link = `${siteUrl()}/r/${row.token}`;
+  const link = `${await requestSiteUrl()}/r/${row.token}`;
   const body = fillLink(d.body, link);
   revalidatePath(`/app/pipeline/${d.case_id}`);
   return { prepared: { id: row.id, to, subject: d.subject, body, link, mailto: mailtoHref(to, d.subject, body) } };
