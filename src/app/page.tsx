@@ -90,10 +90,10 @@ export default async function Home() {
               <img src="/media/club-training.webp" srcSet="/media/club-training-sm.webp 720w, /media/club-training.webp 1280w" sizes="(min-width: 1280px) 1280px, 100vw" alt="" width={1280} height={853} className="absolute inset-0 -z-20 h-full w-full object-cover" fetchPriority="high" />
               <div className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgb(11_61_46/0.96)_0%,rgb(11_61_46/0.86)_48%,rgb(11_61_46/0.35)_100%)] max-lg:bg-[linear-gradient(180deg,rgb(11_61_46/0.8)_0%,rgb(11_61_46/0.96)_60%)]" aria-hidden />
               <div className="court-lines absolute inset-0 -z-10 opacity-[0.06]" aria-hidden />
-              <div className="grid items-center gap-10 px-6 pb-8 pt-9 sm:px-12 sm:pt-14 lg:grid-cols-[1.12fr_1fr] lg:gap-14 lg:pb-12">
+              <div className="grid items-center gap-10 px-6 pb-8 pt-9 sm:px-12 sm:pt-14 lg:grid-cols-[1.3fr_1fr] lg:gap-12 lg:pb-12">
                 <div className="night-scope min-w-0 text-white">
                   <p className="stadium-tag" lang="en">{BRAND.network}</p>
-                  <h1 id="hero-title" className="mt-5 text-[clamp(2.15rem,6.4vw,3.5rem)] leading-[0.92] text-white xl:text-[3.7rem]" lang="en">
+                  <h1 id="hero-title" className="mt-5 text-[clamp(1.85rem,8.4vw,3.1rem)] leading-[0.92] text-white lg:text-[2.6rem] xl:text-[3.3rem]" lang="en">
                     {BRAND.claim.split('. ')[0]}.{' '}<br /><em>{BRAND.claim.split('. ')[1]}</em>
                   </h1>
                   <p className="mt-5 max-w-[560px] text-lg leading-relaxed text-[#dcebe3] sm:text-xl">

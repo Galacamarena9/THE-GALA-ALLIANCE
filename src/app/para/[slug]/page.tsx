@@ -56,9 +56,9 @@ export default async function ForAudiencePage({ params }: { params: Promise<{ sl
             <img src={photo} srcSet={`${photoSm} 720w, ${photo} 1280w`} sizes="(min-width: 1280px) 1280px, 100vw" alt="" className="absolute inset-0 -z-20 h-full w-full object-cover" fetchPriority="high" />
             <div className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgb(11_61_46/0.96)_0%,rgb(11_61_46/0.86)_50%,rgb(11_61_46/0.4)_100%)] max-lg:bg-[linear-gradient(180deg,rgb(11_61_46/0.82)_0%,rgb(11_61_46/0.96)_60%)]" aria-hidden />
             <div className={`grid items-center gap-10 px-6 pb-8 pt-9 sm:px-12 sm:pt-14 ${isAgent ? 'lg:grid-cols-[1.15fr_1fr]' : ''}`}>
-              <div className="night-scope max-w-3xl text-white">
+              <div className="night-scope min-w-0 max-w-3xl text-white">
                 <p className="stadium-tag">{tx(a.kicker)}</p>
-                <h1 id="para-title" className="mt-5 text-[clamp(2rem,4.8vw,3.8rem)] leading-[0.95] text-white">{tx(a.title)}</h1>
+                <h1 id="para-title" className="mt-5 text-[clamp(1.6rem,6.6vw,3.6rem)] leading-[0.95] lg:text-[clamp(2rem,4vw,3.6rem)] text-white">{tx(a.title)}</h1>
                 <p className="mt-5 max-w-2xl text-lg leading-relaxed text-[#dcebe3]">{tx(a.lead)}</p>
                 <div className="mt-7 flex flex-wrap gap-3">
                   <Link href={a.primary.href} data-testid="audience-primary" className="inline-flex min-h-[52px] items-center gap-2 rounded-full bg-lime px-6 text-[15px] font-extrabold text-night transition-transform hover:-translate-y-0.5">
