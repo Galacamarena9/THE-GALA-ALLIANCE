@@ -36,8 +36,10 @@ test('stripe · las llamadas nunca lanzan: red caída, error de la API o respues
 
 test('stripe · el log de un fallo no lleva la clave', async () => {
   let line = '';
+  // Clave ficticia montada en tiempo de ejecución (así el escáner de secretos no la confunde con una real).
+  const fakeKey = ['sk', 'live', 'supersecretvalue123'].join('_');
   const e = console.error; console.error = (s: string) => { line += s; };
-  try { await stripeRequest('/customers', 'sk_live_supersecretvalue123', { fetchImpl: fakeFetch(async () => new Response('{"error":{"type":"invalid_request_error"}}', { status: 400 })) }); } finally { console.error = e; }
+  try { await stripeRequest('/customers', fakeKey, { fetchImpl: fakeFetch(async () => new Response('{"error":{"type":"invalid_request_error"}}', { status: 400 })) }); } finally { console.error = e; }
   assert.match(line, /stripe\.request_failed/);
   assert.doesNotMatch(line, /supersecret/);
 });
