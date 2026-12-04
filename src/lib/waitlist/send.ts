@@ -1,7 +1,7 @@
 import 'server-only';
 import { createClient as createAdminClient, type SupabaseClient } from '@supabase/supabase-js';
 import { sendEmail, outreachReplyTo } from '@/lib/outreach/send';
-import { siteUrl } from '@/lib/env';
+import { requestSiteUrl } from '@/lib/site-url';
 import { log } from '@/lib/observability/log';
 import { waitlistConfirmationEmail } from '@/lib/domain/waitlist';
 
@@ -41,7 +41,7 @@ export async function sendWaitlistConfirmation(leadId: string, client?: Supabase
   const row = (data as { confirm_token: string; unsubscribe_token: string; email: string; full_name: string; locale: string }[] | null)?.[0];
   if (!row) return 'nothing_to_send'; // ya confirmado o dado de baja
   const mail = waitlistConfirmationEmail({
-    siteUrl: siteUrl(), name: row.full_name, locale: row.locale === 'en' ? 'en' : 'es',
+    siteUrl: await requestSiteUrl(), name: row.full_name, locale: row.locale === 'en' ? 'en' : 'es',
     confirmToken: row.confirm_token, unsubscribeToken: row.unsubscribe_token,
   });
   const res = await sendEmail({ to: row.email, subject: mail.subject, html: mail.html, text: mail.text, headers: mail.headers, replyTo: outreachReplyTo() });

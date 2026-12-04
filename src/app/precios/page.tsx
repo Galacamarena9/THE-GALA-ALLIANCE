@@ -1,5 +1,6 @@
 import { I18nProvider } from '@/lib/i18n/client';
-import { PageHeader } from '@/components/ui';
+import { Notice, PageHeader } from '@/components/ui';
+import { paymentNotice } from '@/lib/billing/notices';
 import { getT } from '@/lib/i18n/server-t';
 import { founderSeats } from '@/lib/domain/fee-attestation';
 import type { Metadata } from 'next';
@@ -37,8 +38,10 @@ const GROUPS: { id: string; title: string; intro: string; audiences: PlanAudienc
   { id: 'organizaciones', title: 'Universidades, academias y marcas', intro: 'Se verifican solas con el correo de su dominio oficial. Gratis durante el piloto.', audiences: ['organization', 'academy', 'brand'], cols: 'md:grid-cols-3' },
 ];
 
-export default async function PricingPage() {
+export default async function PricingPage({ searchParams }: { searchParams: Promise<{ pago?: string }> }) {
   const tx = await getT();
+  // Vuelta del pago (error, cancelado, falta el consentimiento): antes se volvía sin explicar nada.
+  const pay = paymentNotice((await searchParams).pago);
   // Página pública: si la autenticación no responde, se muestra igualmente como visitante.
   const session = await getSession().catch(() => null);
   const payments = Boolean(process.env.STRIPE_SECRET_KEY);
@@ -60,6 +63,7 @@ export default async function PricingPage() {
       <PublicHeader locale={tx.locale} />
       <main id="main-content" className="mx-auto max-w-6xl px-5 py-14 sm:px-8">
         <PageHeader kicker={tx('Planes y servicios')} title={tx('Pagas por ayuda experta, nunca por que te vean')} description={tx(VISIBILITY_PROMISE)} photo="/media/arena-bg-sm.webp" />
+        {pay && <div className="mt-6" role="status" data-testid="payment-notice"><Notice tone={pay.tone}>{tx(pay.text)}</Notice></div>}
 
         {GROUPS.map((g) => {
           const plans = PLANS.filter((p) => g.audiences.includes(p.audience));

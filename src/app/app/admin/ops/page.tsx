@@ -8,6 +8,8 @@ import { Badge, Card, CardTitle, Notice, PageHeader, inputClass, buttonClass } f
 import { FlagForm } from '@/components/admin/OpsForms';
 import { decideApproval, resolveConflict } from '@/app/actions/admin-ops';
 import { AutomationRunsCard } from '@/components/admin/AutomationRunsCard';
+import { ServiceStatusCard } from '@/components/admin/ServiceStatusCard';
+import { integrationStatus } from '@/lib/integrations';
 import type { AutomationRunRow } from '@/lib/domain/automations';
 
 export const metadata: Metadata = { title: 'Operaciones' };
@@ -82,6 +84,8 @@ export default async function AdminOpsPage({ searchParams }: { searchParams: Pro
         {alarms.length ? <ul className="space-y-1 text-sm text-warn">{alarms.map((a) => <li key={a}>• {a}</li>)}</ul> : <p className="text-sm text-muted">Sin colas atascadas, pagos sin procesar ni alarmas de seguridad.</p>}
         <p className="mt-2 text-xs text-faint">Denuncias abiertas: {String(h.reports_open ?? 0)} · verificaciones pendientes: {String(h.verifications_pending ?? 0)} · representaciones en revisión: {String(h.representations_pending_review ?? 0)} · pagos en disputa: {String(h.payments_disputed ?? 0)}</p>
       </Card>
+      {/* Servicios: qué integraciones tienen su clave (booleans; nunca valores). */}
+      <ServiceStatusCard items={integrationStatus()} />
 </>)}
 
       <div className="grid gap-5 xl:grid-cols-2">
