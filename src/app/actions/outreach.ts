@@ -6,7 +6,7 @@ import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
 import { requireAdmin as requireAdminGuard } from '@/lib/admin-guard';
-import { siteUrl } from '@/lib/env';
+import { requestSiteUrl } from '@/lib/site-url';
 import { OUTREACH_SEED } from '@/content/outreach-seed';
 import { CHANNELS, MAX_INVITES_PER_BATCH, OUTREACH_SEGMENTS, RESPONSE_ANSWERS, canAutoInvite, invitationEmail, type OutreachSegment } from '@/lib/domain/outreach';
 import { outreachNotifyEmail, outreachReplyTo, outreachSenderName, sendEmail } from '@/lib/outreach/send';
@@ -82,13 +82,14 @@ export async function sendOutreachInvites(formData: FormData) {
     .select('id, segment, organization_name, channel, email, source_url, status').in('id', ids.data!);
   const ready = (rows ?? []).filter((r) => canAutoInvite({ status: r.status, email: r.email, channel: r.channel })).slice(0, MAX_INVITES_PER_BATCH);
   if (!ready.length) back('Ninguna de las marcadas se puede invitar automáticamente: necesitan correo y no haber sido contactadas.');
+  const site = await requestSiteUrl();
   let sent = 0; let failed = 0;
   for (const r of ready) {
     const { data: token, error } = await supabase.rpc('outreach_issue_invite', { p_id: r.id });
     if (error || typeof token !== 'string') { failed += 1; continue; }
     const mail = invitationEmail({
       organizationName: r.organization_name, segment: r.segment as OutreachSegment, sourceUrl: r.source_url,
-      respondUrl: `${siteUrl()}/difusion/${token}`, senderName: outreachSenderName(),
+      respondUrl: `${site}/difusion/${token}`, senderName: outreachSenderName(),
     });
     const res = await sendEmail({ to: r.email!, subject: mail.subject, html: mail.html, text: mail.text, replyTo: outreachReplyTo() });
     if (res === 'sent') { sent += 1; continue; }
@@ -144,7 +145,7 @@ export async function respondOutreach(formData: FormData) {
   if (notify && org && (result === 'accepted' || result === 'declined' || result === 'unsubscribed')) {
     const line = result === 'accepted' ? `${org} quiere probar la plataforma. Escríbeles con el acceso de prueba.`
       : result === 'declined' ? `${org} no está interesada ahora.` : `${org} pidió no recibir más mensajes (baja definitiva).`;
-    await sendEmail({ to: notify, subject: `Difusión · ${line}`.slice(0, 140), text: `${line}\n\n${siteUrl()}${PATH}`, html: `<p>${line.replace(/[<>&]/g, '')}</p><p><a href="${siteUrl()}${PATH}">Abrir la lista de difusión</a></p>` });
+    await sendEmail({ to: notify, subject: `Difusión · ${line}`.slice(0, 140), text: `${line}\n\n${await requestSiteUrl()}${PATH}`, html: `<p>${line.replace(/[<>&]/g, '')}</p><p><a href="${await requestSiteUrl()}${PATH}">Abrir la lista de difusión</a></p>` });
   }
   redirect(`/difusion/${p.data!.token}?hecho=${encodeURIComponent(String(result ?? 'invalid'))}`);
 }

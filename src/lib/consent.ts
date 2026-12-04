@@ -49,7 +49,7 @@ export function anonymousId() {
   const existing = document.cookie.split('; ').find((c) => c.startsWith(`${key}=`));
   if (existing) return existing.split('=')[1];
   const id = crypto.randomUUID();
-  document.cookie = `${key}=${id}; Max-Age=${60 * 60 * 24 * 180}; Path=/; SameSite=Lax`;
+  document.cookie = `${key}=${id}; Max-Age=${60 * 60 * 24 * 180}; Path=/; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`;
   return id;
 }
 

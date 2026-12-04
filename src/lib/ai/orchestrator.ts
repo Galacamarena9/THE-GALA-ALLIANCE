@@ -3,6 +3,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import type { SessionContext } from '@/lib/session';
 import { roleLabel } from '@/lib/domain/roles';
 import { GALA_SYSTEM } from './galaContext';
+import { log } from '@/lib/observability/log';
 import { routeIntent, type Intent, type Lang } from './router';
 import { LIMITS, OTHERS_DATA_REPLY, PERSONAL_JUDGEMENT_REPLY, SAFETY_REPLY, asData, asksForOthersPrivateData, asksPersonalJudgement, looksLikeInjection, riskSignal } from './safety';
 import { TOOL_DEFS, runTool, type Draft, type Proposal, type Source, type ToolResult } from './tools';
@@ -139,7 +140,7 @@ export async function* handle(s: SessionContext, messages: { role: 'user' | 'ass
   type Msg = Anthropic.MessageParam;
   const convo: Msg[] = history;
   const sources: Source[] = []; const proposals: Proposal[] = []; let drafts: Draft[] = [];
-  let input = 0; let output = 0; let toolCalls = 0;
+  let input = 0; let output = 0; let toolCalls = 0; let emitted = false;
   try {
     for (let round = 0; round <= LIMITS.maxToolRounds; round++) {
       const stream = client.messages.stream({
@@ -153,7 +154,7 @@ export async function* handle(s: SessionContext, messages: { role: 'user' | 'ass
         messages: convo,
       });
       for await (const ev of stream) {
-        if (ev.type === 'content_block_delta' && ev.delta.type === 'text_delta') yield { type: 'text', delta: ev.delta.text };
+        if (ev.type === 'content_block_delta' && ev.delta.type === 'text_delta') { emitted = true; yield { type: 'text', delta: ev.delta.text }; }
       }
       const msg = await stream.finalMessage();
       input += msg.usage.input_tokens; output += msg.usage.output_tokens;
@@ -173,9 +174,19 @@ export async function* handle(s: SessionContext, messages: { role: 'user' | 'ass
       convo.push({ role: 'user', content: results });
     }
   } catch (e) {
+    // Sin el texto del error (podría llevar fragmentos de la petición): solo el estado HTTP del proveedor.
+    const status = typeof (e as { status?: unknown })?.status === 'number' ? (e as { status: number }).status : 0;
+    log('error', 'ai.model_failed', { status, code: status === 401 ? 'invalid_key' : status === 429 ? 'rate_limited' : status >= 500 ? 'provider_down' : 'error' });
+    // Si aún no se había escrito nada, se responde igualmente con datos reales (modo sin modelo) en vez de fallar.
+    if (!emitted) {
+      try {
+        yield* fallback(intent, lang, q, s);
+        yield { type: 'done', usage: { input, output, tools: toolCalls + 1, latencyMs: Date.now() - started, outcome: 'fallback' } };
+        return;
+      } catch { /* sigue al mensaje de error */ }
+    }
     yield { type: 'error', message: lang === 'es' ? 'Se ha interrumpido la respuesta. Inténtalo de nuevo.' : 'The answer was interrupted. Please try again.' };
     yield { type: 'done', usage: { input, output, tools: toolCalls, latencyMs: Date.now() - started, outcome: 'error' } };
-    console.error('[gala-ai]', e instanceof Error ? e.message : e);
     return;
   }
   const uniq = <T,>(a: T[], k: (x: T) => string) => a.filter((x, i) => a.findIndex((y) => k(y) === k(x)) === i);

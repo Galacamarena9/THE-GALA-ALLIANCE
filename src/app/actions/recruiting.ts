@@ -8,7 +8,7 @@ import { captchaToken } from '@/lib/captcha';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
 import { requireSession } from '@/lib/session';
-import { siteUrl } from '@/lib/env';
+import { requestSiteUrl } from '@/lib/site-url';
 import { checkAge } from '@/lib/domain/age';
 import { isEduEmail } from '@/lib/domain/recruiting';
 import type { FormState } from './auth';
@@ -83,7 +83,7 @@ export async function requestCoachAccess(_prev: FormState, formData: FormData): 
     email: parsed.data.email,
     options: {
       captchaToken: captchaToken(formData),
-      emailRedirectTo: `${siteUrl()}/auth/callback?next=${next}`,
+      emailRedirectTo: `${await requestSiteUrl()}/auth/callback?next=${next}`,
       data: { display_name: parsed.data.name, date_of_birth: parsed.data.dob, signup_role: 'coach' },
     },
   });

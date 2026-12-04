@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { requireSession } from '@/lib/session';
 import { createClient } from '@/lib/supabase/server';
 import { logEvent } from '@/lib/events';
-import { siteUrl } from '@/lib/env';
+import { requestSiteUrl } from '@/lib/site-url';
 import { parseCsv } from '@/lib/domain/csv-import';
 import { DUPLICATE_LABEL, findDuplicates, importable, parsePortfolioTable, type ColumnMap, type ExistingAthlete, type ReportLine } from '@/lib/domain/portfolio-import';
 import { loadAgentSources } from '@/lib/data/agent-home';
@@ -16,7 +16,8 @@ import { loadAgentSources } from '@/lib/data/agent-home';
 export interface InviteLink { id: string; name: string; email: string | null; link: string }
 export interface ImportState { error?: string; created?: InviteLink[]; errors?: { line: number; message: string }[]; report?: ReportLine[] }
 
-const linkFor = (token: string) => `${siteUrl()}/invite/agencia/${token}`;
+/** Enlace de invitación con la dirección pública (o la de la visita si no está configurada). */
+const linkFor = (base: string, token: string) => `${base}/invite/agencia/${token}`;
 
 const mapField = z.union([z.literal(''), z.coerce.number().int().min(-1).max(200)]).optional().transform((v) => (v === '' || v == null ? undefined : v));
 
@@ -57,6 +58,7 @@ export async function importPortfolio(_prev: ImportState, formData: FormData): P
   const take = importable(dups, d.include_possible === 'on');
   const supabase = await createClient();
   const created: InviteLink[] = [];
+  const site = await requestSiteUrl();
   const lineOf = (i: number) => result.lines?.[i] ?? i + 2;
   let stop: string | null = null;
   for (const [i, r] of result.rows.entries()) {
@@ -76,7 +78,7 @@ export async function importPortfolio(_prev: ImportState, formData: FormData): P
     }
     const row = (data as { id: string; token: string }[] | null)?.[0];
     if (row) {
-      created.push({ id: row.id, name: r.full_name, email: r.email, link: linkFor(row.token) });
+      created.push({ id: row.id, name: r.full_name, email: r.email, link: linkFor(site, row.token) });
       report.push({ line: lineOf(i), name: r.full_name, status: 'imported', detail: '' });
     }
   }
@@ -92,7 +94,7 @@ export async function reissueInvite(_prev: { link?: string; error?: string }, fo
   if (!id.success) return { error: 'Invitación no válida.' };
   const { data, error } = await (await createClient()).rpc('agency_invite_reissue', { p_id: id.data });
   if (error || !data) return { error: 'No se ha podido generar el enlace.' };
-  return { link: linkFor(data as string) };
+  return { link: linkFor(await requestSiteUrl(), data as string) };
 }
 
 export async function revokeInvite(formData: FormData) {

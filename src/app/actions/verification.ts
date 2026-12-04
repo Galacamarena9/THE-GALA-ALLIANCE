@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { orgNameKey } from '@/lib/domain/org-name';
 import { requireSession } from '@/lib/session';
 import { createClient } from '@/lib/supabase/server';
-import { siteUrl } from '@/lib/env';
+import { requestSiteUrl } from '@/lib/site-url';
 import { logEvent } from '@/lib/events';
 import { sendVerificationEmail, type SendResult } from '@/lib/verification/email';
 
@@ -83,7 +83,7 @@ export async function submitVerification(input: z.input<typeof submitSchema>): P
   await logEvent('verification_requested', { kind: d.kind });
   revalidatePath('/app/verify');
   if (evErr) return { ok: true, message: evErr.message.includes('too_many_attempts') ? 'Solicitud enviada. Has pedido demasiados correos hoy: inténtalo mañana.' : 'Solicitud enviada.', email: 'failed' };
-  const sent = await sendVerificationEmail(evId as string, d.email, siteUrl());
+  const sent = await sendVerificationEmail(evId as string, d.email, await requestSiteUrl());
   return {
     ok: true, email: sent,
     message: sent === 'sent' ? `Te hemos enviado un enlace a ${d.email}. Ábrelo en este dispositivo con tu sesión iniciada.`
@@ -99,6 +99,6 @@ export async function resendVerificationEmail(id: string): Promise<SubmitResult>
   const supabase = await createClient();
   const { data: ev } = await supabase.from('email_verifications').select('id, email, result').eq('id', id).maybeSingle();
   if (!ev || ev.result !== 'pending') return { ok: false, message: 'Esta verificación ya no está pendiente.' };
-  const sent = await sendVerificationEmail(ev.id, ev.email, siteUrl());
+  const sent = await sendVerificationEmail(ev.id, ev.email, await requestSiteUrl());
   return { ok: sent === 'sent', email: sent, message: sent === 'sent' ? 'Enlace reenviado.' : sent === 'not_configured' ? 'El envío de correos aún no está activo.' : 'No se ha podido enviar. Inténtalo más tarde.' };
 }

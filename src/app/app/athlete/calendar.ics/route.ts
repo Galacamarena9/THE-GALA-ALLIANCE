@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server';
+import { requestSiteUrl } from '@/lib/site-url';
 
 /** Exporta los plazos del atleta como calendario (.ics) para Google Calendar, Apple o Outlook. */
 const esc = (s: string) => s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
@@ -16,7 +17,7 @@ export async function GET() {
     .eq('athlete_id', auth.user.id)
     .neq('status', 'withdrawn');
 
-  const site = (process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000').replace(/\/$/, '');
+  const site = await requestSiteUrl();
   const events = (apps ?? [])
     .map((a) => a.opportunities as unknown as { id: string; title: string; deadline: string | null; organizations: { name: string } | null } | null)
     .filter((o): o is NonNullable<typeof o> => Boolean(o?.deadline))
