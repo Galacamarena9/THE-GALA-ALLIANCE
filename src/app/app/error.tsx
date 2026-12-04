@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect } from 'react';
 import { useT } from '@/lib/i18n/client';
+import { buttonClass } from '@/components/ui';
 
 /**
  * Error dentro de la app (fase 7, U4): se pinta dentro del layout de /app, así que la barra lateral,
@@ -12,15 +13,18 @@ export default function AppError({ error, reset }: { error: Error & { digest?: s
   const tx = useT();
   useEffect(() => { console.error(error); }, [error]);
   return (
-    <section role="alert" aria-labelledby="app-error-title" className="mx-auto max-w-lg py-16 text-center">
-      <h1 id="app-error-title" className="font-display text-3xl font-bold uppercase text-paper">{tx('Algo no ha ido bien')}</h1>
-      <p className="mt-3 text-muted">{tx('No es culpa tuya. Si estabas guardando algo, no se ha guardado: vuelve a intentarlo. Si se repite, escríbenos y lo arreglamos.')}</p>
-      <div className="mt-8 flex flex-wrap justify-center gap-3">
-        <button type="button" onClick={reset} className="inline-flex h-11 items-center rounded-xl bg-brass px-6 text-sm font-semibold text-ink hover:bg-brass-soft">{tx('Reintentar')}</button>
-        <Link href="/app" className="inline-flex h-11 items-center rounded-xl border border-line-strong bg-surface px-6 text-sm font-semibold text-paper hover:border-brass/40">{tx('Ir a mi inicio')}</Link>
-        <Link href="/app/support" className="inline-flex h-11 items-center rounded-xl px-4 text-sm font-semibold text-muted underline-offset-4 hover:text-paper hover:underline">{tx('Escribir a soporte')}</Link>
+    <section role="alert" aria-labelledby="app-error-title" className="page-enter mx-auto max-w-xl overflow-hidden rounded-[var(--radius-card)] bg-surface text-center ring-1 ring-line/70">
+      <div className="stadium flex h-16 items-center justify-center !rounded-none" aria-hidden><span className="block h-3.5 w-11 -skew-x-12 bg-lime" /></div>
+      <div className="px-6 pb-8 pt-6 sm:px-10">
+        <h1 id="app-error-title" className="font-display text-[1.7rem] leading-none text-paper sm:text-3xl">{tx('Algo no ha ido bien')}</h1>
+        <p className="mt-3 text-sm leading-relaxed text-muted sm:text-base">{tx('No es culpa tuya. Si estabas guardando algo, no se ha guardado: vuelve a intentarlo. Si se repite, escríbenos y lo arreglamos.')}</p>
+        <div className="mt-6 flex flex-wrap justify-center gap-2">
+          <button type="button" onClick={reset} className={buttonClass('primary')}>{tx('Reintentar')}</button>
+          <Link href="/app" className={buttonClass('secondary')}>{tx('Ir a mi inicio')}</Link>
+          <Link href="/app/support" className={buttonClass('ghost')}>{tx('Escribir a soporte')}</Link>
+        </div>
+        {error.digest && <p className="mt-6 text-xs text-faint">{tx('Código para soporte:')} {error.digest}</p>}
       </div>
-      {error.digest && <p className="mt-8 text-xs text-faint">{tx('Código para soporte:')} {error.digest}</p>}
     </section>
   );
 }

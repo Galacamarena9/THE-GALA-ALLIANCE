@@ -58,9 +58,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <I18nProvider locale={locale}>
     <div className="min-h-dvh" lang={locale}>
       <header className="sticky top-0 z-40 border-b border-line bg-surface/90 backdrop-blur-xl">
-        <div className="flex h-16 items-center gap-3 px-4 sm:px-6">
-          <div className="w-auto shrink-0 lg:w-[244px]"><Logo href="/app" /></div>
-          <div className="flex flex-1 justify-end md:justify-start">
+        <div className="flex h-16 items-center gap-3 px-4 sm:px-6 lg:pl-0">
+          <div className="app-brand w-auto shrink-0 lg:w-[260px] lg:px-6"><Logo href="/app" /></div>
+          <div className="flex min-w-0 flex-1 justify-end md:justify-start">
             <CommandPalette mode={mode} people={people} />
           </div>
           <div className="flex items-center gap-1.5">
@@ -81,15 +81,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <aside className="night-scope sticky top-16 hidden h-[calc(100dvh-4rem)] w-[72px] shrink-0 bg-night py-4 md:block lg:hidden" aria-label={tx('Navegación compacta')}>
           <Suspense><Sidebar mode={mode} compact moreLabel={moreLabel} /></Suspense>
         </aside>
-        <aside className="night-scope sticky top-16 hidden h-[calc(100dvh-4rem)] w-[260px] shrink-0 overflow-y-auto bg-night px-3 py-6 lg:block">
+        <aside className="night-scope sticky top-16 hidden h-[calc(100dvh-4rem)] w-[260px] shrink-0 overflow-y-auto bg-night px-3 py-5 lg:block">
           <Suspense><Sidebar mode={mode} moreLabel={moreLabel} /></Suspense>
-          <div className="mx-3 mt-8 rounded-2xl bg-surface p-4">
+          <div className="mx-2 mt-8 rounded-2xl border border-line bg-surface/60 p-4">
             <p className="text-sm font-bold text-paper">{tx('¿No sabes por dónde empezar?')}</p>
             <p className="mt-1 text-xs leading-relaxed text-muted">{tx('Pulsa')} <kbd className="rounded border border-line-strong px-1 text-xs">Ctrl K</kbd> {tx('y escribe lo que quieres hacer, o pregunta a Gala IA.')}</p>
           </div>
         </aside>
-        <main id="main-content" className="min-w-0 flex-1 px-5 pb-28 pt-6 sm:px-8 md:pb-12 lg:px-10">
-          <div className="mx-auto max-w-6xl"><Suspense><Breadcrumbs mode={mode} /></Suspense>{children}</div>
+        <main id="main-content" className="min-w-0 flex-1 px-4 pb-28 pt-5 sm:px-8 sm:pt-6 md:pb-12 lg:px-10 lg:pt-8">
+          <div className="page-enter mx-auto max-w-6xl"><Suspense><Breadcrumbs mode={mode} /></Suspense>{children}</div>
         </main>
       </div>
       <Suspense><MobileNav mode={mode} /></Suspense>
