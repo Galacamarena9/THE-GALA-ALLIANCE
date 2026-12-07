@@ -26,8 +26,9 @@ export const ROLE_CAPS: Record<OrgRole, Cap[]> = {
   recruiter: ['opportunities', 'needs', ...COACHING],
   recruiting_coordinator: ['needs', ...COACHING, 'export'],
   assistant_coach: COACHING,
-  admissions: ['candidates', 'academic', 'notes', 'tasks'],
-  compliance: ['candidates', 'audit'],
+  // H1: admisiones no lee notas internas de scouting. H3: compliance solo auditoría hasta que exista su cola.
+  admissions: ['candidates', 'academic', 'tasks'],
+  compliance: ['audit'],
   staff: ['candidates', 'tasks'],
   athletic_director: ['manage_programs', 'opportunities', 'needs', ...COACHING, 'offers', 'export', 'audit'],
   analyst: ['discover', 'shortlist', 'candidates'],

@@ -29,6 +29,14 @@ test('recruit: permisos por rol y verificación', () => {
   assert.equal(can('admin', 'manage_members', false), true);
   assert.equal(can('compliance', 'audit', true), true);
 });
+test('recruit: matriz rol × dato (H1, H3): admisiones sin notas, compliance sin candidatos', () => {
+  assert.equal(can('admissions', 'notes', true), false);
+  assert.equal(can('admissions', 'academic', true), true);
+  assert.equal(can('compliance', 'candidates', true), false);
+  assert.equal(can('compliance', 'needs', true), false);
+  assert.equal(can('coach', 'notes', true), true);
+  assert.equal(can('coach', 'candidates', true), true);
+});
 test('recruit: siguiente acción del staff prioriza verificación y caducidades', () => {
   const r = coachActions({ verified: false, hasPrograms: false, activeNeeds: 0, newApplications: 2, toReview: 0, overdueTasks: 0, dueTodayTasks: 0, expiringOpportunities: [{ id: 'o', title: 'Beca', days: 2 }], sharedInfo: 0, members: 3 });
   assert.equal(r[0].priority, 'urgent');

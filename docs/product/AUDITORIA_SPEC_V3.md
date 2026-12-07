@@ -35,6 +35,8 @@ El porcentaje cuenta IMPLEMENTADO = 1 y PARCIAL = 0,5 sobre los criterios de ace
 - **H3 · Compliance ve todos los candidatos y necesidades de su organización.** `compliance` tiene `candidates` (`…verification_discovery_shortlists.sql:320`), y con eso pasa `candidates_select` y `needs_select` (staging). La spec 42.1 pide que compliance vea solo los casos enviados a su cola.
 - **H4 · Ninguna exportación queda auditada.** `/api/agency/export`, `/api/agency/portfolio/export`, `/api/recruit/export`, `/api/lists/export` y `/app/settings/export` generan el CSV sin escribir en `audit_logs` ni en `org_activity` (el `kind 'export'` existe en `org_activity`, `coach_portal.sql:118-121`, pero no se usa). Además, `/api/recruit/export` no consulta `passport_field_policies.allow_export`. Incumple 14 (#11), 24.1, 27.4, 32 y 42.1.
 
+> **Corrección (slice 1):** H1, H2 y H3 se corrigen en `supabase/migrations/20270104000100_role_matrix_least_privilege.sql` (catálogo `org-policy-2027-01-04`). Pruebas negativas `MATRIZ-*` en `supabase/tests/rls.test.mjs`. `analyst` conserva la visibilidad porque ya tenía `discover`; si debe ver menores sigue siendo la decisión D3.
+
 ---
 
 ## 2. Inventario real
