@@ -5151,6 +5151,89 @@ try {
     await expectError(() => as(u.coach, `insert into moderation_actions (subject_user, action, reason) values ($1, 'suspended', 'Atajo sin función ni rol')`, [V]), /permission denied|row-level/);
   });
 
+  // ---------------------------------------------------------------- Matriz rol × dato (auditoría Spec v3, slice 1)
+  results.push('\nMatriz rol × dato (H1 notas, H2 visibilidad de atletas, H3 compliance)');
+  {
+    const dean = randomUUID(); const probe = randomUUID(); const teen = randomUUID(); const mom = randomUUID(); const grown = randomUUID();
+    for (const [id, key, role, age] of [[dean, 'dean', 'university', 45], [probe, 'probe', 'coach', 35], [teen, 'teen', 'athlete', 15], [mom, 'mom', 'parent', 42], [grown, 'grown', 'athlete', 20]]) {
+      await db.query(`insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, $3)`, [id, `${key}@matriz.test`, { display_name: key }]);
+      await db.query(`insert into user_roles (user_id, role) values ($1, $2)`, [id, role]);
+      await db.query(`insert into private_profile_data (user_id, date_of_birth) values ($1, $2)`, [id, yearsAgo(age)]);
+    }
+    for (const id of [teen, grown]) {
+      await db.query(`insert into athlete_profiles (user_id, sport_id, graduation_year, profile_visibility) values ($1, 'basketball', 2028, 'verified_orgs')`, [id]);
+    }
+    await db.query(`insert into parent_athlete_links (parent_id, athlete_id, invited_by, status, approved_at, relationship, guardian_consent_given, verification_status)
+      values ($1, $2, $2, 'approved', now(), 'legal_guardian', true, 'athlete_confirmed')`, [mom, teen]);
+    const org = (await as(dean, `insert into organizations (name, type, created_by) values ('Matriz University', 'university', $1) returning id`, [dean])).rows[0].id;
+    await as(u.admin, `update organizations set verification_status = 'verified' where id = $1`, [org]);
+    await as(dean, `insert into organization_members (organization_id, user_id, member_role) values ($1, $2, 'coach')`, [org, probe]);
+    await as(dean, `insert into org_notes (organization_id, athlete_id, author_id, body) values ($1, $2, $3, 'Nota privada de scouting')`, [org, grown, dean]);
+    await as(dean, `insert into recruiting_needs (organization_id, title, sport_id) values ($1, 'Bases 2028', 'basketball')`, [org]);
+    await as(dean, `insert into org_candidates (organization_id, athlete_id) values ($1, $2)`, [org, grown]);
+    const setRole = (role) => as(dean, `update organization_members set member_role = $3 where organization_id = $1 and user_id = $2`, [org, probe, role]);
+    const n = async (sql) => (await as(probe, sql, [org])).rows[0].n;
+    const view = async (athlete) => (await as(probe, `select public.can_view_athlete($1) v`, [athlete])).rows[0].v;
+
+    await check('MATRIZ-0 · control positivo: un coach ve notas, candidatos, necesidades, el perfil «verified_orgs» y el menor con tutor', async () => {
+      await setRole('coach');
+      eq(await n(`select count(*)::int n from org_notes where organization_id = $1`), 1, 'notas');
+      eq(await n(`select count(*)::int n from org_candidates where organization_id = $1`), 1, 'candidatos');
+      eq(await n(`select count(*)::int n from recruiting_needs where organization_id = $1`), 1, 'necesidades');
+      eq((await as(probe, `select public.is_verified_recruiter() v`)).rows[0].v, true, 'reclutador verificado');
+      eq(await view(grown), true, 'adulto verified_orgs');
+      eq(await view(teen), true, 'menor con tutor activo');
+    });
+
+    await check('MATRIZ-H1 · admissions no lee ni escribe notas privadas de scouting (sí ve lo académico)', async () => {
+      await setRole('admissions');
+      eq(await n(`select count(*)::int n from org_notes where organization_id = $1`), 0, 'notas visibles');
+      await expectError(() => as(probe, `insert into org_notes (organization_id, athlete_id, author_id, body) values ($1, $2, $3, 'intento')`, [org, grown, probe]), /row-level security|violates/);
+      eq((await as(probe, `select org_can($1, 'notes') x, org_can($1, 'academic') y`, [org])).rows[0].x, false);
+      eq((await as(probe, `select org_can($1, 'academic') y`, [org])).rows[0].y, true, 'académico');
+    });
+
+    await check('MATRIZ-H3 · compliance no ve candidatos ni necesidades fuera de su cola (conserva la auditoría)', async () => {
+      await setRole('compliance');
+      eq(await n(`select count(*)::int n from org_candidates where organization_id = $1`), 0, 'candidatos');
+      eq(await n(`select count(*)::int n from recruiting_needs where organization_id = $1`), 0, 'necesidades');
+      eq(await n(`select count(*)::int n from org_notes where organization_id = $1`), 0, 'notas');
+      eq((await as(probe, `select org_can($1, 'audit') a`, [org])).rows[0].a, true, 'auditoría');
+    });
+
+    await check('MATRIZ-H2 · viewer, staff, compliance y admissions no ven perfiles «verified_orgs» ni menores', async () => {
+      for (const role of ['viewer', 'staff', 'compliance', 'admissions']) {
+        await setRole(role);
+        eq((await as(probe, `select public.is_verified_recruiter() v`)).rows[0].v, false, `${role}: reclutador verificado`);
+        eq(await view(grown), false, `${role}: adulto verified_orgs`);
+        eq(await view(teen), false, `${role}: menor`);
+        eq((await as(probe, `select count(*)::int n from athlete_profiles where user_id = $1`, [teen])).rows[0].n, 0, `${role}: fila del menor`);
+      }
+    });
+
+    await check('MATRIZ-H2 · los roles que descubren atletas siguen viéndolos (sin regresión)', async () => {
+      for (const role of ['head_coach', 'assistant_coach', 'recruiting_coordinator', 'analyst', 'admin']) {
+        await setRole(role);
+        eq(await view(grown), true, `${role}: adulto verified_orgs`);
+        eq(await view(teen), true, `${role}: menor con tutor`);
+      }
+    });
+
+    await check('MATRIZ-H2 · organización suspendida: nadie ve perfiles «verified_orgs» ni menores; al reactivarla vuelve', async () => {
+      await setRole('coach');
+      await as(u.admin, `update organizations set org_status = 'suspended' where id = $1`, [org]);
+      eq((await as(probe, `select public.is_verified_recruiter() v`)).rows[0].v, false, 'suspendida');
+      eq(await view(grown), false, 'adulto con org suspendida');
+      eq(await view(teen), false, 'menor con org suspendida');
+      await as(u.admin, `update organizations set org_status = 'active' where id = $1`, [org]);
+      eq(await view(teen), true, 'reactivada');
+    });
+
+    await check('MATRIZ · la versión del catálogo de permisos cambia con la matriz', async () => {
+      eq((await as(probe, `select org_policy_version() v`)).rows[0].v, 'org-policy-2027-01-04');
+    });
+  }
+
   results.push('\nFase 8: mínimo privilegio (con los privilegios por defecto de Supabase)');
   await check('MP-1 la API no hereda privilegios por defecto: tablas nuevas cerradas, token_hash y registros de cookies ilegibles', async () => {
     await db.query(`create table public.f8_probe (id int primary key)`);
