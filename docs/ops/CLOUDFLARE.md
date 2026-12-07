@@ -17,4 +17,4 @@ Sustituye a Netlify (sin créditos). Decisión D-29.
    - Secretos (los pega Gala, nunca en el chat): `SUPABASE_SECRET_KEY`, `ANTHROPIC_API_KEY`, `CONSENT_IP_SALT`, `RESEND_API_KEY`, `STRIPE_SECRET_KEY` y `STRIPE_WEBHOOK_SECRET` (modo test), `COLLEGE_SCORECARD_API_KEY`.
    - Las `NEXT_PUBLIC_*` también como variables de build.
 4. Supabase → Authentication → URL Configuration: añadir la URL `*.workers.dev` a Site URL y Redirect URLs.
-5. Cuando funcione: quitar `netlify.toml` y el sitio de Netlify.
+5. Hecho: `netlify.toml` retirado del repositorio (diciembre de 2026). Borrar el sitio antiguo de Netlify, si aún existe, lo decide Gala.
