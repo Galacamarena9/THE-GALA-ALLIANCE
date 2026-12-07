@@ -37,6 +37,8 @@ El porcentaje cuenta IMPLEMENTADO = 1 y PARCIAL = 0,5 sobre los criterios de ace
 
 > **Corrección (slice 1):** H1, H2 y H3 se corrigen en `supabase/migrations/20270104000100_role_matrix_least_privilege.sql` (catálogo `org-policy-2027-01-04`). Pruebas negativas `MATRIZ-*` en `supabase/tests/rls.test.mjs`. `analyst` conserva la visibilidad porque ya tenía `discover`; si debe ver menores sigue siendo la decisión D3.
 
+> **Corrección (slice 2):** H4 se corrige en `supabase/migrations/20270104000200_export_audit.sql` (`log_export` y `athlete_export_flags`). Las seis rutas de exportación registran en `audit_logs` (y en `org_activity` si hay organización) antes de entregar el archivo: si el registro falla, no hay archivo. Las exportaciones de shortlists y de listas guardadas respetan `allow_export` (altura y vídeo); sin preferencia del atleta, la celda dice «Sin permiso del atleta». `log_export` comprueba que la lista pertenece a la organización y frena a 120 exportaciones por persona y hora. Pruebas `EXP-*` en `supabase/tests/rls.test.mjs` y `src/lib/domain/export-policy.test.ts`. Límites: la auditoría cubre las rutas de la aplicación, no la lectura directa por la API que la RLS ya permite; la finalidad se registra por tipo de exportación (pedírsela al usuario es una decisión de producto); el atleta aún no tiene pantalla para permitir la exportación (pendiente de producto). La exportación de cartera de agencia no aplica `allow_export`: la cubre el consentimiento de representación.
+
 ---
 
 ## 2. Inventario real
