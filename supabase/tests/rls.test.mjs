@@ -5259,9 +5259,10 @@ try {
       eq((await as(dean, `select count(*)::int n from org_activity where organization_id = $1 and kind = 'export'`, [org])).rows[0].n, 1, 'actividad');
     });
 
-    await check('EXP-3 · otra organización no exporta ni registra una lista ajena', async () => {
+    await check('EXP-3 · otra organización no exporta ni registra una lista ajena; el id de la lista debe ser de esa organización', async () => {
       await expectError(() => as(u.uni, `select log_export('recruit_shortlist', 1, $1, $2)`, [org, list]), /export_forbidden/);
-      eq((await as(u.uni, `select count(*)::int n from shortlist_export_flags($1)`, [list])).rows[0].n, 0, 'flags de lista ajena');
+      await expectError(() => as(probe, `select log_export('recruit_shortlist', 1, $1, $2)`, [org, randomUUID()]), /export_scope_mismatch/);
+      await expectError(() => as(probe, `select log_export('recruit_shortlist', 1, $1)`, [org]), /export_scope_mismatch/);
       eq(await audits(), 1, 'sin filas nuevas');
     });
 
@@ -5273,16 +5274,29 @@ try {
       await expectError(() => as(probe, `select log_export('personal_data', 1, $1)`, [org]), /export_forbidden/);
       await expectError(() => as(u.uni, `select log_export('agency_cases', 1, $1)`, [org]), /export_forbidden/);
       eq((await as(grown, `select log_export('personal_data', 4) is not null ok`)).rows[0].ok, true, 'el titular registra su propia descarga');
+      eq((await as(u.admin, `select log_export('waitlist', 2) is not null ok`)).rows[0].ok, true, 'admin exporta la lista de espera');
       await expectError(() => as(probe, `insert into audit_logs (actor_id, action, entity) values ($1, 'data.export', 'fake')`, [probe]), /permission denied|row-level/);
     });
 
-    await check('EXP-5 · allow_export: sin preferencia no se exporta; el atleta decide bloque a bloque', async () => {
-      const flags = async () => (await as(probe, `select allow_physical p, allow_videos v from shortlist_export_flags($1)`, [list])).rows;
+    await check('EXP-5 · allow_export: sin preferencia no se exporta; el atleta decide bloque a bloque; quien no ve el perfil nunca obtiene permiso', async () => {
+      const flags = async (who = probe) => (await as(who, `select allow_physical p, allow_videos v from athlete_export_flags($1::uuid[])`, [[grown]])).rows;
       eq((await flags()).length, 1, 'una fila');
       eq((await flags())[0].p, false, 'físico por defecto');
+      eq((await flags())[0].v, false, 'vídeo por defecto');
       await as(grown, `insert into passport_field_policies (athlete_id, field_group, allow_filter, allow_match, allow_compare, allow_export) values ($1, 'physical', true, true, true, true)`, [grown]);
       eq((await flags())[0].p, true, 'físico permitido');
       eq((await flags())[0].v, false, 'vídeo sigue sin permiso');
+      await as(grown, `insert into passport_field_policies (athlete_id, field_group, allow_filter, allow_match, allow_compare, allow_export) values ($1, 'videos', true, true, true, true)`, [grown]);
+      eq((await flags())[0].v, true, 'vídeo permitido');
+      const brand = (await flags(u.brand))[0];
+      eq(brand.p || brand.v, false, 'una marca que no ve el perfil «verified_orgs» no obtiene permiso');
+      await expectError(() => as(null, `select * from athlete_export_flags($1::uuid[])`, [[grown]]), /permission denied/);
+    });
+
+    await check('EXP-6 · freno: como mucho 120 exportaciones por persona y hora', async () => {
+      const before = (await db.query(`select count(*)::int n from audit_logs where actor_id = $1 and action = 'data.export'`, [grown])).rows[0].n;
+      for (let i = before; i < 120; i++) await as(grown, `select log_export('saved_list', 1)`);
+      await expectError(() => as(grown, `select log_export('saved_list', 1)`), /export_rate_limited/);
     });
   }
 

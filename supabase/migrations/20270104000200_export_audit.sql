@@ -3,7 +3,10 @@
 -- log_export(): cada exportación (CSV o JSON) deja una fila inmutable en audit_logs con quién, qué, alcance,
 -- número de filas y finalidad. Si es de una organización, también una fila 'export' en org_activity.
 -- Las rutas llaman a log_export ANTES de entregar el archivo: si el registro falla, no hay archivo (fail closed).
--- shortlist_export_flags(): respeta passport_field_policies.allow_export (sin fila = no exportar) por atleta.
+-- Alcance: lo audita la ruta de la aplicación; leer los mismos datos por la API con la RLS no pasa por aquí.
+-- athlete_export_flags(): respeta passport_field_policies.allow_export (sin fila = no exportar) por atleta.
+
+create index if not exists audit_logs_export_actor_idx on public.audit_logs (actor_id, created_at desc) where action = 'data.export';
 
 create or replace function public.log_export(p_kind text, p_rows int, p_org uuid default null, p_entity_id uuid default null,
   p_purpose text default null)
@@ -20,12 +23,21 @@ begin
   -- Alcance: nadie registra (ni exporta) en nombre de una organización a la que no pertenece.
   if p_kind = 'recruit_shortlist' then
     if p_org is null or not public.org_can(p_org, 'export') then raise exception 'export_forbidden' using errcode = '42501'; end if;
+    if p_entity_id is null or not exists (select 1 from public.org_shortlists where id = p_entity_id and organization_id = p_org) then
+      raise exception 'export_scope_mismatch' using errcode = '22023';
+    end if;
   elsif p_kind = 'waitlist' then
     if not public.is_admin() or p_org is not null then raise exception 'export_forbidden' using errcode = '42501'; end if;
   elsif p_kind in ('agency_cases', 'agency_portfolio') then
     if p_org is not null and not public.is_org_member(p_org) then raise exception 'export_forbidden' using errcode = '42501'; end if;
   elsif p_org is not null then
     raise exception 'export_forbidden' using errcode = '42501';
+  end if;
+
+  -- Freno al ruido: como mucho 120 exportaciones por persona y hora.
+  if (select count(*) from public.audit_logs
+       where actor_id = v_uid and action = 'data.export' and created_at > now() - interval '1 hour') >= 120 then
+    raise exception 'export_rate_limited' using errcode = '54000';
   end if;
 
   insert into public.audit_logs (actor_id, action, entity, entity_id, organization_id, details, reason, classification)
@@ -44,17 +56,15 @@ $$;
 revoke all on function public.log_export(text, int, uuid, uuid, text) from public, anon;
 grant execute on function public.log_export(text, int, uuid, uuid, text) to authenticated;
 
--- Qué bloques del Passport permite exportar cada atleta de una shortlist. SECURITY INVOKER: la RLS de
--- org_shortlist_members decide qué listas ve quien pregunta; athlete_field_allows aplica visibilidad + allow_export.
-create or replace function public.shortlist_export_flags(p_list uuid)
-returns table (athlete_id uuid, allow_sport boolean, allow_physical boolean, allow_videos boolean)
+-- Qué bloques del Passport permite exportar cada atleta. SECURITY INVOKER; athlete_field_allows aplica la
+-- visibilidad del bloque para quien pregunta + allow_export (sin preferencia guardada = no).
+create or replace function public.athlete_export_flags(p_athletes uuid[])
+returns table (athlete_id uuid, allow_physical boolean, allow_videos boolean)
 language sql stable security invoker set search_path = public as $$
-  select m.athlete_id,
-         public.athlete_field_allows(m.athlete_id, 'sport', 'export'),
-         public.athlete_field_allows(m.athlete_id, 'physical', 'export'),
-         public.athlete_field_allows(m.athlete_id, 'videos', 'export')
-    from public.org_shortlist_members m
-   where m.shortlist_id = p_list;
+  select a.id,
+         public.athlete_field_allows(a.id, 'physical', 'export'),
+         public.athlete_field_allows(a.id, 'videos', 'export')
+    from unnest(p_athletes[1:2000]) as a(id);
 $$;
-revoke all on function public.shortlist_export_flags(uuid) from public, anon;
-grant execute on function public.shortlist_export_flags(uuid) to authenticated;
+revoke all on function public.athlete_export_flags(uuid[]) from public, anon;
+grant execute on function public.athlete_export_flags(uuid[]) to authenticated;

@@ -3,7 +3,7 @@ import { getSession } from '@/lib/session';
 import { createClient } from '@/lib/supabase/server';
 import { logEvent } from '@/lib/events';
 import { auditExport } from '@/lib/data/export-audit';
-import { maskForExport, type ExportFlags } from '@/lib/domain/export-policy';
+import { maskForExport, videoCell, type ExportFlags } from '@/lib/domain/export-policy';
 
 /**
  * Exportación controlada de una shortlist: solo datos de recruiting permitidos (lo que la vista enmascarada deja ver)
@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
   const [{ data: dir }, { data: flags, error: flagsError }] = await Promise.all([
     ids.length ? supabase.from('athlete_directory').select('user_id, display_name, graduation_year, country, height_cm, has_video').in('user_id', ids) : Promise.resolve({ data: [] }),
     // H4: lo que cada atleta permite exportar (sin preferencia guardada = no). Si no se puede leer, no se exporta.
-    supabase.rpc('shortlist_export_flags', { p_list: list }),
+    ids.length ? supabase.rpc('athlete_export_flags', { p_athletes: ids }) : Promise.resolve({ data: [], error: null }),
   ]);
   if (flagsError) return NextResponse.json({ error: 'export_unavailable' }, { status: 500 });
   const flagsBy = new Map(((flags ?? []) as ({ athlete_id: string } & ExportFlags)[]).map((f) => [f.athlete_id, f]));
@@ -34,7 +34,7 @@ export async function GET(request: NextRequest) {
     const found = (dir ?? []).find((x) => x.user_id === m.athlete_id);
     if (!found) continue; // ya no comparte su perfil: no se exporta
     const d = maskForExport(found, flagsBy.get(m.athlete_id));
-    const video = d.has_video == null ? '' : d.has_video ? 'sí' : 'no';
+    const video = videoCell(d.has_video);
     lines.push([d.display_name, d.graduation_year, d.country, d.height_cm, video, m.review_status === 'reviewed' ? 'revisado' : 'por revisar', m.priority ? 'sí' : 'no', m.fit_at_add ?? ''].map(esc).join(','));
   }
   // H4: sin registro de auditoría no hay archivo.
