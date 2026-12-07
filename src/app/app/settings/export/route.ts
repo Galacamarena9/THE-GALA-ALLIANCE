@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { EXPORT_SOURCES } from '@/lib/privacy/export-tables';
+import { auditExport } from '@/lib/data/export-audit';
+import { countExportRecords } from '@/lib/domain/export-policy';
 
 /**
  * Derecho de acceso y portabilidad: descarga en JSON de todos los datos propios.
@@ -32,6 +34,11 @@ export async function GET() {
       void _u;
       sections.athlete_profile = [{ ...(sections.athlete_profile[0] as object), ...fields }];
     }
+  }
+
+  // H4: el acceso a los propios datos también queda registrado; sin registro no hay archivo.
+  if (!(await auditExport(supabase, 'personal_data', countExportRecords(sections)))) {
+    return NextResponse.json({ error: 'export_unavailable' }, { status: 500 });
   }
 
   const body = {

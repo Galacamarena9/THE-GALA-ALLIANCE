@@ -3,6 +3,7 @@ import { getSession } from '@/lib/session';
 import { loadAgencyCases } from '@/lib/data/agency-cases';
 import { casesToCsv } from '@/lib/domain/agency-cases';
 import { createClient } from '@/lib/supabase/server';
+import { auditExport } from '@/lib/data/export-audit';
 
 /** Exportación CSV de los procesos de las agencias del usuario. La RLS limita las filas a sus agencias. */
 export async function GET() {
@@ -17,6 +18,10 @@ export async function GET() {
     athlete: c.athleteName, institution: c.institutionName, sport: c.sportId ? sportName.get(c.sportId) ?? c.sportId : null,
     cycle: c.cycle, stage: c.stage, owner: c.ownerName, nextAction: c.nextAction, nextActionDue: c.nextActionDue, updatedAt: c.updatedAt,
   })));
+  // H4: sin registro de auditoría no hay archivo.
+  if (!(await auditExport(supabase, 'agency_cases', data.cases.length))) {
+    return new NextResponse('No hemos podido preparar la exportación. Vuelve a intentarlo.', { status: 500, headers: { 'Cache-Control': 'no-store' } });
+  }
   const day = new Date().toISOString().slice(0, 10);
   return new NextResponse(`﻿${csv}`, {
     headers: {

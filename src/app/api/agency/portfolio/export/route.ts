@@ -3,6 +3,8 @@ import { getSession } from '@/lib/session';
 import { loadCrm } from '@/lib/data/athletes-crm';
 import { parseCrmFilters } from '@/lib/domain/athletes-crm';
 import { crmExportFilename, crmExportRows, crmToCsv } from '@/lib/domain/crm-export';
+import { createClient } from '@/lib/supabase/server';
+import { auditExport } from '@/lib/data/export-audit';
 
 /**
  * TGA A.3 · Exporta «Mis atletas» a CSV (separador «;», BOM para Excel en español) con los filtros de la URL.
@@ -22,7 +24,12 @@ export async function GET(req: NextRequest) {
     return new NextResponse('No hemos podido preparar la exportación. Vuelve a intentarlo.', { status: 500, headers: { 'Cache-Control': 'no-store' } });
   }
   if (data.state === 'no_agency') return new NextResponse('Primero registra tu agencia.', { status: 404 });
-  const csv = crmToCsv(crmExportRows(data.rows, filters));
+  const exportRows = crmExportRows(data.rows, filters);
+  const csv = crmToCsv(exportRows);
+  // H4: sin registro de auditoría no hay archivo.
+  if (!(await auditExport(await createClient(), 'agency_portfolio', exportRows.length))) {
+    return new NextResponse('No hemos podido preparar la exportación. Vuelve a intentarlo.', { status: 500, headers: { 'Cache-Control': 'no-store' } });
+  }
   return new NextResponse(csv, {
     headers: {
       'Content-Type': 'text/csv; charset=utf-8',

@@ -37,6 +37,8 @@ El porcentaje cuenta IMPLEMENTADO = 1 y PARCIAL = 0,5 sobre los criterios de ace
 
 > **Corrección (slice 1):** H1, H2 y H3 se corrigen en `supabase/migrations/20270104000100_role_matrix_least_privilege.sql` (catálogo `org-policy-2027-01-04`). Pruebas negativas `MATRIZ-*` en `supabase/tests/rls.test.mjs`. `analyst` conserva la visibilidad porque ya tenía `discover`; si debe ver menores sigue siendo la decisión D3.
 
+> **Corrección (slice 2):** H4 se corrige en `supabase/migrations/20270104000200_export_audit.sql` (`log_export` y `shortlist_export_flags`). Las seis rutas de exportación registran en `audit_logs` (y en `org_activity` si hay organización) antes de entregar el archivo: si el registro falla, no hay archivo. La exportación de shortlists respeta `allow_export` (altura y vídeo). Pruebas `EXP-*` en `supabase/tests/rls.test.mjs` y `src/lib/domain/export-policy.test.ts`. La finalidad se registra por tipo de exportación; pedírsela al usuario es una decisión de producto.
+
 ---
 
 ## 2. Inventario real

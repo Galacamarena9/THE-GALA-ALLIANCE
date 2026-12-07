@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { csvCell } from '@/lib/domain/agency-cases';
 import { siteUrl } from '@/lib/env';
+import { auditExport } from '@/lib/data/export-audit';
 
 /**
  * Exporta una lista guardada a CSV. Solo incluye lo que el directorio ya deja ver al usuario
@@ -37,6 +38,10 @@ export async function GET(req: NextRequest) {
     ];
   });
   const csv = [head, ...rows].map((r) => r.map((c) => csvCell(c as string | number | null)).join(',')).join('\r\n') + '\r\n';
+  // H4: sin registro de auditoría no hay archivo.
+  if (!(await auditExport(supabase, 'saved_list', rows.length))) {
+    return new NextResponse('No hemos podido preparar la exportación. Vuelve a intentarlo.', { status: 500, headers: { 'Cache-Control': 'no-store' } });
+  }
   const name = (list ?? 'listas').toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'lista';
   return new NextResponse(`﻿${csv}`, {
     headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="${name}.csv"`, 'Cache-Control': 'no-store' },
