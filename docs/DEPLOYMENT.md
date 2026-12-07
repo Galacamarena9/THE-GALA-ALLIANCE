@@ -1,6 +1,6 @@
-# Despliegue (Next.js + Supabase + Netlify)
+# Despliegue (Next.js + Supabase + Cloudflare Workers)
 
-Adaptado de las guías de Lovable (SELF_HOSTING y CUSTOM_DOMAIN_SETUP), que describían una SPA Vite con 26 edge functions y otra marca ("The Recruit Hub").
+El hosting real es **Cloudflare Workers** (worker `the-gala-alliance`, decisión D-29), que despliega solo con cada push a `main`. Pasos de conexión y variables: [ops/CLOUDFLARE.md](ops/CLOUDFLARE.md) y [ops/SERVICIOS.md](ops/SERVICIOS.md). Netlify ya no se usa.
 
 ## 1. Supabase
 
@@ -15,7 +15,7 @@ Adaptado de las guías de Lovable (SELF_HOSTING y CUSTOM_DOMAIN_SETUP), que desc
    `insert into user_roles (user_id, role) values ('<uuid>', 'admin');`
 7. Activa MFA para las cuentas admin.
 
-## 2. Variables de entorno (Netlify → Site settings → Environment)
+## 2. Variables de entorno (Cloudflare → Workers & Pages → `the-gala-alliance` → Settings → Variables and Secrets)
 
 | Variable | Uso |
 |---|---|
@@ -47,7 +47,7 @@ La clave secreta de Supabase solo la usa `src/app/api/stripe/webhook/route.ts`, 
 
 ## 3. Dominio
 
-- Netlify → Domain management → añade el dominio raíz y `www`. Usa los DNS de Netlify o los registros A/CNAME que indique el panel. El HTTPS se emite solo.
+- Cloudflare → Workers & Pages → `the-gala-alliance` → Settings → Domains & Routes: el dominio raíz y `www` ya apuntan al worker. El HTTPS lo emite Cloudflare.
 - Actualiza la Site URL de Supabase con el dominio final.
 
 ## 4. Correo (Resend, dominio `thegalaalliance.com`)
@@ -58,7 +58,7 @@ La clave secreta de Supabase solo la usa `src/app/api/stripe/webhook/route.ts`, 
    `hola@thegalaalliance.com`, nombre `The Gala Alliance`.
 3. Supabase → Authentication → URL Configuration → Site URL `https://thegalaalliance.com` y añade
    `https://thegalaalliance.com/auth/callback` a las Redirect URLs.
-4. Netlify → `NEXT_PUBLIC_SITE_URL=https://thegalaalliance.com`.
+4. Cloudflare → `NEXT_PUBLIC_SITE_URL=https://thegalaalliance.com` como variable de build y de runtime, y volver a desplegar.
 5. Crea el buzón `seguridad@` y sustituye `[email]` en `src/content/legal.ts` (recursos DSA y reclamaciones)
    solo cuando reciba correo de verdad.
 

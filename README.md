@@ -7,7 +7,7 @@ verificable, para que ningún atleta con nivel dependa de su visibilidad, de su 
 College Recruiting (becas en EE. UU.) es la vertical principal; clubes y academias, marcas y eventos completan la red.
 Posicionamiento centralizado en `src/content/brand.ts`. Auditoría: [docs/AUDIT_PLAN.md](docs/AUDIT_PLAN.md) · Estrategia, roadmap y backlog: [docs/STRATEGY.md](docs/STRATEGY.md) · Auditoría Fase 0 con evidencias: [docs/audit/](docs/audit/README.md).
 
-Stack: Next.js 16 (App Router) · Supabase (Postgres + Auth + RLS) · Netlify · Claude API (Gala IA).
+Stack: Next.js 16 (App Router) · Supabase (Postgres + Auth + RLS) · Cloudflare Workers (OpenNext) · Claude API (Gala IA).
 
 ## Qué incluye
 
@@ -49,7 +49,7 @@ Documentación: [modelo de negocio](docs/BUSINESS_MODEL.md) · [qué se portó d
 1. **Supabase**: crea un proyecto (región UE) y aplica las migraciones de `supabase/migrations/` en orden
    (`supabase link --project-ref <ref>` y `supabase db push`, o pegándolas en el SQL Editor).
 2. En Supabase → Authentication → URL Configuration, añade `https://TU-DOMINIO/auth/callback` como redirect.
-3. Variables de entorno: copia `.env.example` a `.env.local` y rellénalas (las mismas en Netlify).
+3. Variables de entorno: copia `.env.example` a `.env.local` y rellénalas (las mismas en Cloudflare, ver docs/ops/CLOUDFLARE.md).
 4. Crea tu usuario admin: regístrate en la web y después, en el SQL Editor:
    ```sql
    insert into user_roles (user_id, role) select id, 'admin' from auth.users where email = 'TU_EMAIL';
