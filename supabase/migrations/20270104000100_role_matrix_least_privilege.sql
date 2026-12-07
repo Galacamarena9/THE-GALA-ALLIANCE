@@ -2,7 +2,7 @@
 -- Mínimo privilegio y deny by default, sin crear roles ni capacidades nuevas.
 --
 -- H1 · admissions deja de leer y escribir notas internas de scouting (org_notes): pierde 'notes'.
--- H3 · compliance deja de ver candidatos y necesidades de recruiting: pierde 'candidates'. Hasta que exista
+-- H3 · compliance deja de ver candidatos, necesidades y la actividad ligada a atletas: pierde 'candidates'. Hasta que exista
 --      la cola de compliance (slice 8) conserva solo 'audit'.
 -- H2 · is_verified_recruiter() deja de valer para cualquier miembro: exige una organización activa
 --      (no suspendida, comprometida ni cerrada) y un rol con la capacidad 'discover' del catálogo.
@@ -44,3 +44,12 @@ returns boolean language sql stable security definer set search_path = public as
        and 'discover' = any (public.org_role_caps(m.member_role::text))
   );
 $$;
+
+-- H3 (cont.) · El feed de actividad revelaba a compliance qué atletas son candidatos (athlete_id, etapas, notas).
+-- Con solo 'audit' se ven los eventos de la organización que no apuntan a un atleta (miembros, roles,
+-- exportaciones); los eventos de un atleta exigen 'candidates'. Sin cambios para quien ya tenía 'candidates'.
+drop policy if exists org_activity_select on public.org_activity;
+create policy org_activity_select on public.org_activity for select to authenticated
+  using (public.org_can(organization_id, 'candidates')
+         or (athlete_id is null and public.org_can(organization_id, 'audit'))
+         or public.is_admin());

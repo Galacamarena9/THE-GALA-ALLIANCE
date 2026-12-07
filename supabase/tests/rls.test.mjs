@@ -5199,6 +5199,10 @@ try {
       eq(await n(`select count(*)::int n from recruiting_needs where organization_id = $1`), 0, 'necesidades');
       eq(await n(`select count(*)::int n from org_notes where organization_id = $1`), 0, 'notas');
       eq((await as(probe, `select org_can($1, 'audit') a`, [org])).rows[0].a, true, 'auditoría');
+      eq(await n(`select count(*)::int n from org_activity where organization_id = $1 and athlete_id is not null`), 0, 'actividad ligada a atletas');
+      eq(await n(`select count(*)::int n from org_activity where organization_id = $1 and athlete_id is null`) > 0, true, 'actividad de la organización (miembros)');
+      await setRole('coach');
+      eq(await n(`select count(*)::int n from org_activity where organization_id = $1 and athlete_id is not null`) > 0, true, 'control: el coach sí ve la actividad del candidato');
     });
 
     await check('MATRIZ-H2 · viewer, staff, compliance y admissions no ven perfiles «verified_orgs» ni menores', async () => {
