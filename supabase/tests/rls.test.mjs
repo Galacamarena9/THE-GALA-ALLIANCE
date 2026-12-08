@@ -5355,6 +5355,7 @@ try {
       await expectError(() => as(agB, `insert into recruiting_case_activities (case_id, kind, body) values ($1, 'note', 'intrusión')`, [caseA]), /row-level security|not_allowed|permission denied/);
       await expectError(() => as(agB, `insert into recruiting_case_tasks (case_id, title) values ($1, 'intrusión')`, [caseA]), /row-level security|not_allowed|permission denied/);
       // Sin efecto: o la fila no es visible (0 filas) o la tabla ni siquiera admite esa orden (permission denied).
+      // `delete` en recruiting_cases no se concede a authenticated (agency_core.sql:246): ahí se prueba el GRANT, no la RLS.
       const noEffect = (label, sql, params) => as(agB, sql, params).then((r) => eq(r.rowCount, 0, label),
         (e) => { if (!/permission denied|row-level security/.test(e.message)) throw e; });
       await noEffect('mover el proceso', `update recruiting_cases set stage = 'closed' where id = $1`, [caseA]);
@@ -5362,7 +5363,7 @@ try {
       await noEffect('editar el contacto', `update agency_contacts set email = 'x@intruso.test' where id = $1`, [contactA]);
       await noEffect('borrar el contacto', `delete from agency_contacts where id = $1`, [contactA]);
       await noEffect('borrar la tarea', `delete from recruiting_case_tasks where case_id = $1`, [caseA]);
-      await expectError(() => as(agB, `insert into recruiting_cases (agency_id, athlete_id, institution_name, sport_id, cycle) values ($1, $2, 'X', 'basketball', '2027-28')`, [AgA, Z]), /row-level security|representation_required|owner_not_member/);
+      await expectError(() => as(agB, `insert into recruiting_cases (agency_id, athlete_id, institution_name, sport_id, cycle) values ($1, $2, 'X', 'basketball', '2027-28')`, [AgA, Z]), /owner_not_member/);
       await expectError(() => as(agB, `insert into recruiting_cases (agency_id, athlete_id, institution_name, sport_id, cycle) values ($1, $2, 'X', 'basketball', '2027-28')`, [AgB, Z]), /row-level security|representation_required/);
       await expectError(() => as(agB, `select * from case_outreach_create($1, null, 'a@b.co', 'Hola', 'Cuerpo de prueba')`, [caseA]), /not_allowed|row-level security|representation_required/);
       await expectError(() => as(agB, `select case_outreach_mark($1, 'sent')`, [outA]), /not_allowed/);
@@ -5382,6 +5383,8 @@ try {
       const g1 = await grant(AgA);
       eq(await see(agA), 1, 'agencia con concesión y documents.view');
       eq(await see(agA2), 0, 'miembro de la agencia sin asignación');
+      await as(agA, `select representation_assign($1, $2, 'secondary')`, [repZ, agA2]);
+      eq(await see(agA2), 1, 'el mismo miembro, ya asignado (control positivo)');
       eq(await see(agB), 0, 'otra agencia');
       eq(await see(deanU), 0, 'universidad sin concesión');
       await db.query(`update document_access_grants set expires_at = now() - interval '1 minute' where id = $1`, [g1]);
@@ -5398,7 +5401,7 @@ try {
 
     await check('AISL-5 · ruta adivinada desde otra agencia: ni con una concesión a su nombre sin representar al atleta; tampoco sube a su carpeta', async () => {
       const g3 = await grant(AgB);
-      eq(await see(agB), 0, 'concesión a otra agencia que no representa al atleta');
+      eq(await see(agB), 0, 'otra agencia con una concesión a su nombre');
       eq(await stor(agB, `select count(*)::int n from storage.objects where name like $1`, [`${Z}/%`]), 0, 'carpeta del atleta');
       eq(await stor(agB, `select count(*)::int n from storage.objects where bucket_id = 'athlete-documents'`), 0, 'todo el bucket');
       await expectError(() => as(agB, `select document_open($1)`, [docZ]), /not_found|not_allowed/);
