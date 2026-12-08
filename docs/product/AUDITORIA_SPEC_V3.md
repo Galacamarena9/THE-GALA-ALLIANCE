@@ -39,6 +39,18 @@ El porcentaje cuenta IMPLEMENTADO = 1 y PARCIAL = 0,5 sobre los criterios de ace
 
 > **Corrección (slice 2):** H4 se corrige en `supabase/migrations/20270104000200_export_audit.sql` (`log_export` y `athlete_export_flags`). Las seis rutas de exportación registran en `audit_logs` (y en `org_activity` si hay organización) antes de entregar el archivo: si el registro falla, no hay archivo. Las exportaciones de shortlists y de listas guardadas respetan `allow_export` (altura y vídeo); sin preferencia del atleta, la celda dice «Sin permiso del atleta». `log_export` comprueba que la lista pertenece a la organización y frena a 120 exportaciones por persona y hora. Pruebas `EXP-*` en `supabase/tests/rls.test.mjs` y `src/lib/domain/export-policy.test.ts`. Límites: la auditoría cubre las rutas de la aplicación, no la lectura directa por la API que la RLS ya permite; la finalidad se registra por tipo de exportación (pedírsela al usuario es una decisión de producto); el atleta aún no tiene pantalla para permitir la exportación (pendiente de producto). La exportación de cartera de agencia no aplica `allow_export`: la cubre el consentimiento de representación.
 
+> **Corrección (slice 3, solo pruebas):** el bloque `AISL-*` de `supabase/tests/rls.test.mjs` cubre lo que faltaba de 14 #12 y 32 #7/#12, sin cambiar el producto:
+> - **(a) Segunda agencia, no una marca:** no lee ni escribe procesos, historial, tareas, contactos ni envíos (`case_outreach`) de la primera.
+> - **(b) Storage de `athlete-documents` con agencia:**
+>   - sin concesión, no;
+>   - con concesión y `documents.view`, sí;
+>   - con la concesión caducada, sin el permiso o con la concesión revocada, no;
+>   - tampoco un miembro de la agencia sin asignar.
+> - **(c) Universidad y agencia:** la universidad no ve procesos de agencia, y la agencia no ve `org_candidates`, `org_notes` ni `recruiting_needs` de la universidad.
+> - **(d) Ruta adivinada:** otra agencia no abre ni sube archivos en la carpeta del atleta, ni siquiera con una concesión a su nombre si no lo representa.
+>
+> Ninguna prueba encontró un fallo de acceso. Dos barreras resultaron más estrictas de lo esperado: `delete` en `recruiting_cases` no se concede a `authenticated` (`agency_core.sql:246`: solo `select, insert, update`), y crear un proceso en nombre de otra agencia lo para `owner_not_member`.
+
 ---
 
 ## 2. Inventario real
