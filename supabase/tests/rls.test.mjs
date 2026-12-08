@@ -5300,6 +5300,120 @@ try {
     });
   }
 
+  // ---------------------------------------------------------------- Aislamiento y Storage (auditoría Spec v3, slice 3)
+  // Solo pruebas: no cambia el producto. Cierra 14 #12 y 32 #7/#12 de docs/product/AUDITORIA_SPEC_V3.md.
+  results.push('\nAislamiento entre agencias, universidad ↔ agencia y Storage (slice 3)');
+  {
+    const agA = await mkUser('s3-agente-a', 'agent', 38); const agA2 = await mkUser('s3-agente-a2', 'agent', 30);
+    const agB = await mkUser('s3-agente-b', 'agent', 41); const deanU = await mkUser('s3-dean', 'university', 50);
+    const Z = await mkUser('s3-atleta', 'athlete', 20);
+    const AgA = (await as(agA, `insert into organizations (name, type, created_by) values ('Agencia S3 A', 'agency', $1) returning id`, [agA])).rows[0].id;
+    const AgB = (await as(agB, `insert into organizations (name, type, created_by) values ('Agencia S3 B', 'agency', $1) returning id`, [agB])).rows[0].id;
+    const Uni = (await as(deanU, `insert into organizations (name, type, created_by) values ('S3 State University', 'university', $1) returning id`, [deanU])).rows[0].id;
+    for (const o of [AgA, AgB, Uni]) await as(u.admin, `update organizations set verification_status = 'verified' where id = $1`, [o]);
+    await db.query(`insert into organization_members (organization_id, user_id, member_role, agency_role) values ($1, $2, 'recruiter', 'recruiter')`, [AgA, agA2]);
+    const PERMS_Z = [...BASIC_PERMS, 'organization.contact', 'documents.view'];
+    const repZ = await repRequest(agA, AgA, Z, { perms: PERMS_Z });
+    await as(Z, `select representation_respond($1, true)`, [repZ]);
+    // Datos privados de la agencia A sobre su atleta.
+    const contactA = (await as(agA, `insert into agency_contacts (agency_id, institution_name, sport_id, name, role_title, email)
+      values ($1, 'S3 State University', 'basketball', 'Coach Lee', 'Head Coach', 'lee@s3.edu') returning id`, [AgA])).rows[0].id;
+    const caseA = (await as(agA, `insert into recruiting_cases (agency_id, athlete_id, institution_name, sport_id, cycle, contact_id, stage)
+      values ($1, $2, 'S3 State University', 'basketball', '2027-28', $3, 'approved_to_contact') returning id`, [AgA, Z, contactA])).rows[0].id;
+    await as(agA, `insert into recruiting_case_activities (case_id, kind, body) values ($1, 'note', 'Nota interna de la agencia A')`, [caseA]);
+    await as(agA, `insert into recruiting_case_tasks (case_id, title, assignee_id, due_date) values ($1, 'Llamar al coach', $2, current_date + 3)`, [caseA, agA]);
+    const outA = (await as(agA, `select * from case_outreach_create($1, null, 'lee@s3.edu', 'Prospect: guard, class of 2027', 'Hi Coach, sharing a profile for your review.')`, [caseA])).rows[0].id;
+    // Datos privados de la universidad.
+    await as(deanU, `insert into org_notes (organization_id, athlete_id, author_id, body) values ($1, $2, $3, 'Scouting privado S3')`, [Uni, Z, deanU]);
+    await as(deanU, `insert into recruiting_needs (organization_id, title, sport_id) values ($1, 'Bases 2028', 'basketball')`, [Uni]);
+    await as(deanU, `insert into org_candidates (organization_id, athlete_id) values ($1, $2)`, [Uni, Z]);
+    // Un documento del atleta con su archivo en Storage.
+    const path = `${Z}/s3-expediente.pdf`;
+    const docZ = (await as(Z, `insert into athlete_documents (athlete_id, kind, title, storage_path, uploaded_at) values ($1, 'transcript', 'Expediente S3', $2, now()) returning id`, [Z, path])).rows[0].id;
+    await db.query(`insert into storage.objects (bucket_id, name) values ('athlete-documents', $1)`, [path]);
+    const cnt = async (who, sql, params = []) => (await as(who, sql, params)).rows[0].n;
+    const see = (who) => stor(who, `select count(*)::int n from storage.objects where name = $1`, [path]);
+    const grant = async (org) => (await as(Z, `insert into document_access_grants (document_id, athlete_id, organization_id, purpose, expires_at)
+      values ($1, $2, $3, 'application_review', now() + interval '5 days') returning id`, [docZ, Z, org])).rows[0].id;
+
+    await check('AISL-0 · control positivo: la agencia A ve su proceso, contacto, historial, tareas y envío; la universidad, sus notas, necesidades y candidatos', async () => {
+      eq(await cnt(agA, `select count(*)::int n from recruiting_cases where id = $1`, [caseA]), 1, 'proceso');
+      eq(await cnt(agA, `select count(*)::int n from agency_contacts where id = $1`, [contactA]), 1, 'contacto');
+      eq(await cnt(agA, `select count(*)::int n from recruiting_case_activities where case_id = $1 and kind = 'note'`, [caseA]), 1, 'nota interna');
+      eq(await cnt(agA, `select count(*)::int n from recruiting_case_tasks where case_id = $1`, [caseA]), 1, 'tarea');
+      eq(await cnt(agA, `select count(*)::int n from case_outreach where id = $1`, [outA]), 1, 'envío');
+      for (const t of ['org_notes', 'recruiting_needs', 'org_candidates']) eq(await cnt(deanU, `select count(*)::int n from ${t} where organization_id = $1`, [Uni]), 1, t);
+    });
+
+    await check('AISL-1 · una segunda agencia (no una marca) no ve procesos, historial, tareas, contactos ni envíos de la primera', async () => {
+      for (const t of ['recruiting_cases', 'agency_contacts', 'case_outreach']) eq(await cnt(agB, `select count(*)::int n from ${t} where agency_id = $1`, [AgA]), 0, t);
+      for (const t of ['recruiting_case_activities', 'recruiting_case_tasks']) eq(await cnt(agB, `select count(*)::int n from ${t} where case_id = $1`, [caseA]), 0, t);
+      eq(await cnt(agB, `select count(*)::int n from case_outreach_list($1)`, [caseA]), 0, 'lista de envíos ajena');
+    });
+
+    await check('AISL-2 · la segunda agencia tampoco escribe: ni historial, ni tareas, ni mover, borrar o crear procesos, ni contactos, ni envíos', async () => {
+      await expectError(() => as(agB, `insert into recruiting_case_activities (case_id, kind, body) values ($1, 'note', 'intrusión')`, [caseA]), /row-level security|not_allowed|permission denied/);
+      await expectError(() => as(agB, `insert into recruiting_case_tasks (case_id, title) values ($1, 'intrusión')`, [caseA]), /row-level security|not_allowed|permission denied/);
+      // Sin efecto: o la fila no es visible (0 filas) o la tabla ni siquiera admite esa orden (permission denied).
+      // `delete` en recruiting_cases no se concede a authenticated (agency_core.sql:246): ahí se prueba el GRANT, no la RLS.
+      const noEffect = (label, sql, params) => as(agB, sql, params).then((r) => eq(r.rowCount, 0, label),
+        (e) => { if (!/permission denied|row-level security/.test(e.message)) throw e; });
+      await noEffect('mover el proceso', `update recruiting_cases set stage = 'closed' where id = $1`, [caseA]);
+      await noEffect('borrar el proceso', `delete from recruiting_cases where id = $1`, [caseA]);
+      await noEffect('editar el contacto', `update agency_contacts set email = 'x@intruso.test' where id = $1`, [contactA]);
+      await noEffect('borrar el contacto', `delete from agency_contacts where id = $1`, [contactA]);
+      await noEffect('borrar la tarea', `delete from recruiting_case_tasks where case_id = $1`, [caseA]);
+      await expectError(() => as(agB, `insert into recruiting_cases (agency_id, athlete_id, institution_name, sport_id, cycle) values ($1, $2, 'X', 'basketball', '2027-28')`, [AgA, Z]), /owner_not_member/);
+      await expectError(() => as(agB, `insert into recruiting_cases (agency_id, athlete_id, institution_name, sport_id, cycle) values ($1, $2, 'X', 'basketball', '2027-28')`, [AgB, Z]), /row-level security|representation_required/);
+      await expectError(() => as(agB, `select * from case_outreach_create($1, null, 'a@b.co', 'Hola', 'Cuerpo de prueba')`, [caseA]), /not_allowed|row-level security|representation_required/);
+      await expectError(() => as(agB, `select case_outreach_mark($1, 'sent')`, [outA]), /not_allowed/);
+      const after = (await db.query(`select c.stage, k.email from recruiting_cases c join agency_contacts k on k.id = c.contact_id where c.id = $1`, [caseA])).rows[0];
+      eq(after.stage, 'approved_to_contact', 'el proceso sigue igual'); eq(after.email, 'lee@s3.edu', 'el contacto sigue igual');
+    });
+
+    await check('AISL-3 · universidad → procesos de agencia = 0; agencia → candidatos, notas y necesidades de la universidad = 0', async () => {
+      for (const t of ['recruiting_cases', 'agency_contacts', 'case_outreach']) eq(await cnt(deanU, `select count(*)::int n from ${t} where agency_id = $1`, [AgA]), 0, `universidad → ${t}`);
+      eq(await cnt(deanU, `select count(*)::int n from recruiting_case_activities where case_id = $1`, [caseA]), 0, 'universidad → historial');
+      for (const t of ['org_candidates', 'org_notes', 'recruiting_needs']) eq(await cnt(agA, `select count(*)::int n from ${t} where organization_id = $1`, [Uni]), 0, `agencia → ${t}`);
+      await expectError(() => as(agA, `insert into org_notes (organization_id, athlete_id, author_id, body) values ($1, $2, $3, 'intrusión')`, [Uni, Z, agA]), /row-level security/);
+    });
+
+    await check('AISL-4 · Storage con agencia: sin concesión no; con concesión y documents.view sí; caducada, sin permiso o revocada, no', async () => {
+      eq(await see(agA), 0, 'agencia sin concesión');
+      const g1 = await grant(AgA);
+      eq(await see(agA), 1, 'agencia con concesión y documents.view');
+      eq(await see(agA2), 0, 'miembro de la agencia sin asignación');
+      await as(agA, `select representation_assign($1, $2, 'secondary')`, [repZ, agA2]);
+      eq(await see(agA2), 1, 'el mismo miembro, ya asignado (control positivo)');
+      eq(await see(agB), 0, 'otra agencia');
+      eq(await see(deanU), 0, 'universidad sin concesión');
+      await db.query(`update document_access_grants set expires_at = now() - interval '1 minute' where id = $1`, [g1]);
+      eq(await see(agA), 0, 'concesión caducada');
+      const g2 = await grant(AgA);
+      eq(await see(agA), 1, 'nueva concesión');
+      await as(Z, `select representation_set_permissions($1, $2::text[])`, [repZ, PERMS_Z.filter((p) => p !== 'documents.view')]);
+      eq(await see(agA), 0, 'concesión sin documents.view');
+      await as(Z, `select representation_set_permissions($1, $2::text[])`, [repZ, PERMS_Z]);
+      eq(await see(agA), 1, 'permiso devuelto');
+      await as(Z, `update document_access_grants set revoked_at = now() where id = $1`, [g2]);
+      eq(await see(agA), 0, 'concesión revocada');
+    });
+
+    await check('AISL-5 · ruta adivinada desde otra agencia: ni con una concesión a su nombre sin representar al atleta; tampoco sube a su carpeta', async () => {
+      const g3 = await grant(AgB);
+      eq(await see(agB), 0, 'otra agencia con una concesión a su nombre');
+      eq(await stor(agB, `select count(*)::int n from storage.objects where name like $1`, [`${Z}/%`]), 0, 'carpeta del atleta');
+      eq(await stor(agB, `select count(*)::int n from storage.objects where bucket_id = 'athlete-documents'`), 0, 'todo el bucket');
+      await expectError(() => as(agB, `select document_open($1)`, [docZ]), /not_found|not_allowed/);
+      for (const who of [agA, agB]) {
+        await expectError(() => as(who, `insert into storage.objects (bucket_id, name) values ('athlete-documents', $1)`, [`${Z}/falso.pdf`]), /row-level security/);
+        await expectError(() => as(who, `insert into storage.objects (bucket_id, name) values ('athlete-documents', $1)`, [`../${Z}/falso.pdf`]), /row-level security/);
+      }
+      await as(Z, `update document_access_grants set revoked_at = now() where id = $1`, [g3]);
+      eq((await db.query(`select count(*)::int n from storage.objects where name like $1`, [`%${Z}/falso.pdf`])).rows[0].n, 0, 'nada subido');
+    });
+  }
+
   results.push('\nFase 8: mínimo privilegio (con los privilegios por defecto de Supabase)');
   await check('MP-1 la API no hereda privilegios por defecto: tablas nuevas cerradas, token_hash y registros de cookies ilegibles', async () => {
     await db.query(`create table public.f8_probe (id int primary key)`);
