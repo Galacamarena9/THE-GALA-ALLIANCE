@@ -7,15 +7,17 @@ import type { FormState } from '@/app/actions/auth';
 import { createRecruitingLink, requestCoachAccess } from '@/app/actions/recruiting';
 import { Notice, cx, inputClass } from '@/components/ui';
 import { SubmitButton } from '@/components/SubmitButton';
+import { useSubmitKeepingValues } from '@/components/form-submit';
 
 /** Formulario del coach en la ficha pública (inglés). */
 export function CoachAccessForm() {
-  const [state, action] = useActionState<FormState, FormData>(requestCoachAccess, undefined);
+  const [state, action, pending] = useActionState<FormState, FormData>(requestCoachAccess, undefined);
+  const { ref, onSubmit } = useSubmitKeepingValues(action, state, pending);
   if (state?.ok) {
     return <p className="rounded-xl bg-ok/10 px-4 py-3 text-sm text-ok ring-1 ring-inset ring-ok/25" role="status">{state.message}</p>;
   }
   return (
-    <form action={action} className="grid gap-3 sm:grid-cols-2">
+    <form ref={ref} action={action} onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-2">
       <label className="text-sm text-muted">Full name
         <input name="name" required autoComplete="name" className={cx(inputClass, 'mt-1')} />
       </label>
@@ -51,9 +53,10 @@ export function CopyButton({ text, label = 'Copiar enlace' }: { text: string; la
 
 /** Crear un enlace nuevo (atleta adulto o familia de un menor). */
 export function NewLinkForm({ athleteId }: { athleteId: string }) {
-  const [state, action] = useActionState<FormState, FormData>(createRecruitingLink, undefined);
+  const [state, action, pending] = useActionState<FormState, FormData>(createRecruitingLink, undefined);
+  const { ref, onSubmit } = useSubmitKeepingValues(action, state, pending);
   return (
-    <form action={action} className="space-y-3">
+    <form ref={ref} action={action} onSubmit={onSubmit} className="space-y-3">
       <input type="hidden" name="athlete_id" value={athleteId} />
       <label className="block text-sm text-muted">¿Para quién es?
         <input name="label" required maxLength={120} placeholder="Coach Smith – Gonzaga University" className={cx(inputClass, 'mt-1')} />

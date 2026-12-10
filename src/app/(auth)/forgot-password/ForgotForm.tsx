@@ -6,9 +6,11 @@ import Link from 'next/link';
 import { requestPasswordReset, type FormState } from '@/app/actions/auth';
 import { Field, inputClass, Notice } from '@/components/ui';
 import { SubmitButton } from '@/components/SubmitButton';
+import { useSubmitKeepingValues } from '@/components/form-submit';
 
 export function ForgotForm() {
-  const [state, action] = useActionState<FormState, FormData>(requestPasswordReset, undefined);
+  const [state, action, pending] = useActionState<FormState, FormData>(requestPasswordReset, undefined);
+  const { ref, onSubmit } = useSubmitKeepingValues(action, state, pending);
   if (state?.ok) {
     return (
       <div className="space-y-5">
@@ -19,7 +21,7 @@ export function ForgotForm() {
     );
   }
   return (
-    <form action={action} className="space-y-5">
+    <form ref={ref} action={action} onSubmit={onSubmit} className="space-y-5">
       {state?.error && <Notice tone="danger">{state.error}</Notice>}
       <Field label="Email" htmlFor="email">
         <input id="email" name="email" type="email" autoComplete="email" required className={inputClass} />
