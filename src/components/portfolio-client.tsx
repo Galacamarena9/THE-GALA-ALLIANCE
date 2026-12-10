@@ -7,6 +7,7 @@ import type { FormState } from '@/app/actions/auth';
 import { addAgencyNote, endRepresentation, updateAgencyNote } from '@/app/actions/portfolio';
 import { Button, Notice, cx, inputClass } from '@/components/ui';
 import { SubmitButton } from '@/components/SubmitButton';
+import { useSubmitKeepingValues } from '@/components/form-submit';
 import { filtersToQuery, SORT_LABEL, type PortfolioFilters, type PortfolioSort } from '@/lib/domain/portfolio';
 
 // ─── Barra de filtros (estado en la URL, enlaces compartibles) ───────────────
@@ -87,13 +88,14 @@ export function PortfolioFilterBar({
 
 export function NoteComposer({ agencyId, athleteId }: { agencyId: string; athleteId: string }) {
   const [kind, setKind] = useState<'note' | 'follow_up'>('note');
-  const formRef = useRef<HTMLFormElement>(null);
   const [len, setLen] = useState(0);
-  const [state, action] = useActionState<FormState, FormData>(async (prev, fd) => {
+  const [state, action, pending] = useActionState<FormState, FormData>(async (prev, fd) => {
     const res = await addAgencyNote(prev, fd);
-    if (res?.ok) { formRef.current?.reset(); setLen(0); }
+    if (res?.ok) setLen(0);
     return res;
   }, undefined);
+  // Se vacía al guardar bien; si falla, la nota escrita se queda.
+  const { ref: formRef, onSubmit } = useSubmitKeepingValues(action, state, pending);
 
   return (
     <section className="h-fit rounded-[var(--radius-card)] border border-line bg-surface p-4 sm:p-5">
@@ -114,7 +116,7 @@ export function NoteComposer({ agencyId, athleteId }: { agencyId: string; athlet
           </button>
         ))}
       </div>
-      <form ref={formRef} action={action} className="space-y-3">
+      <form ref={formRef} action={action} onSubmit={onSubmit} className="space-y-3">
         <input type="hidden" name="agency_id" value={agencyId} />
         <input type="hidden" name="athlete_id" value={athleteId} />
         <input type="hidden" name="kind" value={kind} />
@@ -152,11 +154,12 @@ export function NoteComposer({ agencyId, athleteId }: { agencyId: string; athlet
 
 export function NoteBody({ id, athleteId, body, done, canEdit }: { id: string; athleteId: string; body: string; done: boolean; canEdit: boolean }) {
   const [editing, setEditing] = useState(false);
-  const [state, action] = useActionState<FormState, FormData>(async (prev, fd) => {
+  const [state, action, pending] = useActionState<FormState, FormData>(async (prev, fd) => {
     const res = await updateAgencyNote(prev, fd);
     if (res?.ok) setEditing(false);
     return res;
   }, undefined);
+  const { ref, onSubmit } = useSubmitKeepingValues(action, state, pending);
 
   if (!editing) {
     return (
@@ -171,7 +174,7 @@ export function NoteBody({ id, athleteId, body, done, canEdit }: { id: string; a
     );
   }
   return (
-    <form action={action} className="mt-2 space-y-2">
+    <form ref={ref} action={action} onSubmit={onSubmit} className="mt-2 space-y-2">
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="athlete_id" value={athleteId} />
       <textarea name="body" defaultValue={body} rows={4} maxLength={5000} required className={inputClass} aria-label="Editar nota" autoFocus />

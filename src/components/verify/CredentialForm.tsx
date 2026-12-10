@@ -5,11 +5,13 @@ import { addCredential } from '@/app/actions/credentials';
 import type { FormState } from '@/app/actions/auth';
 import { Notice, inputClass } from '@/components/ui';
 import { SubmitButton } from '@/components/SubmitButton';
+import { useSubmitKeepingValues } from '@/components/form-submit';
 
 export function CredentialForm({ agencyId }: { agencyId: string | null }) {
-  const [state, action] = useActionState<FormState, FormData>(addCredential, undefined);
+  const [state, action, pending] = useActionState<FormState, FormData>(addCredential, undefined);
+  const { ref, onSubmit } = useSubmitKeepingValues(action, state, pending);
   return (
-    <form action={action} className="space-y-3">
+    <form ref={ref} action={action} onSubmit={onSubmit} className="space-y-3">
       {state?.error && <Notice tone="danger">{state.error}</Notice>}
       {state?.ok && <Notice tone="ok">{state.message}</Notice>}
       {agencyId && <input type="hidden" name="organization_id" value={agencyId} />}

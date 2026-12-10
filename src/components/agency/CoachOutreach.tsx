@@ -5,6 +5,7 @@ import { prepareOutreach, markOutreach, type PrepareState } from '@/app/actions/
 import { OUTREACH_STATUS_LABEL, awaitingTooLong, replyRate, type OutreachStatus } from '@/lib/domain/coach-outreach';
 import { Badge, Field, inputClass } from '@/components/ui';
 import { SubmitButton } from '@/components/SubmitButton';
+import { useSubmitKeepingValues } from '@/components/form-submit';
 
 export interface OutreachRow {
   id: string; toEmail: string; subject: string; status: OutreachStatus; sentAt: string | null; repliedAt: string | null;
@@ -51,7 +52,9 @@ export function CoachOutreach({ caseId, canSend, blockedReason, contacts, defaul
   caseId: string; canSend: boolean; blockedReason?: string | null; contacts: ContactOpt[]; defaultContactId: string | null;
   draft: { subject: string; body: string }; rows: OutreachRow[]; ncaaNote?: string | null; now: string;
 }) {
-  const [state, action] = useActionState<PrepareState, FormData>(prepareOutreach, {});
+  const [state, action, pending] = useActionState<PrepareState, FormData>(prepareOutreach, {});
+  // Si falla, el email editado se queda; se vacía solo al prepararlo bien.
+  const { ref, onSubmit } = useSubmitKeepingValues(action, state, pending);
   const [contactId, setContactId] = useState(defaultContactId ?? '');
   const contactEmail = contacts.find((c) => c.id === contactId)?.email ?? '';
   const rate = replyRate(rows);
@@ -101,7 +104,7 @@ export function CoachOutreach({ caseId, canSend, blockedReason, contacts, defaul
       {state.prepared && <Prepared p={state.prepared} />}
 
       {canSend ? (
-        <form action={action} className="space-y-3">
+        <form ref={ref} action={action} onSubmit={onSubmit} className="space-y-3">
           <input type="hidden" name="case_id" value={caseId} />
           {ncaaNote && <p className="rounded-lg border border-line bg-surface-2 p-3 text-xs text-muted">{ncaaNote}</p>}
           <div className="grid gap-3 sm:grid-cols-2">

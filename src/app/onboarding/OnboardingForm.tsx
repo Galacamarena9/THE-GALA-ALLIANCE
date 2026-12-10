@@ -10,6 +10,7 @@ import { ONBOARDING_COPY } from './copy';
 import type { Sport, SportPosition } from '@/lib/types';
 import { Field, inputClass, Notice, cx } from '@/components/ui';
 import { SubmitButton } from '@/components/SubmitButton';
+import { useSubmitKeepingValues } from '@/components/form-submit';
 
 const ORG_TYPES = { university: ['university', 'college'], coach: ['club', 'academy'], agent: ['agency'], brand: ['brand'] } as const;
 
@@ -34,7 +35,9 @@ export function OnboardingForm({
   sports: Sport[];
   positions: SportPosition[];
 }) {
-  const [state, action] = useActionState<FormState, FormData>(completeOnboarding, undefined);
+  const [state, action, pending] = useActionState<FormState, FormData>(completeOnboarding, undefined);
+  // Si falla, lo rellenado se queda para corregirlo y reintentar.
+  const { ref, onSubmit } = useSubmitKeepingValues(action, state, pending);
   const available = ACTORS.filter((a) => (!isMinor || !a.adultsOnly) && !existingRoles.includes(a.role));
   const [orgMode, setOrgMode] = useState<'create' | 'join_later'>(team ? 'join_later' : 'create');
   const [role, setRole] = useState(available.find((a) => a.role === initialRole)?.role ?? (isMinor ? 'athlete' : ''));
@@ -46,7 +49,7 @@ export function OnboardingForm({
   const orgLabels = locale === 'en' ? ORG_TYPE_LABEL_EN : ORG_TYPE_LABEL;
 
   return (
-    <form action={action} className="mt-8 space-y-8">
+    <form ref={ref} action={action} onSubmit={onSubmit} className="mt-8 space-y-8">
       {invite && <input type="hidden" name="invite" value={invite} />}
       {team && <input type="hidden" name="team" value={team} />}
       {next && <input type="hidden" name="next" value={next} />}
