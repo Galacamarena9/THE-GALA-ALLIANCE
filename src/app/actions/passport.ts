@@ -8,6 +8,7 @@ import { createClient } from '@/lib/supabase/server';
 import { requireSession } from '@/lib/session';
 import type { FormState } from './auth';
 import { DIVISION_PATHWAYS, validUsername } from '@/lib/domain/passport';
+import { legacyEnglish } from '@/lib/domain/english-legacy';
 
 const VIS = z.enum(['public', 'members', 'verified_orgs', 'connections', 'private']);
 const txt = (max: number) => z.string().trim().max(max).optional().transform((v) => (v ? v : null));
@@ -224,8 +225,6 @@ export async function deleteCareer(formData: FormData) {
 const academicsSchema = z.object({
   gpa: z.union([z.literal(''), z.coerce.number().min(0).max(20)]).optional().transform((v) => (v === '' || v == null ? null : v)),
   gpa_scale: z.coerce.number().refine((v) => [4, 5, 10, 20].includes(v), 'Escala no válida').default(10),
-  english_test: z.enum(['toefl', 'ielts', 'duolingo', 'cambridge', 'none', '']).optional().transform((v) => v || null),
-  english_score: txt(20),
   sat_score: int(400, 1600),
   act_score: int(1, 36),
   school_year: z.enum(['eso_3', 'eso_4', 'bach_1', 'bach_2', 'graduated', 'college', '']).optional().transform((v) => v || null),
@@ -246,7 +245,10 @@ export async function saveAcademics(_prev: FormState, formData: FormData): Promi
     return { fieldErrors: { gpa: 'La nota no puede superar la escala' } };
   }
   const supabase = await createClient();
-  const { error } = await supabase.from('athlete_academics').upsert({ athlete_id: session.userId, ...parsed.data }, { onConflict: 'athlete_id' });
+  // english_test / english_score se derivan de los certificados del editor: los leen el CV, la tarjeta de
+  // recruiting, la vista del coach, su filtro «con inglés» y el encaje con oportunidades.
+  const row = { athlete_id: session.userId, ...parsed.data, ...legacyEnglish(parsed.data) };
+  const { error } = await supabase.from('athlete_academics').upsert(row, { onConflict: 'athlete_id' });
   if (error) return { error: 'No se ha podido guardar el bloque académico.' };
   revalidatePath('/app/athlete', 'layout');
   return { ok: true, message: 'Datos académicos guardados' };
