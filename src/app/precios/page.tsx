@@ -38,6 +38,15 @@ const GROUPS: { id: string; title: string; intro: string; audiences: PlanAudienc
   { id: 'organizaciones', title: 'Universidades, academias y marcas', intro: 'Se verifican solas con el correo de su dominio oficial. Gratis durante el piloto.', audiences: ['organization', 'academy', 'brand'], cols: 'md:grid-cols-3' },
 ];
 
+/** Resumen por público (los importes salen del catálogo: si cambia un precio, cambia aquí). */
+const priceOf = (code: string) => PLANS.find((p) => p.code === code)?.price ?? '';
+const SUMMARY = [
+  { who: 'Agencias', price: priceOf('agent_solo'), note: '30 días gratis · precio fundador para las 15 primeras', group: 'agencias', hot: true },
+  { who: 'Atletas', price: priceOf('athlete_free'), note: 'Gratis para siempre', group: 'personas', hot: false },
+  { who: 'Familias', price: priceOf('family_core'), note: 'Cuenta gratis · Core y Elite, pago único', group: 'personas', hot: false },
+  { who: 'Organizaciones', price: 'Gratis', note: 'Universidades, clubes y coaches, durante el piloto', group: 'organizaciones', hot: false },
+];
+
 export default async function PricingPage({ searchParams }: { searchParams: Promise<{ pago?: string }> }) {
   const tx = await getT();
   // Vuelta del pago (error, cancelado, falta el consentimiento): antes se volvía sin explicar nada.
@@ -65,16 +74,37 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
         <PageHeader kicker={tx('Planes y servicios')} title={tx('Pagas por ayuda experta, nunca por que te vean')} description={tx(VISIBILITY_PROMISE)} photo="/media/arena-bg-sm.webp" />
         {pay && <div className="mt-6" role="status" data-testid="payment-notice"><Notice tone={pay.tone}>{tx(pay.text)}</Notice></div>}
 
+        {/* Respuesta rápida: cuánto paga cada público, antes del detalle. */}
+        <nav aria-label={tx('Resumen de precios')} className="-mt-2">
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {SUMMARY.map((x) => (
+              <li key={x.who}>
+                <a href={`#grp-${x.group}`} className={`flex h-full flex-col rounded-2xl p-4 transition-transform hover:-translate-y-0.5 ${x.hot ? 'night-scope bg-night text-white' : 'bg-surface ring-1 ring-line'}`}>
+                  <span className={`text-[11px] font-extrabold uppercase tracking-[0.08em] ${x.hot ? 'text-lime' : 'text-brass'}`}>{tx(x.who)}</span>
+                  <span className="mt-1 font-display text-3xl leading-none text-paper">{tx(x.price)}</span>
+                  <span className="mt-2 text-sm text-muted">{tx(x.note)}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 flex items-center gap-2 text-sm font-semibold text-paper"><span className="h-2.5 w-3 -skew-x-12 bg-lime ring-1 ring-brass" aria-hidden />{tx('Sin comisión por beca, por atleta ni por contactar. Precios sin IVA.')}</p>
+        </nav>
+
         {GROUPS.map((g) => {
           const plans = PLANS.filter((p) => g.audiences.includes(p.audience));
           return (
-            <section key={g.id} className="mt-12" aria-labelledby={`grp-${g.id}`}>
+            <section key={g.id} className="mt-12 scroll-mt-20" aria-labelledby={`grp-${g.id}`}>
               <h2 id={`grp-${g.id}`} className="text-2xl text-paper">{tx(g.title)}</h2>
               <p className="mt-1 max-w-2xl text-sm text-muted">{tx(g.intro)}</p>
-              {g.id === 'agencias' && <p className="mt-2 text-sm font-semibold text-brass" data-testid="founder-seats">{tx(founder.text)}</p>}
+              {g.id === 'agencias' && (
+                <div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl bg-lime px-5 py-3 text-night">
+                  <span className="-skew-x-[10deg] bg-night px-2 py-0.5 text-xs font-extrabold uppercase text-lime">{tx('Precio fundador')}</span>
+                  <p className="text-sm font-bold" data-testid="founder-seats">{tx(founder.text)}</p>
+                </div>
+              )}
               <div className={`mt-5 grid gap-4 ${g.cols}`}>
                 {plans.map((p) => (
-                  <article key={p.code} className={`flex flex-col rounded-[var(--radius-card)] border bg-surface p-6 ${p.highlight ? 'border-brass/60' : 'border-line'}`}>
+                  <article key={p.code} className={`flex flex-col rounded-[var(--radius-card)] border bg-surface p-6 ${p.highlight ? 'border-brass/60 ring-2 ring-brass/20' : 'border-line'}`}>
                     <p className="text-xs uppercase tracking-[0.18em] text-faint">{tx(AUDIENCE_LABEL[p.audience])}</p>
                     <h3 className="mt-1 text-xl text-paper">{tx(p.name)}</h3>
                     <p className="mt-2">
