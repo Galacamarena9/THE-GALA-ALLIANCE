@@ -55,6 +55,11 @@ export function useSubmitKeepingValues(
     e.preventDefault();
     const submitter = (e.nativeEvent as SubmitEvent).submitter;
     const formData = new FormData(e.currentTarget, submitter ?? undefined);
+    // Chrome/Edge 111 y anteriores ignoran el segundo argumento: se añade a mano el botón pulsado
+    // (p. ej. «Enviar a revisión» frente a «Guardar borrador»), como hace React en su envío propio.
+    if ((submitter instanceof HTMLButtonElement || submitter instanceof HTMLInputElement) && submitter.name && !formData.has(submitter.name)) {
+      formData.append(submitter.name, submitter.value);
+    }
     startTransition(() => dispatch(formData));
   };
 
