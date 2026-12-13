@@ -3,7 +3,7 @@
 - **Fecha:** 13-12-2026.
 - **Quién:** sesión de QA de Claude Code, que trabajó con autonomía A3 y nunca en producción.
 - **Cómo:** pruebas automáticas en local y en CI, y lectura del código en `main`. Las cuentas de prueba fueron ficticias, con correos `@example.com`. No se tocó `thegalaalliance.com` ni se envió ningún correo.
-- **Regla:** nada se da por bueno sin evidencia. Cada corrección tuvo una revisión independiente (un agente distinto del que la escribió) y CI en verde (`app`, `rls`, `e2e`) antes de fusionarse.
+- **Regla:** nada se da por bueno sin evidencia. Cada corrección la revisó un agente independiente (distinto del que la escribió) antes de fusionarse, y tuvo CI en verde (`app`, `rls`, `e2e`). Esas revisiones quedaron en la sesión de QA, no como reviews de GitHub; su resumen está en la descripción de cada PR.
 
 ## Resumen para Gala
 
@@ -27,20 +27,20 @@ En la tabla, «Bloqueado (Gala)» significa que falta una clave o una configurac
 | Gala IA (Anthropic) | `ANTHROPIC_API_KEY` | Gala IA responde solo con datos, sin redactar | **Bloqueado (Gala)** | `integrations.ts` | Pegar la clave |
 | Universidades de EE. UU. (College Scorecard) | `COLLEGE_SCORECARD_API_KEY` | No se pueden importar universidades desde el panel | **Bloqueado (Gala)** | `integrations.ts` | Pegar la clave |
 | Captcha (Turnstile) | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Sin freno a bots en registro y entrada | Opcional; sin configurar | `integrations.ts` | Activarlo antes de abrir el registro al público |
-| Dirección pública | `NEXT_PUBLIC_SITE_URL` | El sitemap, el canonical y los enlaces de los correos usan workers.dev | **Pendiente (Gala)** | El build local genera el sitemap y el canonical con workers.dev | Poner `https://thegalaalliance.com` y volver a desplegar |
+| Dirección pública | `NEXT_PUBLIC_SITE_URL` | Sin ella, los enlaces de los correos usan la dirección de la visita, y el sitemap y el canonical usan `http://localhost:3000` (`src/lib/env.ts`). Hoy vale la URL de workers.dev (`docs/ops/SERVICIOS.md`), así que sitemap, canonical y correos usan esa dirección | **Pendiente (Gala)** | El build local genera el sitemap y el canonical con la URL configurada | Poner `https://thegalaalliance.com` y volver a desplegar |
 
 ## 2. Guardado del progreso
 
 | Área | Estado | Evidencia | Próximo paso |
 |---|---|---|---|
-| Cualquier formulario que falla al guardar (17 componentes: lista de espera, registro, entrada, onboarding, Passport, procesos, notas, preguntas, recomendaciones, búsquedas guardadas, importación…) | **Corregido (#156).** Antes React vaciaba el formulario tras un error | Prueba en navegador antes del cambio: todos los campos vacíos tras el error. e2e `embudo.spec.ts`: «conserva lo escrito para reintentar» y «Enviando… no deja enviar dos veces» | — |
+| Cualquier formulario que falla al guardar (16 ficheros con 25 formularios: lista de espera, registro, entrada, onboarding, Passport, procesos, notas, preguntas, recomendaciones, búsquedas guardadas, importación…) | **Corregido (#156).** Antes React vaciaba el formulario tras un error | Prueba en navegador antes del cambio: todos los campos vacíos tras el error. e2e `embudo.spec.ts`: «conserva lo escrito para reintentar» y «Enviando… no deja enviar dos veces» | — |
 | Botones con nombre («Enviar a revisión» / «Guardar borrador», decisiones de ofertas y seguridad) en Chrome/Edge 111 | **Corregido (#156)**, a partir de la revisión independiente | `src/components/form-submit.ts` | — |
 | Certificado de inglés del Passport | **Corregido (#157):** se guarda también donde lo leen el CV, la tarjeta y los filtros | `english-legacy.test.ts` | — |
-| Datos que persisten tras guardar y recargar (Passport, onboarding, agencia, oportunidades) | **OK** según las pruebas e2e y RLS existentes | CI `e2e` y `rls` en verde | — |
+| Datos que persisten tras guardar y recargar (Passport, onboarding, agencia, oportunidades) | **Sin verificar en esta revisión** | No se escribió una prueba específica de «guardar, recargar y comprobar». CI `e2e` y `rls` en verde, pero no hay pruebas de base de datos del onboarding | Añadir esas pruebas e2e en la siguiente ronda |
 
 **Señalado por la revisión automática, sin verificar a mano.** Es para la siguiente ronda; ninguno pierde datos ya guardados, pero conviene confirmarlo:
 
-- Escrituras cuyo error no se comprueba: `universities.ts:81`, `pipeline.ts:206`, `recruit.ts:379` y `waitlist/send.ts:31,49`.
+- Escrituras cuyo error no se comprueba: `universities.ts:81`, `pipeline.ts:206` y `recruit.ts:379` (en `src/app/actions/`) y `waitlist/send.ts:31,49`.
 - La confirmación y la baja de la lista de espera tragan los errores de la base de datos.
 - `saveGoals` valida después de escribir una parte.
 - Doble «✓» en `opportunities.ts:235`.
@@ -55,7 +55,7 @@ En la tabla, «Bloqueado (Gala)» significa que falta una clave o una configurac
 | CSV de «Mis atletas» y `allow_export` | **Corregido (#158):** el vídeo y las estadísticas validadas respetan el permiso de cada bloque | `crm-export.test.ts`; `EXP-5` | Ver la decisión 3 del apartado 8 |
 | Exportación RGPD (JSON) | **OK** en estructura: 84 secciones coherentes con el ERD | `npm run check:erd` | Huecos señalados, sin verificar: `referred_by` vacío para quien no es admin; consentimientos del tutor fuera de su export; sin paginación |
 | Archivos de Storage (enlaces firmados de 60 s, 300 s y 3600 s) | **OK:** aislamiento entre agencias probado | Pruebas `AISL-*` (slice 3) | — |
-| Calendario `.ics` del atleta, CV y memo para imprimir | **OK** en uso normal | Lectura del código | Sin verificar: líneas `.ics` sin plegar; `print/cv` y `print/memo` usan el primer atleta si falta el parámetro |
+| Calendario `.ics` del atleta, CV y memo para imprimir | **Sin probar** | Solo lectura del código | Sin verificar: líneas `.ics` sin plegar; `print/cv` y `print/memo` usan el primer atleta si falta el parámetro |
 
 ## 4. Pruebas ejecutadas
 
@@ -74,7 +74,7 @@ En la tabla, «Bloqueado (Gala)» significa que falta una clave o una configurac
 |---|---|---|
 | [#156](https://github.com/Galacamarena9/THE-GALA-ALLIANCE/pull/156) | Los formularios conservan lo escrito tras un error | Fusionada |
 | [#157](https://github.com/Galacamarena9/THE-GALA-ALLIANCE/pull/157) | El inglés llega al CV, la tarjeta y los filtros | Fusionada |
-| [#158](https://github.com/Galacamarena9/THE-GALA-ALLIANCE/pull/158) | El CSV de cartera respeta `allow_export` (vídeo y estadísticas). Incluye una migración de **staging** | Fusionada. Migración aplicada en staging el 13-12-2026 y registrada con la versión del repositorio |
+| [#158](https://github.com/Galacamarena9/THE-GALA-ALLIANCE/pull/158) | El CSV de cartera respeta `allow_export` (vídeo y estadísticas). Incluye una migración de **staging** | Fusionada. Migración aplicada en staging el 13-12-2026 con el conector de Supabase: `list_migrations` la muestra con la versión `20270105000100`, y `pg_get_function_result` devuelve la columna `allow_stats` (ejecutable por `authenticated`, no por `anon`) |
 | [#159](https://github.com/Galacamarena9/THE-GALA-ALLIANCE/pull/159) | Solo se ofrece pagar con el webhook listo y `STRIPE_MODE` coherente con la clave | Fusionada |
 | [#160](https://github.com/Galacamarena9/THE-GALA-ALLIANCE/pull/160) | Nueva pantalla «Interés de los programas». Incluye una migración de **staging** | En revisión |
 
@@ -90,14 +90,14 @@ El check «Workers Builds» de Cloudflare falla en todas las ramas que no son `m
 
 Los precios y las cifras de coaches que publican son afirmaciones de cada proveedor. Varios no publican precios.
 
-**Dónde TGA ya va por delante:**
+**Dónde TGA ya va por delante, según lo que publica cada plataforma:**
 
 - El atleta es dueño de su Passport.
-- Representación con alcance y revocación, y controles para menores.
+- Representación con alcance y revocación, y controles para menores. Ningún competidor publica pruebas de los suyos, así que no se puede comparar con evidencia pública.
 - Enlace privado y revocable en lugar de adjuntos.
 - Exportaciones auditadas.
 - Varios actores en un solo sistema: agencia, atleta, familia, club y universidad.
-- Importación de la cartera desde CSV o Excel.
+- Importación de la cartera desde CSV o Excel. No aparece en las páginas de ScoutPath ni de AthlyAI, pero no está confirmado que no la tengan.
 - Sin comisiones por atleta.
 
 **Huecos, ordenados por lo que pagaría una agencia.** Es una estimación: no hay entrevistas con agencias.
@@ -110,10 +110,10 @@ Los precios y las cifras de coaches que publican son afirmaciones de cada provee
 | 4 | Borradores con IA y campañas a varios coaches | AthlyAI, Productive Recruit | La clave de Anthropic | Sí: la spec deja fuera del MVP el «envío masivo» |
 | 5 | Checklist internacional por atleta (Eligibility Center, traducciones, visado) | Nadie lo integra | Solo estados, sin subir documentos | Sí, si guarda documentos para admissions |
 | 6 | Alertas de necesidades de plantilla | FieldLevel, ScoutPath | Universidades verificadas dentro (hoy 0 en staging) | Sí, si se abren las necesidades a las agencias |
-| 7 | **Panel de interés por programa** | SportsRecruits, FieldLevel | — | **Hecho en #160** |
+| 7 | **Panel de interés por programa** | SportsRecruits, FieldLevel, Productive Recruit (puntuación de interés) | — | **Construido en #160 (en revisión)** |
 | 8 | Analítica de agencia e informe para familias | ScoutPath, Productive Recruit | — | No (tamaño M) |
 
-**Riesgo de precio:** por 199 €/mes, ScoutPath Elite da 100 atletas y 10 usuarios. TGA Agencia da 100 atletas y 5 usuarios. El precio lo decides tú.
+**Riesgo de precio:** por 199 €/mes sin IVA, ScoutPath Elite da 100 atletas y 10 usuarios. TGA Agencia cuesta 199 €/mes (119 € con precio fundador, según `src/content/plans.ts`) por 100 atletas y 5 usuarios. El precio lo decides tú.
 
 ## 7. Lista para vender: lo que tienes que hacer tú (L5)
 
@@ -121,19 +121,19 @@ Por orden. Ninguno de estos pasos lo puede hacer Claude.
 
 1. **Rotar `SUPABASE_SECRET_KEY`** en Supabase (staging) y pegar la nueva en Cloudflare, en el worker `the-gala-alliance`.
 2. **Poner `NEXT_PUBLIC_SITE_URL=https://thegalaalliance.com`** en las variables de build y de runtime, y volver a desplegar. Hasta entonces, Google y los correos ven la dirección workers.dev.
-3. **Resend:** añadir los registros DNS de `thegalaalliance.com` en Cloudflare, verificar el dominio, pegar `RESEND_API_KEY` y poner `EMAIL_FROM="The Gala Alliance <contact@thegalaalliance.com>"`.
+3. **Resend:** añadir los registros DNS de `thegalaalliance.com` en Cloudflare, verificar el dominio, pegar `RESEND_API_KEY` en el panel de Cloudflare y poner `EMAIL_FROM="The Gala Alliance <contact@thegalaalliance.com>"`.
 4. **Supabase Auth:**
    - Site URL `https://thegalaalliance.com`.
    - Redirects: `https://thegalaalliance.com/**`, `https://www.thegalaalliance.com/**` y la de workers.dev.
    - Plantillas de correo con `token_hash`.
    - SMTP a través de Resend.
 5. **Stripe en modo prueba:**
-   - Pegar `STRIPE_SECRET_KEY` (`sk_test_…`) y `STRIPE_MODE=test`.
+   - Pegar en el panel de Cloudflare `STRIPE_SECRET_KEY` (`sk_test_…`) y `STRIPE_MODE=test`.
    - Crear el webhook a `/api/stripe/webhook` con los 9 eventos de `docs/ops/SERVICIOS.md`.
-   - Pegar `STRIPE_WEBHOOK_SECRET` y guardar el portal de clientes.
+   - Pegar `STRIPE_WEBHOOK_SECRET` en el panel de Cloudflare y guardar el portal de clientes.
 
    Desde #159, la web solo ofrece pagar cuando están las tres piezas y el modo coincide con la clave. La tarjeta «Pagos (Stripe)» de Operaciones dice qué falta.
-6. **Pegar `ANTHROPIC_API_KEY` y `COLLEGE_SCORECARD_API_KEY`.**
+6. **Pegar `ANTHROPIC_API_KEY` y `COLLEGE_SCORECARD_API_KEY` en el panel de Cloudflare.** Nunca en el chat ni en un commit.
 7. **Activar Turnstile** (`NEXT_PUBLIC_TURNSTILE_SITE_KEY` y su configuración en Supabase) antes de abrir el registro.
 8. **Al lanzar:**
    - Crear el proyecto de Supabase de **producción**, que hoy no existe.
