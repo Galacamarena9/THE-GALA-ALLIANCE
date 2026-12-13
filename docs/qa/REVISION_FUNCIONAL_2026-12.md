@@ -11,7 +11,7 @@
 2. **El certificado de inglés del Passport llega al CV, a la tarjeta y a los filtros.** Antes se guardaba en un sitio que nadie leía. Corregido en [#157](https://github.com/Galacamarena9/THE-GALA-ALLIANCE/pull/157).
 3. **El CSV de «Mis atletas» ya no revela datos sin el permiso del atleta.** Antes decía si el atleta tenía vídeo o estadísticas validadas sin preguntar. Corregido en [#158](https://github.com/Galacamarena9/THE-GALA-ALLIANCE/pull/158).
 4. **No se puede cobrar a un cliente sin activarle el plan.** Antes bastaba con poner la clave de Stripe para que la web ofreciera pagar, aunque el webhook que activa el plan no estuviera listo. Corregido en [#159](https://github.com/Galacamarena9/THE-GALA-ALLIANCE/pull/159).
-5. **Nueva función frente a la competencia: «Interés de los programas».** La agencia ve en una sola pantalla qué coaches han abierto el Passport que les envió y a quién toca escribir otra vez. Está en [#160](https://github.com/Galacamarena9/THE-GALA-ALLIANCE/pull/160).
+5. **Nueva función frente a la competencia: «Interés de los programas».** La agencia ve en una sola pantalla qué coaches han abierto el Passport que les envió y a quién toca escribir otra vez. Fusionada en [#160](https://github.com/Galacamarena9/THE-GALA-ALLIANCE/pull/160).
 6. **Para vender falta sobre todo configuración tuya (L5), no código:** claves en Cloudflare, el dominio de correo en Resend, Stripe en modo prueba y las URL de Supabase. La lista completa está en el apartado 7.
 
 ## 1. Conexiones
@@ -76,7 +76,7 @@ En la tabla, «Bloqueado (Gala)» significa que falta una clave o una configurac
 | [#157](https://github.com/Galacamarena9/THE-GALA-ALLIANCE/pull/157) | El inglés llega al CV, la tarjeta y los filtros | Fusionada |
 | [#158](https://github.com/Galacamarena9/THE-GALA-ALLIANCE/pull/158) | El CSV de cartera respeta `allow_export` (vídeo y estadísticas). Incluye una migración de **staging** | Fusionada. Migración aplicada en staging el 13-12-2026 con el conector de Supabase: `list_migrations` la muestra con la versión `20270105000100`, y `pg_get_function_result` devuelve la columna `allow_stats` (ejecutable por `authenticated`, no por `anon`) |
 | [#159](https://github.com/Galacamarena9/THE-GALA-ALLIANCE/pull/159) | Solo se ofrece pagar con el webhook listo y `STRIPE_MODE` coherente con la clave | Fusionada |
-| [#160](https://github.com/Galacamarena9/THE-GALA-ALLIANCE/pull/160) | Nueva pantalla «Interés de los programas». Incluye una migración de **staging** | En revisión |
+| [#160](https://github.com/Galacamarena9/THE-GALA-ALLIANCE/pull/160) | Nueva pantalla «Interés de los programas». Incluye una migración de **staging** | Fusionada. Migración aplicada en staging el 13-12-2026 (`list_migrations` la muestra como `20270105000200`; ejecutable por `authenticated`, no por `anon`). La revisión midió con 3000 envíos menos de 0,2 s |
 
 El check «Workers Builds» de Cloudflare falla en todas las ramas que no son `main`, como está previsto, y no bloquea.
 
@@ -110,7 +110,7 @@ Los precios y las cifras de coaches que publican son afirmaciones de cada provee
 | 4 | Borradores con IA y campañas a varios coaches | AthlyAI, Productive Recruit | La clave de Anthropic | Sí: la spec deja fuera del MVP el «envío masivo» |
 | 5 | Checklist internacional por atleta (Eligibility Center, traducciones, visado) | Nadie lo integra | Solo estados, sin subir documentos | Sí, si guarda documentos para admissions |
 | 6 | Alertas de necesidades de plantilla | FieldLevel, ScoutPath | Universidades verificadas dentro (hoy 0 en staging) | Sí, si se abren las necesidades a las agencias |
-| 7 | **Panel de interés por programa** | SportsRecruits, FieldLevel, Productive Recruit (puntuación de interés) | — | **Construido en #160 (en revisión)** |
+| 7 | **Panel de interés por programa** | SportsRecruits, FieldLevel, Productive Recruit (puntuación de interés) | — | **Hecho en #160** |
 | 8 | Analítica de agencia e informe para familias | ScoutPath, Productive Recruit | — | No (tamaño M) |
 
 **Riesgo de precio:** por 199 €/mes sin IVA, ScoutPath Elite da 100 atletas y 10 usuarios. TGA Agencia cuesta 199 €/mes (119 € con precio fundador, según `src/content/plans.ts`) por 100 atletas y 5 usuarios. El precio lo decides tú.
