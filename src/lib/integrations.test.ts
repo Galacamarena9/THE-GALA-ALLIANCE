@@ -54,3 +54,14 @@ test('URL pública: la configurada manda; si falta o es localhost en la web publ
   assert.equal(resolveSiteUrl({}, 'javascript:alert(1)'), 'http://localhost:3000');
   assert.equal(resolveSiteUrl({}, 'https://evil.example/path'), 'http://localhost:3000');
 });
+
+test('pagos · solo se ofrece pagar con la clave de Stripe Y el webhook que activa el plan', async () => {
+  const { paymentsReady } = await import('./integrations.ts');
+  assert.equal(paymentsReady(FULL), true);
+  // Con solo la clave se cobraría sin activar el plan: no se ofrece el pago.
+  assert.equal(paymentsReady({ ...FULL, STRIPE_WEBHOOK_SECRET: undefined }), false);
+  // El webhook escribe con la clave secreta de Supabase: sin ella responde 503 y tampoco activaría nada.
+  assert.equal(paymentsReady({ ...FULL, SUPABASE_SECRET_KEY: '' }), false);
+  assert.equal(paymentsReady({ ...FULL, STRIPE_SECRET_KEY: '  ' }), false);
+  assert.equal(paymentsReady({}), false);
+});

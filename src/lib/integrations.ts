@@ -64,3 +64,17 @@ export function warnNotConfigured(feature: IntegrationKey | string, route?: stri
   warned.add(feature);
   log('warn', 'integration_not_configured', { feature, route });
 }
+
+/**
+ * ¿Se puede ofrecer el pago online? Hace falta la clave de Stripe Y el webhook que activa el plan tras pagar
+ * (su secreto y la clave secreta de Supabase con la que escribe). Con solo la clave se cobraría sin activar nada:
+ * en ese caso los planes se solicitan en vez de pagarse. Única regla para /precios, /app/billing y las acciones.
+ */
+export function paymentsReady(env: Env = process.env): boolean {
+  return has(env, 'STRIPE_SECRET_KEY') && has(env, 'STRIPE_WEBHOOK_SECRET') && has(env, 'SUPABASE_SECRET_KEY');
+}
+
+/** Avisa en los logs de qué pieza del pago falta (sin valores). */
+export function warnPaymentsNotReady(route: string, env: Env = process.env) {
+  warnNotConfigured(has(env, 'STRIPE_SECRET_KEY') ? 'stripeWebhook' : 'stripe', route);
+}

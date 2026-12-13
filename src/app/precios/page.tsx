@@ -14,6 +14,7 @@ import { getSession } from '@/lib/session';
 import { familyPaysPlan, FAMILY_ASK_HREF } from '@/lib/domain/minor-guard';
 import { createClient } from '@/lib/supabase/server';
 import { AUDIENCE_LABEL, PLANS, VISIBILITY_PROMISE, type Plan, type PlanAudience } from '@/content/plans';
+import { paymentsReady } from '@/lib/integrations';
 
 /** Tipo de cuenta con el que se da de alta cada público (para que el alta no diga «gratis para atletas» a una agencia). */
 const SIGNUP_ROLE: Record<PlanAudience, string> = { athlete: 'athlete', family: 'parent', organization: 'university', academy: 'coach', agent: 'agent', brand: 'brand' };
@@ -44,7 +45,8 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
   const pay = paymentNotice((await searchParams).pago);
   // Página pública: si la autenticación no responde, se muestra igualmente como visitante.
   const session = await getSession().catch(() => null);
-  const payments = Boolean(process.env.STRIPE_SECRET_KEY);
+  // Solo con el webhook listo: si no, se cobraría sin activar el plan.
+  const payments = paymentsReady();
   // Contacto ya existente en la configuración (el de la fundadora, que usa /inversores). Sin él, solo el formulario.
   const contactEmail = process.env.NEXT_PUBLIC_INVESTOR_EMAIL || null;
   let orgs: { id: string; name: string }[] = [];

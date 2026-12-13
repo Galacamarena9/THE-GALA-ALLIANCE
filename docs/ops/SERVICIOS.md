@@ -12,7 +12,7 @@ Solo se comprueba si cada clave existe, nunca su valor.
 | `NEXT_PUBLIC_SITE_URL` = `https://the-gala-alliance.gala-camarena.workers.dev` | Texto (también de build) | Los enlaces de los correos usan la dirección de la visita (ya no `localhost`). |
 | `SUPABASE_SECRET_KEY` | Secreto | Webhook de Stripe, lista de espera pública y verificación de correo institucional no funcionan (lo dicen). |
 | `STRIPE_SECRET_KEY` (modo test), `STRIPE_MODE=test` | Secreto / texto | Los planes se solicitan en lugar de pagarse. |
-| `STRIPE_WEBHOOK_SECRET` | Secreto | El webhook responde 503 y Stripe reintenta durante 3 días. |
+| `STRIPE_WEBHOOK_SECRET` | Secreto | El webhook responde 503 y Stripe reintenta durante 3 días. Sin él (o sin `SUPABASE_SECRET_KEY`) tampoco se ofrece pagar: los planes se solicitan, para no cobrar sin activar el plan. |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Secreto / texto | No se envía ningún correo de la app; la app lo dice y lo registra. |
 | `ANTHROPIC_API_KEY` (+ `ANTHROPIC_MODEL`) | Secreto | Gala IA responde solo con datos (sin redactar); la búsqueda en lenguaje natural pide usar filtros. |
 | `COLLEGE_SCORECARD_API_KEY` | Secreto | El importador de universidades avisa de que falta la clave. |
