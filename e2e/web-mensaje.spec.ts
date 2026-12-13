@@ -34,10 +34,12 @@ test.describe('mensaje por audiencia', () => {
     }
   });
 
-  test('portada: el CTA destacado es el de agencia y la cifra NCAA enlaza a su fuente', async ({ page }) => {
+  test('portada: el hero ofrece los dos caminos (atleta y agencia) y la cifra NCAA enlaza a su fuente', async ({ page }) => {
     await open(page, '/');
     const hero = page.locator('section[aria-labelledby="hero-title"]');
-    await expect(hero.getByRole('link').first()).toHaveAttribute('href', '/para/agentes');
+    await expect(hero.locator('a[href="/signup?role=athlete"]')).toHaveCount(1);
+    await expect(hero.locator('a[href="#agencias"]')).toHaveCount(1);
+    await expect(page.locator('#agencias a[href="/demo/agente"]')).toHaveCount(1);
     await expect(page.locator('a[href^="https://www.ncaa.org/news/2025/3/18/"]')).toHaveCount(1);
     await expect(page.locator('#para-quien a[href="/para/clubes"]')).toHaveCount(1);
   });

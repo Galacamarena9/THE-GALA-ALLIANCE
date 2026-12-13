@@ -8,6 +8,8 @@ import { siteUrl } from '@/lib/env';
 import { PublicFooter, PublicHeader } from '@/components/PublicShell';
 import { BRAND } from '@/content/brand';
 import { PLANS } from '@/content/plans';
+import { createClient } from '@/lib/supabase/server';
+import { MotionToggle } from '@/components/MotionToggle';
 
 /*
  * Portada «Campaña» (dic-2026). Gala pidió una web que parezca hecha por un estudio, al nivel de las marcas deportivas
@@ -48,20 +50,24 @@ const STEPS = [
 ];
 
 const ROLES = [
-  { name: 'Familias', promise: 'Para el atleta, siempre gratis. Si queréis acompañamiento, servicios de pago único con precio publicado.', cta: 'Cómo funciona para familias', href: '/para/familias' },
+  { name: 'Familias', promise: 'Para el atleta, siempre gratis. Si la familia quiere acompañamiento: Core (247 €) o Elite (497 €), de pago único.', cta: 'Cómo funciona para familias', href: '/para/familias' },
   { name: 'Clubes y academias', promise: 'Gratis durante el piloto. Confirmas los datos de tus jugadores y su perfil los muestra como verificados.', cta: 'Cómo funciona para clubes', href: '/para/clubes' },
   { name: 'Universidades y entrenadores', promise: 'Gratis durante el piloto. Los datos confirmados indican quién los ha confirmado.', cta: 'Cómo funciona para universidades', href: '/para/universidades' },
   { name: 'Marcas', promise: 'Colaboraciones con atletas mayores de edad, con entregables, exclusividad y territorio claros desde el principio.', cta: 'Ver cómo colaborar', href: '/para/marcas' },
 ];
 
+/** «¿Cuánto cuesta?» con el precio que de verdad paga una agencia nueva (fundador mientras queden plazas). */
+const COST_FOUNDER = 'Para atletas, 0 €, siempre. Las familias que quieran acompañamiento pueden contratar un servicio de pago único: Core, 247 €, o Elite, 497 €. Las agencias pagan una suscripción desde 47 €/mes más IVA. Universidades, clubes y entrenadores no pagan durante el piloto. Nunca cobramos comisión por atleta ni por contactar.';
+const COST_LIST = 'Para atletas, 0 €, siempre. Las familias que quieran acompañamiento pueden contratar un servicio de pago único: Core, 247 €, o Elite, 497 €. Las agencias pagan una suscripción desde 79 €/mes más IVA. Universidades, clubes y entrenadores no pagan durante el piloto. Nunca cobramos comisión por atleta ni por contactar.';
+
 const FAQ: [string, string][] = [
-  ['¿Cuánto cuesta?', 'Para atletas, 0 €, siempre. Las familias que quieran acompañamiento pueden contratar un servicio de pago único: Core, 247 €, o Elite, 497 €. Las agencias pagan una suscripción desde 47 €/mes más IVA. Universidades, clubes y entrenadores no pagan durante el piloto. Nunca cobramos comisión por atleta ni por contactar.'],
-  ['¿Qué deportes?', 'Fútbol, baloncesto, vóley, tenis, béisbol, sóftbol, golf, natación, atletismo, remo, lacrosse, hockey hierba, balonmano y waterpolo.'],
+  ['¿Cuánto cuesta?', COST_FOUNDER],
+  ['¿Qué deportes?', 'Fútbol, baloncesto, vóley, tenis, atletismo, natación, golf, hockey hierba, béisbol, sóftbol y pádel.'],
   ['¿Es solo para la NCAA?', 'La NCAA es nuestro foco, y también hay NAIA, JUCO, clubes y academias europeas. El mismo Passport sirve para todos.'],
   ['¿Pagar da más visibilidad?', 'No. Nadie compra prioridad: el orden depende del encaje con lo que busca cada organización.'],
-  ['¿Usar una agencia afecta a la elegibilidad NCAA?', 'Puede, si el acuerdo está mal planteado. Por eso en The Gala Alliance cada agencia confirma que sus tarifas no dependen de conseguir una beca ni de su importe, y el atleta solo la autoriza a compartir su perfil y acompañarle. Somos software: no representamos a atletas. Ante la duda, consultad con el departamento de cumplimiento de la universidad.'],
-  ['¿Garantizáis una beca o un contrato?', 'No, y desconfiad de quien lo haga. Organizamos la información y el proceso; la decisión es de la organización y de la familia.'],
-  ['¿Es seguro para menores?', 'Está pensado para ello: solo contactan organizaciones verificadas, los menores de 14 años tienen el perfil privado hasta que su familia se vincula, cada atleta decide qué ve cada organización y no hay publicidad perfilada.'],
+  ['¿Usar una agencia afecta a la elegibilidad NCAA?', 'Puede, si el acuerdo está mal planteado. Por eso en The Gala Alliance cada agencia confirma que sus tarifas no dependen de conseguir una beca ni de su importe, y el atleta solo la autoriza a compartir su perfil y acompañarle. Somos software: no representamos a atletas. Ante la duda, consulta con el departamento de cumplimiento de la universidad.'],
+  ['¿Garantizáis una beca o un contrato?', 'No, y desconfía de quien lo haga. Organizamos la información y el proceso; la decisión es de la organización y de la familia.'],
+  ['¿Es seguro para menores?', 'Está pensado para ello: solo contactan organizaciones verificadas y, si el atleta es menor, nadie puede escribirle hasta que su familia vincula su cuenta y aprueba el contacto. Con menos de 14 años el perfil empieza privado, cada atleta decide qué ve cada organización y no hay publicidad perfilada.'],
   ['¿Otras agencias ven a mis atletas?', 'No. Otra agencia no ve tu cartera ni tus notas internas, y el atleta tampoco ve tus notas. El Passport es del atleta: él decide qué ve cada organización.'],
 ];
 
@@ -87,6 +93,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ c
   const t = (k: string) => tx(k).replace(/EE\. UU\./g, 'EE. UU.');
   // QA: confirmación visible tras borrar la cuenta (antes se volvía a la portada sin aviso).
   const deleted = (await searchParams).cuenta === 'eliminada';
+  // Precio fundador solo mientras queden plazas (el tope lo aplica la base de datos); si no se sabe, se muestra.
+  const seats = await (async () => {
+    try { const { data } = await (await createClient()).rpc('agency_founder_status'); return (data as { cap: number; taken: number; remaining: number }[] | null)?.[0] ?? null; } catch { return null; }
+  })();
+  const founderOpen = !(seats && seats.remaining <= 0);
+  const faq = founderOpen ? FAQ : FAQ.map(([q, a]) => [q, a === COST_FOUNDER ? COST_LIST : a] as const);
+  const eur = (n: number | null) => (n === null ? '—' : tx.locale === 'en' ? `€${n}` : `${n} €`);
   const prices = [
     { name: 'Agente', limit: '1 usuario y hasta 25 atletas', price: agentPrices('Agente') },
     { name: 'Agencia', limit: 'Hasta 5 usuarios y 100 atletas', price: agentPrices('Agencia') },
@@ -97,11 +110,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ c
       <div className="campaign relative overflow-x-clip" lang={tx.locale}>
         <JsonLd data={{ '@context': 'https://schema.org', '@type': 'Organization', name: BRAND.name, url: siteUrl(), description: BRAND.secondary, slogan: BRAND.claim }} />
         <JsonLd data={{ '@context': 'https://schema.org', '@type': 'WebSite', name: BRAND.name, url: siteUrl(), inLanguage: tx.locale }} />
-        <JsonLd data={{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: FAQ.map(([q, a]) => ({ '@type': 'Question', name: tx(q), acceptedAnswer: { '@type': 'Answer', text: tx(a) } })) }} />
+        <JsonLd data={{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map(([q, a]) => ({ '@type': 'Question', name: tx(q), acceptedAnswer: { '@type': 'Answer', text: tx(a) } })) }} />
         <PublicHeader locale={tx.locale} overlay />
 
         <main id="main-content">
-          {deleted && <p role="status" className="bg-white px-5 pb-3 pt-[4.75rem] text-center text-sm font-semibold">{t('Tu cuenta se ha eliminado. Gracias por haber estado aquí.')}</p>}
+          {deleted && <p role="status" className="bg-black px-5 pb-3 pt-[4.75rem] text-center text-sm font-semibold text-white">{t('Tu cuenta se ha eliminado. Gracias por haber estado aquí.')}</p>}
 
           {/* Portada: el vídeo de noche a sangre y una sola frase enorme. */}
           <section aria-labelledby="hero-title" className="relative isolate flex min-h-[100svh] flex-col justify-end overflow-hidden bg-black text-white">
@@ -129,9 +142,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ c
                   <Link href="#para-quien" className="text-link text-[14px]">{t('Familias, clubes y universidades')}</Link>
                 </div>
               </div>
-              <div className="mt-10 flex flex-wrap justify-between gap-x-8 gap-y-2 text-[12px] text-white/60">
+              <div className="mt-10 flex flex-wrap items-center justify-between gap-x-8 gap-y-2 text-[12px] text-white/60">
                 <p>{t('Creado por Gala, exjugadora de la NCAA División I.')}</p>
-                <p>{t('Imágenes ilustrativas')}</p>
+                <div className="flex items-center gap-4"><p>{t('Imágenes ilustrativas')}</p><MotionToggle /></div>
               </div>
             </div>
           </section>
@@ -174,7 +187,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ c
                   </div>
                 ))}
               </dl>
-              <p className="mt-14 max-w-[60ch] text-[16px] text-c-steel">{t('Si tienes menos de 14 años, tu perfil es privado hasta que tu familia se vincule. A cualquier edad, solo te escriben organizaciones verificadas y tú decides qué ve cada una.')}</p>
+              <p className="mt-14 max-w-[60ch] text-[16px] text-c-steel">{t('Si tienes menos de 18 años, nadie puede escribirte hasta que tu madre, padre o tutor vincule su cuenta y apruebe el contacto. Con menos de 14, además, tu perfil empieza privado.')}</p>
             </div>
           </section>
 
@@ -213,16 +226,16 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ c
                     <div key={p.name}>
                       <dt className="text-[15px] text-c-ash">{t(p.name)}</dt>
                       <dd className="shout mt-3 text-[clamp(5rem,9vw,8.5rem)]">
-                        {p.price.founder ?? '—'}<span className="ml-1 text-[0.42em]">€</span>
+                        {tx.locale === 'en' ? <><span className="mr-1 text-[0.42em]">€</span>{(founderOpen ? p.price.founder : p.price.list) ?? '—'}</> : <>{(founderOpen ? p.price.founder : p.price.list) ?? '—'}<span className="ml-1 text-[0.42em]">€</span></>}
                       </dd>
-                      <dd className="mt-3 text-[14px] text-c-ash">{t('/mes + IVA')}{p.price.list !== null ? <> · <s>{p.price.list} €</s> {t('precio de lista')}</> : null}</dd>
+                      <dd className="mt-3 text-[14px] text-c-ash">{t('/mes + IVA')}{founderOpen && p.price.list !== null ? <> · <s>{eur(p.price.list)}</s> {t('precio de lista')}</> : null}</dd>
                       <dd className="mt-1 text-[14px] text-white">{t(p.limit)}</dd>
                     </div>
                   ))}
                 </dl>
                 <div>
-                  <h3 className="text-[22px]">{t('Precio fundador para las 15 primeras agencias')}</h3>
-                  <p className="mt-3 max-w-[52ch] text-[16px] leading-relaxed text-c-ash">{t('El precio fundador se mantiene mientras sigas suscrito. 30 días gratis, sin comisiones por atleta ni por contactar, y cancelas cuando quieras.')}</p>
+                  <h3 className="text-[22px]">{founderOpen ? t('Precio fundador para las 15 primeras agencias') : t('Precios de agencia')}</h3>
+                  <p className="mt-3 max-w-[52ch] text-[16px] leading-relaxed text-c-ash">{founderOpen ? t('El precio fundador se mantiene mientras sigas suscrito. Sin cuota de alta, 30 días gratis, sin comisiones por atleta ni por contactar, y cancelas cuando quieras.') : t('Precio mensual sin cuota de alta. 30 días gratis, sin comisiones por atleta ni por contactar, y cancelas cuando quieras.')}</p>
                   <div className="mt-8 flex flex-wrap items-center gap-x-3 gap-y-4">
                     <Link href="/signup?role=agent&plan=agent_solo" className="pill pill-white">{t('Probar 30 días gratis')}</Link>
                     <Link href="/demo/agente" className="pill pill-ghost">{t('Ver la demo sin registrarte')}</Link>
@@ -239,7 +252,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ c
             <div className="mx-auto max-w-[1400px] px-5 py-24 sm:px-8 lg:py-36">
               <div className="grid gap-8 lg:grid-cols-[1.3fr_1fr] lg:items-end">
                 <h2 id="ruta-title" className="text-[clamp(3.6rem,8.5vw,8.25rem)]">{t('De Europa a EE. UU., en cinco pasos.')}</h2>
-                <p className="lede max-w-[44ch] text-[clamp(1.1rem,1.5vw,1.3rem)] text-c-steel">{t('Cada proceso pasa por las mismas cinco fases. Todos ven en cuál está y qué toca después.')}</p>
+                <p className="lede max-w-[44ch] text-[clamp(1.1rem,1.5vw,1.3rem)] text-c-steel">{t('Cada proceso pasa por las mismas cinco fases, y siempre está claro qué toca después.')}</p>
               </div>
               <ol className="mt-16 grid gap-10 sm:grid-cols-2 lg:mt-24 lg:grid-cols-5 lg:gap-0">
                 {STEPS.map((s, i) => (
@@ -319,9 +332,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ c
             <div className="mx-auto grid max-w-[1400px] gap-12 px-5 py-24 sm:px-8 lg:grid-cols-[1fr_1.5fr] lg:py-36">
               <h2 id="faq-title" className="text-[clamp(3.6rem,7vw,6.75rem)]">{t('Preguntas frecuentes')}</h2>
               <div className="border-t border-black">
-                {FAQ.map(([q, a]) => (
+                {faq.map(([q, a]) => (
                   <details key={q} className="group border-b border-black py-6">
-                    <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-6 text-[19px] font-bold">
+                    <summary className="flex min-h-11 cursor-pointer list-none items-center [&::-webkit-details-marker]:hidden justify-between gap-6 text-[19px] font-bold">
                       {t(q)}
                       <span className="text-[28px] font-normal leading-none transition-transform duration-200 group-open:rotate-45" aria-hidden>+</span>
                     </summary>

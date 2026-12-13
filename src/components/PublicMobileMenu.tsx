@@ -37,7 +37,7 @@ export function MobileMenu({ items }: { items: { href: string; label: string }[]
         aria-expanded={open}
         aria-controls="mobile-menu"
         aria-label={open ? tx('Cerrar menú') : tx('Abrir menú')}
-        className="flex h-10 w-10 items-center justify-center rounded-full text-white transition-colors hover:bg-white/10"
+        className="flex h-11 w-11 items-center justify-center rounded-full text-white transition-colors hover:bg-white/10"
       >
         {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
       </button>

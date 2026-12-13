@@ -108,9 +108,9 @@ test.describe('fase 4c · portada, precios, alta y login en inglés', () => {
 
 test('fase 4c · el selector cambia la portada a inglés y vuelve a castellano', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Si tienes nivel, tienes que poder optar.');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Que te vean.');
   await page.getByRole('button', { name: /English/ }).first().click();
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('If you have the level, you should get the shot.');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Get seen.');
   await page.getByRole('button', { name: /Castellano/ }).first().click();
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Si tienes nivel');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Que te vean.');
 });

@@ -67,8 +67,8 @@ export function PublicHeader({ overlay = false, locale }: { overlay?: boolean; l
             </ul>
           </nav>
           <div className="hidden items-center gap-2 xl:flex">
-            <Link href="/login" className="inline-flex h-10 items-center whitespace-nowrap rounded-full px-3 text-[14px] font-medium text-white transition-colors hover:text-white/70">{tx('Iniciar sesión')}</Link>
-            <Link href="/signup" className="pill pill-white !min-h-0 h-10 whitespace-nowrap !px-5 !text-[14px]">{tx('Empezar gratis')}</Link>
+            <Link href="/login" className="inline-flex h-11 items-center whitespace-nowrap rounded-full px-3 text-[14px] font-medium text-white transition-colors hover:text-white/70">{tx('Iniciar sesión')}</Link>
+            <Link href="/signup" className="pill pill-white !min-h-0 h-11 whitespace-nowrap !px-5 !text-[14px]">{tx('Empezar gratis')}</Link>
           </div>
           {locale && <LanguageSwitcher current={locale} className="lang-on-dark" />}
           <MobileMenu items={[...NAV.map((n) => ({ ...n, label: tx(n.label) })), { href: '/inversores', label: tx('Inversores') }, ...AUDIENCES.map((a) => ({ href: `/para/${a.slug}`, label: locale === 'en' ? `For ${tx(a.nav).toLowerCase()}` : `Para ${a.nav.toLowerCase()}` }))]} />
