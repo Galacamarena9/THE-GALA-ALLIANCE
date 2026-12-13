@@ -32,3 +32,6 @@ $$;
 
 revoke all on function public.agency_outreach_interest() from public, anon;
 grant execute on function public.agency_outreach_interest() to authenticated;
+
+-- ROLLBACK (solo lectura, sin datos implicados):
+--   drop function if exists public.agency_outreach_interest();
