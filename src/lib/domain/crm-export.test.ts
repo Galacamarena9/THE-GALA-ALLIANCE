@@ -1,11 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CRM_EXPORT_COLUMNS, CSV_BOM, crmExportFilename, crmExportRows, crmToCsv, crmVisibleTotal, csvCellSemicolon } from './crm-export.ts';
+import { CRM_EXPORT_COLUMNS, CSV_BOM, crmExportFilename, crmExportRows, crmToCsv, crmVisibleTotal, csvCellSemicolon, exportVerification } from './crm-export.ts';
+import { NOT_EXPORTABLE } from './export-policy.ts';
 import { DEFAULT_CRM, PAGE_SIZE, type CrmRow } from './athletes-crm.ts';
 
 const row = (i: number, x: Partial<CrmRow> = {}): CrmRow => ({
   id: `id-${i}`, name: `Atleta ${String(i).padStart(3, '0')}`, avatarUrl: 'https://cdn.example/a.png', sportId: 'basketball', sport: 'Baloncesto', position: 'Base',
-  country: 'ES', intake: 2027, rep: 'active', verification: 'Stats validadas', journey: 'Introducción', nextAction: 'Enviar vídeo', nextDue: '2026-12-10',
+  country: 'ES', intake: 2027, rep: 'active', verification: 'Stats validadas', verificationFacts: null, journey: 'Introducción', nextAction: 'Enviar vídeo', nextDue: '2026-12-10',
   processes: 1, offers: 0, attention: 0, lastActivityAt: '2026-12-01T10:00:00Z', lastActivity: 'Nota de la agencia', segments: ['all'], ...x,
 });
 const parse = (csv: string) => csv.replace(CSV_BOM, '').trimEnd().split('\r\n').map((l) => l.split(';'));
@@ -64,4 +65,29 @@ test('exporta exactamente la vista filtrada y ordenada, todas las páginas', () 
 test('nombre de archivo ASCII con la vista y la fecha', () => {
   assert.equal(crmExportFilename(DEFAULT_CRM, '2026-12-03'), 'mis-atletas-2026-12-03.csv');
   assert.equal(crmExportFilename({ ...DEFAULT_CRM, view: 'attention' }, '2026-12-03'), 'mis-atletas-necesitan-atencion-2026-12-03.csv');
+});
+
+test('H4 · «Verificación» solo dice si hay vídeo cuando el atleta permite exportar sus vídeos', () => {
+  const withVideo = row(1, { verification: 'Stats validadas · vídeo', verificationFacts: { verifiedStats: true, video: true } });
+  const noVideo = row(2, { verification: 'Stats validadas', verificationFacts: { verifiedStats: true, video: false } });
+  const declared = row(3, { verification: 'Vídeo · stats declaradas', verificationFacts: { verifiedStats: false, video: true } });
+  const allow = { allow_physical: false, allow_videos: true };
+  const deny = { allow_physical: true, allow_videos: false };
+  // Con permiso: el texto de la tabla, tal cual.
+  assert.equal(exportVerification(withVideo, allow), 'Stats validadas · vídeo');
+  // Sin permiso: mismo texto tenga vídeo o no, para no delatarlo.
+  assert.equal(exportVerification(withVideo, deny), `Stats validadas · vídeo: ${NOT_EXPORTABLE}`);
+  assert.equal(exportVerification(noVideo, deny), exportVerification(withVideo, deny));
+  assert.equal(exportVerification(declared, deny), `Datos declarados · vídeo: ${NOT_EXPORTABLE}`);
+  // Sin preferencia guardada (o sin flags) = no se exporta.
+  assert.equal(exportVerification(withVideo), `Stats validadas · vídeo: ${NOT_EXPORTABLE}`);
+  // El atleta que no comparte nada sigue saliendo como «Sin datos compartidos».
+  assert.equal(exportVerification(row(4, { verification: 'Sin datos compartidos', verificationFacts: null })), 'Sin datos compartidos');
+
+  const csv = crmToCsv([withVideo, noVideo], new Map([[withVideo.id, allow]]));
+  const [head, a, b] = parse(csv);
+  const col = head.indexOf('Verificación');
+  assert.equal(a[col], 'Stats validadas · vídeo');
+  assert.equal(b[col], `Stats validadas · vídeo: ${NOT_EXPORTABLE}`);
+  assert.ok(!csv.includes('Stats validadas;'), 'sin permiso nunca sale «Stats validadas» a secas (delataría que no hay vídeo)');
 });

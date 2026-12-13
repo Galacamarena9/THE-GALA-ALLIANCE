@@ -36,6 +36,8 @@ export interface CrmRow {
   rep: RepStatus;
   /** Resumen de verificación en texto corto (nunca una pila de etiquetas). */
   verification: string;
+  /** Datos de los que sale `verification` (null = el atleta no comparte nada). El CSV los usa para respetar allow_export. */
+  verificationFacts: Pick<CrmVerification, 'verifiedStats' | 'video'> | null;
   journey: string;
   nextAction: string | null;
   nextDue: string | null;
@@ -100,6 +102,7 @@ export function crmRows(entries: CrmEntry[], input: AgentHomeInput, attention: A
       id: e.athleteId, name: e.name, avatarUrl: e.avatarUrl, sportId: e.sportId, sport: e.sportName, position: e.positionName, country: e.country,
       intake: e.graduationYear, rep: e.status,
       verification: verificationText(v),
+      verificationFacts: v ? { verifiedStats: v.verifiedStats, video: v.video } : null,
       journey: e.status === 'requested' ? 'Propuesta pendiente' : e.status !== 'active' ? 'Sin representación activa' : bucket?.label ?? 'Sin procesos',
       nextAction: step.action,
       nextDue: step.due,

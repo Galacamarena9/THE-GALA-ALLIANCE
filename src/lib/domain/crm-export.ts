@@ -6,6 +6,7 @@
  */
 import { applyCrm, CRM_VIEWS, filterBase, sortCrm, type CrmFilters, type CrmRow } from './athletes-crm.ts';
 import type { RepStatus } from './portfolio.ts';
+import { NOT_EXPORTABLE, NO_EXPORT, type ExportFlags } from './export-policy.ts';
 
 export const CSV_SEPARATOR = ';';
 export const CSV_BOM = '﻿';
@@ -14,15 +15,26 @@ export const CRM_EXPORT_MAX = 5000;
 
 const REP_TEXT: Record<RepStatus, string> = { active: 'Representado', requested: 'Propuesta pendiente', declined: 'Rechazada', ended: 'Finalizada' };
 
+/**
+ * H4 · Celda «Verificación» del CSV. Dice si hay vídeo solo si el atleta permite exportar sus vídeos
+ * (allow_export); si no, «vídeo: Sin permiso del atleta», haya vídeo o no. Las stats validadas no son un bloque
+ * con permiso de exportación propio y se mantienen.
+ */
+export function exportVerification(r: CrmRow, flags: ExportFlags = NO_EXPORT): string {
+  const v = r.verificationFacts;
+  if (!v || flags.allow_videos) return r.verification;
+  return `${v.verifiedStats ? 'Stats validadas' : 'Datos declarados'} · vídeo: ${NOT_EXPORTABLE}`;
+}
+
 /** Columnas en el orden de la tabla. `get` decide qué sale de cada fila: nada fuera de esta lista se exporta. */
-export const CRM_EXPORT_COLUMNS: { header: string; get: (r: CrmRow) => string | number | null }[] = [
+export const CRM_EXPORT_COLUMNS: { header: string; get: (r: CrmRow, flags: ExportFlags) => string | number | null }[] = [
   { header: 'Atleta', get: (r) => r.name },
   { header: 'Deporte', get: (r) => r.sport },
   { header: 'Posición', get: (r) => r.position },
   { header: 'País', get: (r) => r.country },
   { header: 'Promoción', get: (r) => r.intake },
   { header: 'Representación', get: (r) => REP_TEXT[r.rep] ?? r.rep },
-  { header: 'Verificación', get: (r) => r.verification },
+  { header: 'Verificación', get: (r, flags) => exportVerification(r, flags) },
   { header: 'Recorrido', get: (r) => r.journey },
   { header: 'Siguiente acción', get: (r) => r.nextAction },
   { header: 'Plazo', get: (r) => r.nextDue },
@@ -49,8 +61,12 @@ export function crmExportRows(rows: CrmRow[], f: CrmFilters): CrmRow[] {
   return sortCrm(filterBase(rows, f).filter((r) => r.segments.includes(f.view)), f.sort, f.dir).slice(0, CRM_EXPORT_MAX);
 }
 
-export function crmToCsv(rows: CrmRow[]): string {
-  const lines = [CRM_EXPORT_COLUMNS.map((c) => csvCellSemicolon(c.header)), ...rows.map((r) => CRM_EXPORT_COLUMNS.map((c) => csvCellSemicolon(c.get(r))))];
+/** `flagsBy`: lo que cada atleta permite exportar (por id). Sin entrada para un atleta = no permite nada. */
+export function crmToCsv(rows: CrmRow[], flagsBy: ReadonlyMap<string, ExportFlags> = new Map()): string {
+  const lines = [
+    CRM_EXPORT_COLUMNS.map((c) => csvCellSemicolon(c.header)),
+    ...rows.map((r) => CRM_EXPORT_COLUMNS.map((c) => csvCellSemicolon(c.get(r, flagsBy.get(r.id) ?? NO_EXPORT)))),
+  ];
   return CSV_BOM + lines.map((l) => l.join(CSV_SEPARATOR)).join('\r\n') + '\r\n';
 }
 
