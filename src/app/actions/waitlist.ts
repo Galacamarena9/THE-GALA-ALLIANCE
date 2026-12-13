@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import type { FormState } from '@/app/actions/auth';
 import { createClient } from '@/lib/supabase/server';
+import { must } from '@/lib/supabase/must';
 import { isSupabaseConfigured } from '@/lib/env';
 import { requireAdmin } from '@/lib/admin-guard';
 import { CONSENT_COOKIE, CONSENT_VERSION } from '@/lib/consent';
@@ -68,7 +69,8 @@ export async function confirmWaitlist(formData: FormData) {
   const token = formData.get('token');
   if (!isWaitlistToken(token) || !isSupabaseConfigured()) redirect('/lista-de-espera/confirmar?estado=invalid');
   const supabase = await createClient();
-  const { data } = await supabase.rpc('waitlist_confirm', { p_token: token, p_analytics: await analyticsConsent() });
+  // Si la base de datos falla, pantalla de error («no se ha guardado, vuelve a intentarlo»), no «enlace no válido».
+  const { data } = must(await supabase.rpc('waitlist_confirm', { p_token: token, p_analytics: await analyticsConsent() }), 'rpc.waitlist_confirm');
   const row = (data as { status: string; guide_token: string | null }[] | null)?.[0];
   const status = row?.status ?? 'invalid';
   if (status === 'confirmed' && row?.guide_token) {
@@ -85,7 +87,8 @@ export async function unsubscribeWaitlist(formData: FormData) {
   const token = formData.get('token');
   if (!isWaitlistToken(token) || !isSupabaseConfigured()) redirect('/baja?estado=invalid');
   const supabase = await createClient();
-  const { data } = await supabase.rpc('waitlist_unsubscribe', { p_token: token });
+  // Una baja que no se guarda no puede parecer un enlace no válido: se ve el error y se puede reintentar.
+  const { data } = must(await supabase.rpc('waitlist_unsubscribe', { p_token: token }), 'rpc.waitlist_unsubscribe');
   (await cookies()).delete({ name: GUIDE_COOKIE, path: '/guia-agencias' });
   redirect(`/baja?estado=${encodeURIComponent(typeof data === 'string' ? data : 'invalid')}`);
 }

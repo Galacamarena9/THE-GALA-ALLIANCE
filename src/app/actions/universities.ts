@@ -78,6 +78,6 @@ export async function setOpportunityLifecycle(formData: FormData) {
   const action = z.enum(['closed', 'filled', 'confirm']).parse(formData.get('action'));
   const supabase = await createClient();
   if (action === 'confirm') must(await supabase.rpc('confirm_opportunity_open', { p_opportunity: id }), 'rpc.confirm_opportunity_open');
-  else await supabase.from('opportunities').update({ status: action }).eq('id', id);
+  else must(await supabase.from('opportunities').update({ status: action }).eq('id', id), 'opportunities.update');
   revalidatePath(`/app/opportunities/${id}`);
 }
