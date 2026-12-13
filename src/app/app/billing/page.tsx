@@ -12,6 +12,7 @@ import { createClient } from '@/lib/supabase/server';
 import { myOrganizations } from '@/lib/data/orgs';
 import { Badge, Card, CardTitle, EmptyState, Notice, PageHeader, buttonClass, cx } from '@/components/ui';
 import { assignSeat, openBillingPortal, startSubscription } from '@/app/actions/billing';
+import { paymentsReady } from '@/lib/integrations';
 
 export const metadata: Metadata = { title: 'Facturación' };
 
@@ -42,7 +43,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const tx = await getT();
   void logEvent('billing_viewed');
   // Solo se ofrece «Contratar» si el pago online está configurado en este entorno (sin claves: nunca un botón roto).
-  const canPay = Boolean(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_WEBHOOK_SECRET);
+  const canPay = paymentsReady();
   const supabase = await createClient();
   const orgs = (await myOrganizations(session.userId)).filter((o) => ['owner', 'admin'].includes(o.member_role as string));
   if (!orgs.length) return (<><PageHeader kicker="Cuenta" title="Facturación" /><EmptyState title="Nada que facturar">La facturación la gestiona quien dirige la organización.</EmptyState></>);

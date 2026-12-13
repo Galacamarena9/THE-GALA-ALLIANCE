@@ -9,12 +9,12 @@ import { requireSession } from '@/lib/session';
 import { checkoutTrialDays, type AgencyPlanStatus } from '@/lib/domain/plan-limits';
 import { stripeRequest } from '@/lib/billing/stripe';
 import { requestSiteUrl } from '@/lib/site-url';
-import { warnNotConfigured } from '@/lib/integrations';
+import { paymentsReady, warnNotConfigured, warnPaymentsNotReady } from '@/lib/integrations';
 
 /**
  * 15 · Suscripciones de organizaciones con Stripe. El navegador nunca toca claves ni decide el estado:
  * aquí solo se crean el cliente y la sesión de pago; el estado real lo escribe el webhook firmado.
- * Sin STRIPE_SECRET_KEY o sin precio en el catálogo, se dice con claridad que aún no está disponible.
+ * Sin el pago online listo (clave de Stripe + webhook) o sin precio en el catálogo, se dice con claridad que aún no está disponible.
  */
 async function stripe(path: string, key: string, body: URLSearchParams, idempotencyKey?: string): Promise<{ id?: string; url?: string }> {
   // Nunca lanza: sin red o con error de Stripe devuelve {} y la pantalla muestra «estado=error» (queda en el log).
@@ -70,8 +70,8 @@ export async function startSubscription(formData: FormData) {
   await requireSession(['agent', 'coach', 'university', 'brand']);
   const p = z.object({ org_id: z.string().uuid(), plan_code: z.string().regex(/^[a-z_]+$/) }).safeParse(Object.fromEntries(formData));
   if (!p.success) redirect('/app/billing?estado=error');
-  const key = process.env.STRIPE_SECRET_KEY;
-  if (!key) warnNotConfigured('stripe', 'billing.startSubscription');
+  const key = paymentsReady() ? process.env.STRIPE_SECRET_KEY : undefined;
+  if (!key) warnPaymentsNotReady('billing.startSubscription');
   const supabase = await createClient();
   // La base de datos decide el precio: el fundador mientras queden plazas (15 agencias), si no la tarifa.
   const { data: plans } = await supabase.rpc('checkout_plan', { p_code: p.data.plan_code });
