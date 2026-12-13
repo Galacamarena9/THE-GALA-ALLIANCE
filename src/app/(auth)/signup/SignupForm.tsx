@@ -40,7 +40,7 @@ export function SignupForm({ role, next }: { role?: string; next?: string }) {
       <label className="flex items-start gap-3 text-sm text-muted">
         <input type="checkbox" name="acceptTerms" className="mt-0.5 h-4 w-4 accent-[var(--color-brass)]" />
         <span>
-          {tx('Acepto los')}{' '}<Link className="text-brass hover:underline" href="/legal/terminos" target="_blank">{tx('términos')}</Link> y he leído la{' '}
+          {tx('Acepto los')}{' '}<Link className="text-brass hover:underline" href="/legal/terminos" target="_blank">{tx('términos')}</Link>{' '}{tx('y he leído la')}{' '}
           <Link className="text-brass hover:underline" href="/legal/privacidad" target="_blank">{tx('política de privacidad')}</Link>.
         </span>
       </label>

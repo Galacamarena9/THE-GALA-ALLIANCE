@@ -85,8 +85,8 @@ test.describe('fase 4c · portada, precios, alta y login en inglés', () => {
   test.use({ locale: 'en-US' });
   test('la portada habla inglés con un navegador en inglés', async ({ page }) => {
     await page.goto('/');
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('If you have the level, you should get the shot.');
-    await expect(page.getByRole('link', { name: /I'm an agent · see the demo/ }).first()).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Get seen.');
+    await expect(page.getByRole('link', { name: "I'm an agent or agency" }).first()).toBeVisible();
     await expect(page.locator('[lang="en"]').first()).toBeVisible();
     await expect(page.getByText('Do you guarantee a scholarship or a contract?')).toBeVisible();
   });

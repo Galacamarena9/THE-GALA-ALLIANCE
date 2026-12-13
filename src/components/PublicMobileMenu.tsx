@@ -30,31 +30,31 @@ export function MobileMenu({ items }: { items: { href: string; label: string }[]
   }, [open]);
 
   return (
-    <div className="md:hidden">
+    <div className="xl:hidden">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-controls="mobile-menu"
         aria-label={open ? tx('Cerrar menú') : tx('Abrir menú')}
-        className="flex h-10 w-10 items-center justify-center rounded-xl text-paper transition-colors hover:bg-surface"
+        className="flex h-10 w-10 items-center justify-center rounded-full text-white transition-colors hover:bg-white/10"
       >
         {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
       </button>
       {open && createPortal(
-        <div id="mobile-menu" className="fixed inset-x-0 bottom-0 top-16 z-50 overflow-y-auto md:hidden border-t border-line bg-ink/95 px-5 py-6 backdrop-blur-xl">
+        <div id="mobile-menu" className="fixed inset-x-0 bottom-0 top-16 z-50 overflow-y-auto border-t border-white/10 bg-black px-5 py-6 xl:hidden">
           <ul className="space-y-1">
             {items.map((i) => (
               <li key={i.href}>
-                <Link href={i.href} className="block rounded-xl px-4 py-3 text-base font-medium text-paper hover:bg-surface" onClick={() => setOpen(false)}>
+                <Link href={i.href} className="block rounded-xl px-4 py-3 text-base font-medium text-white hover:bg-white/10" onClick={() => setOpen(false)}>
                   {i.label}
                 </Link>
               </li>
             ))}
           </ul>
           <div className="mt-6 grid gap-3">
-            <Link href="/signup" className="btn-shine rounded-xl bg-brass px-4 py-3 text-center font-bold text-ink">{tx('Crear cuenta gratis')}</Link>
-            <Link href="/login" className="rounded-xl border border-line-strong px-4 py-3 text-center text-paper">{tx('Iniciar sesión')}</Link>
+            <Link href="/signup" className="pill pill-white w-full">{tx('Crear cuenta gratis')}</Link>
+            <Link href="/login" className="pill w-full text-white ring-1 ring-white/40">{tx('Iniciar sesión')}</Link>
           </div>
         </div>,
         document.body,

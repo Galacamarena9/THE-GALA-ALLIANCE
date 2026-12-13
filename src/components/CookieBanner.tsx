@@ -103,7 +103,7 @@ export function CookieBanner() {
       data-testid="cookie-banner"
       className={`fixed inset-x-3 z-50 mx-auto max-h-[70dvh] max-w-2xl overflow-y-auto rounded-[var(--radius-card)] border border-line-strong bg-surface p-4 shadow-2xl shadow-black/60 sm:inset-x-6 sm:bottom-6 sm:p-5 ${inApp ? 'bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-6' : 'bottom-3'}`}
     >
-      <p id="cookie-title" className="font-display text-base text-paper sm:text-lg">{t.title}</p>
+      <p id="cookie-title" className="text-base font-semibold text-paper sm:text-lg">{t.title}</p>
       <p className="mt-1.5 text-[13px] leading-relaxed text-muted sm:mt-2 sm:text-sm">
         {t.body} <Link className="text-brass underline underline-offset-2" href="/legal/cookies">{t.more}</Link>
       </p>

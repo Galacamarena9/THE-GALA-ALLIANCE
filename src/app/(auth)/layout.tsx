@@ -18,22 +18,18 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
             <div className="w-full max-w-md">{children}</div>
           </main>
         </div>
-        <aside
-          className="stadium m-4 hidden flex-col justify-between p-10 lg:flex xl:p-14"
-          style={{ ['--stadium-photo' as string]: 'url(/media/hero-athletes.webp)' }}
-          aria-label={tx('The Gala Alliance')}
-        >
-          <p className="stadium-tag self-start"><span>{tx('The Global Sports Opportunity Network')}</span></p>
-          <div>
-            <p className="font-display text-[3.2rem] leading-[0.92] text-white xl:text-[4rem]">
-              {tx('Si tienes nivel, tienes que poder')} <em>{tx('optar.')}</em>
-            </p>
-            <p className="mt-5 max-w-md text-base leading-relaxed text-muted">{tx('Tu Passport en minutos. La visibilidad nunca se paga.')}</p>
-            <ul className="mt-8 flex flex-wrap gap-2.5 text-xs font-bold uppercase tracking-wide">
-              {[tx('Organizaciones verificadas'), tx('Menores protegidos por diseño'), tx('RGPD')].map((s) => (
-                <li key={s} className="rounded-full border border-line-strong bg-ink/50 px-3.5 py-1.5 text-paper backdrop-blur-sm">{s}</li>
+        <aside className="relative isolate m-4 hidden overflow-hidden rounded-[28px] bg-black lg:flex" aria-label="The Gala Alliance">
+          <img src="/media/hero-bg-poster.jpg" alt="" aria-hidden className="absolute inset-0 -z-20 h-full w-full object-cover" />
+          <div className="hero-shade absolute inset-0 -z-10" aria-hidden />
+          <div className="campaign !bg-transparent !text-white flex w-full flex-col justify-end p-10 xl:p-14">
+            <p className="shout text-[clamp(4.5rem,7.5vw,7.5rem)]">{tx('Que te vean.')}</p>
+            <p className="lede mt-6 max-w-[34ch] text-[1.15rem] text-white/90">{tx('Gratis para atletas, siempre. 30 días gratis para agencias. Sin comisiones por contactar.')}</p>
+            <ul className="mt-8 flex flex-wrap gap-2.5 text-[13px] font-semibold">
+              {[tx('Organizaciones verificadas'), tx('Tus datos, bajo tu control'), tx('Nadie paga por más visibilidad')].map((s) => (
+                <li key={s} className="rounded-full bg-white/10 px-3.5 py-1.5 ring-1 ring-white/30 backdrop-blur-sm">{s}</li>
               ))}
             </ul>
+            <p className="mt-10 text-[12px] text-white/60">{tx('Imágenes ilustrativas')}</p>
           </div>
         </aside>
       </div>
