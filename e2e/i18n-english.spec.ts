@@ -32,7 +32,7 @@ test.describe('i18n completo · inglés sin mezclas', () => {
   test('guía (capítulo de visado) en inglés', async ({ page }) => {
     await page.goto('/guia/visado');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Student visa (F-1)');
-    await expect(page.getByText('Official sources')).toBeVisible();
+    await expect(page.getByText('Official sources', { exact: true })).toBeVisible();
     expect(await spanishLines(page)).toEqual([]);
   });
 
