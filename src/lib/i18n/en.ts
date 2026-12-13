@@ -2725,6 +2725,7 @@ export const EN: Record<string, string> = {
   "Publica tu primera oportunidad": "Publish your first opportunity",
   "Beca, plaza o trial: los atletas que encajan se presentan.": "Scholarship, roster spot or trial: athletes who fit apply.",
   // — Portada «Campaña» (rediseño dic-2026) —
+  "Colaboraciones con atletas mayores de edad, con entregables, exclusividad y territorio claros desde el principio.": "Collaborations with adult athletes, with deliverables, exclusivity and territory clear from the start.",
   "Un perfil deportivo verificable que conecta a cada atleta con universidades, clubes, coaches, agentes y marcas. Becas en EE. UU., pruebas en clubes, patrocinios y eventos, con encaje explicado y coste real.": "A verifiable sports profile that connects each athlete with colleges, clubs, coaches, agents and brands. US scholarships, club tryouts, sponsorships and events, with the fit explained and the real cost.",
   "Captura del panel de agencia con datos de ejemplo.": "Screenshot of the agency dashboard with sample data. The interface shown is in Spanish.",
   "Gratis para atletas, siempre. 30 días gratis para agencias. Sin comisiones por contactar.": "Free for athletes, always. 30 days free for agencies. No fees for making contact.",
@@ -2760,7 +2761,7 @@ export const EN: Record<string, string> = {
   "También para familias, clubes y universidades.": "Also for families, clubs and colleges.",
   "Para el atleta, siempre gratis. Si queréis acompañamiento, servicios de pago único con precio publicado.": "Always free for the athlete. If you want guidance, one-off services with published prices.",
   "Cómo funciona para familias": "How it works for families",
-  "Gratis durante el piloto. Confirmas los datos de tus jugadores y el club aparece como fuente en su perfil.": "Free during the pilot. You confirm your players' data and the club shows as the source on their profile.",
+  "Gratis durante el piloto. Confirmas los datos de tus jugadores y su perfil los muestra como verificados.": "Free during the pilot. You confirm your players' data and their profile shows it as verified.",
   "Cómo funciona para clubes": "How it works for clubs",
   "Universidades y entrenadores": "Colleges and coaches",
   "Gratis durante el piloto. Los datos confirmados indican quién los ha confirmado.": "Free during the pilot. Confirmed data shows who confirmed it.",

@@ -49,9 +49,9 @@ const STEPS = [
 
 const ROLES = [
   { name: 'Familias', promise: 'Para el atleta, siempre gratis. Si queréis acompañamiento, servicios de pago único con precio publicado.', cta: 'Cómo funciona para familias', href: '/para/familias' },
-  { name: 'Clubes y academias', promise: 'Gratis durante el piloto. Confirmas los datos de tus jugadores y el club aparece como fuente en su perfil.', cta: 'Cómo funciona para clubes', href: '/para/clubes' },
+  { name: 'Clubes y academias', promise: 'Gratis durante el piloto. Confirmas los datos de tus jugadores y su perfil los muestra como verificados.', cta: 'Cómo funciona para clubes', href: '/para/clubes' },
   { name: 'Universidades y entrenadores', promise: 'Gratis durante el piloto. Los datos confirmados indican quién los ha confirmado.', cta: 'Cómo funciona para universidades', href: '/para/universidades' },
-  { name: 'Marcas', promise: 'Colaboraciones con atletas mayores de edad, con contrato y entregables claros.', cta: 'Ver cómo colaborar', href: '/para/marcas' },
+  { name: 'Marcas', promise: 'Colaboraciones con atletas mayores de edad, con entregables, exclusividad y territorio claros desde el principio.', cta: 'Ver cómo colaborar', href: '/para/marcas' },
 ];
 
 const FAQ: [string, string][] = [
