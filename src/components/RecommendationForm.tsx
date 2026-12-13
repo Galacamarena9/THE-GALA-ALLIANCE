@@ -5,13 +5,15 @@ import { writeRecommendation } from '@/app/actions/recommendations';
 import type { FormState } from '@/app/actions/auth';
 import { inputClass } from '@/components/ui';
 import { SubmitButton } from '@/components/SubmitButton';
+import { useSubmitKeepingValues } from '@/components/form-submit';
 import { useT } from '@/lib/i18n/client';
 
 export function RecommendationForm({ athleteId, organizationId, current }: { athleteId: string; organizationId: string; current?: string }) {
-  const [state, action] = useActionState<FormState, FormData>(writeRecommendation, undefined);
+  const [state, action, pending] = useActionState<FormState, FormData>(writeRecommendation, undefined);
+  const { ref, onSubmit } = useSubmitKeepingValues(action, state, pending);
   const tx = useT();
   return (
-    <form action={action} className="space-y-2">
+    <form ref={ref} action={action} onSubmit={onSubmit} className="space-y-2">
       <input type="hidden" name="athlete_id" value={athleteId} />
       <input type="hidden" name="organization_id" value={organizationId} />
       <label className="sr-only" htmlFor={`rec-${athleteId}`}>{tx('Recomendación')}</label>

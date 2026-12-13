@@ -2,6 +2,7 @@
 
 import { useActionState, type ReactNode } from 'react';
 import type { FormState } from '@/app/actions/auth';
+import { useSubmitKeepingValues } from '@/components/form-submit';
 import { Notice } from '@/components/ui';
 import { useT } from '@/lib/i18n/client';
 
@@ -19,12 +20,14 @@ export function ActionForm({
   children: (fieldErrors: Record<string, string>) => ReactNode;
   className?: string;
 }) {
-  const [state, formAction] = useActionState<FormState, FormData>(action, undefined);
+  const [state, formAction, pending] = useActionState<FormState, FormData>(action, undefined);
+  // Si el guardado falla, lo escrito se queda en el formulario.
+  const { ref, onSubmit } = useSubmitKeepingValues(formAction, state, pending);
   // Los avisos llegan en castellano (o ya traducidos): en inglés se traducen si están en el diccionario.
   const tx = useT();
   const fieldErrors = Object.fromEntries(Object.entries(state?.fieldErrors ?? {}).map(([k, v]) => [k, tx(v)]));
   return (
-    <form action={formAction} className={className}>
+    <form ref={ref} action={formAction} onSubmit={onSubmit} className={className}>
       {state?.error && <div className="mb-4"><Notice tone="danger">{tx(state.error)}</Notice></div>}
       {children(fieldErrors)}
       {state?.ok && state.message && (

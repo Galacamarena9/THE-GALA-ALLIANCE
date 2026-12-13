@@ -13,6 +13,7 @@ import { createTeamInvitation, publishNews, updateInstitutionLinks, updateOrgani
 import { importFromScorecard, updateInstitutionAdmin } from '@/app/actions/admin';
 import { ActionForm } from '@/components/ActionForm';
 import { SubmitButton } from '@/components/SubmitButton';
+import { useSubmitKeepingValues } from '@/components/form-submit';
 import { Button, Field, Notice, inputClass } from '@/components/ui';
 import { DIVISION_LABEL, LINK_KIND_LABEL } from '@/lib/domain/labels';
 import { useT } from '@/lib/i18n/client';
@@ -61,10 +62,11 @@ export function ContactRequestForm({ organizations, athleteId, isMinor }: { orga
 }
 
 export function MessageForm({ requestId, isMinor }: { requestId: string; isMinor: boolean }) {
-  const [state, action] = useActionState<FormState, FormData>(sendMessage, undefined);
+  const [state, action, pending] = useActionState<FormState, FormData>(sendMessage, undefined);
+  const { ref, onSubmit } = useSubmitKeepingValues(action, state, pending);
   const tx = useT();
   return (
-    <form action={action} className="space-y-2">
+    <form ref={ref} action={action} onSubmit={onSubmit} className="space-y-2">
       <input type="hidden" name="request_id" value={requestId} />
       {state?.error && <Notice tone="danger">{tx(state.error)}</Notice>}
       <textarea name="body" rows={3} maxLength={2000} required aria-label={tx('Mensaje')} placeholder={tx('Escribe tu mensaje…')} className={inputClass} />

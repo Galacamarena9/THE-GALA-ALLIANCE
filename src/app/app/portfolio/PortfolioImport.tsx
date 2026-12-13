@@ -4,6 +4,7 @@ import { useActionState, useMemo, useState } from 'react';
 import { Copy, Download, FileUp, Mail, MessageCircle, Upload } from 'lucide-react';
 import { Notice } from '@/components/ui';
 import { SubmitButton } from '@/components/SubmitButton';
+import { useSubmitKeepingValues } from '@/components/form-submit';
 import { importPortfolio, reissueInvite, revokeInvite, type ImportState } from '@/app/actions/portfolio-invites';
 import { DUPLICATE_LABEL, IMPORT_FIELDS, PORTFOLIO_IMPORT_MAX, detectColumns, findDuplicates, importReportCsv, importable, inviteMessage, parsePortfolioTable, tableToCsv, type ColumnMap, type ExistingAthlete } from '@/lib/domain/portfolio-import';
 import { parseCsv } from '@/lib/domain/csv-import';
@@ -77,7 +78,8 @@ function downloadReport(lines: NonNullable<ImportState['report']>) {
  * El atleta decide: al reclamarla con su cuenta, la agencia puede enviarle su propuesta de acompañamiento.
  */
 export function PortfolioImport({ agencyId, agencyName, invites, existing = [] }: { agencyId: string; agencyName: string; invites: InviteRow[]; existing?: ExistingAthlete[] }) {
-  const [state, action] = useActionState<ImportState, FormData>(importPortfolio, {});
+  const [state, action, importing] = useActionState<ImportState, FormData>(importPortfolio, {});
+  const { ref, onSubmit } = useSubmitKeepingValues(action, state, importing);
   const [table, setTable] = useState<string[][] | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
   const [readError, setReadError] = useState<string | null>(null);
@@ -156,7 +158,7 @@ export function PortfolioImport({ agencyId, agencyName, invites, existing = [] }
 
       {/* Paso 2 · columnas, errores y duplicados */}
       {table && map && preview && (
-        <form action={action} className="mt-5 space-y-4" data-testid="import-preview">
+        <form ref={ref} action={action} onSubmit={onSubmit} className="mt-5 space-y-4" data-testid="import-preview">
           <input type="hidden" name="agency_id" value={agencyId} />
           <input type="hidden" name="csv" value={tableToCsv(table)} />
           {IMPORT_FIELDS.map((f) => <input key={f.key} type="hidden" name={`map_${f.key}`} value={map[f.key]} />)}
