@@ -54,3 +54,33 @@ test('URL pública: la configurada manda; si falta o es localhost en la web publ
   assert.equal(resolveSiteUrl({}, 'javascript:alert(1)'), 'http://localhost:3000');
   assert.equal(resolveSiteUrl({}, 'https://evil.example/path'), 'http://localhost:3000');
 });
+
+test('pagos · solo se ofrece pagar con la clave de Stripe Y el webhook que activa el plan', async () => {
+  const { paymentsReady } = await import('./integrations.ts');
+  assert.equal(paymentsReady(FULL), true);
+  // Con solo la clave se cobraría sin activar el plan: no se ofrece el pago.
+  assert.equal(paymentsReady({ ...FULL, STRIPE_WEBHOOK_SECRET: undefined }), false);
+  // El webhook escribe con la clave secreta de Supabase: sin ella responde 503 y tampoco activaría nada.
+  assert.equal(paymentsReady({ ...FULL, SUPABASE_SECRET_KEY: '' }), false);
+  assert.equal(paymentsReady({ ...FULL, STRIPE_SECRET_KEY: '  ' }), false);
+  assert.equal(paymentsReady({}), false);
+});
+
+test('pagos · STRIPE_MODE debe coincidir con el tipo de clave (el webhook ignora los eventos de otro modo)', async () => {
+  const { paymentsReady, stripeModeMatchesKey, integrationStatus: status } = await import('./integrations.ts');
+  // Clave de prueba: sin STRIPE_MODE o con «test», bien; con «live», el webhook ignoraría los pagos.
+  assert.equal(paymentsReady({ ...FULL }), true);
+  assert.equal(paymentsReady({ ...FULL, STRIPE_MODE: 'test' }), true);
+  assert.equal(paymentsReady({ ...FULL, STRIPE_MODE: 'live' }), false);
+  // Clave live: solo con STRIPE_MODE=live (sin él, el cobro sería real y el plan no se activaría).
+  const live = { ...FULL, STRIPE_SECRET_KEY: 'sk_live_abcdefghijkl' };
+  assert.equal(paymentsReady(live), false);
+  assert.equal(paymentsReady({ ...live, STRIPE_MODE: 'test' }), false);
+  assert.equal(paymentsReady({ ...live, STRIPE_MODE: 'live' }), true);
+  assert.equal(stripeModeMatchesKey({ STRIPE_SECRET_KEY: 'rk_live_abc', STRIPE_MODE: 'live' }), true);
+  // La tarjeta de servicios lo explica sin mostrar valores.
+  const note = status({ ...live }).find((i) => i.key === 'stripe')!.note ?? '';
+  assert.match(note, /no coincide/);
+  assert.ok(!note.includes('sk_live_'), 'nunca el valor de la clave');
+  assert.match(status({ ...FULL, STRIPE_WEBHOOK_SECRET: '' }).find((i) => i.key === 'stripe')!.note ?? '', /webhook/);
+});

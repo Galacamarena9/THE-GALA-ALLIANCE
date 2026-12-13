@@ -7,12 +7,15 @@ import Link from 'next/link';
 import { signIn, type FormState } from '@/app/actions/auth';
 import { Field, inputClass, Notice } from '@/components/ui';
 import { SubmitButton } from '@/components/SubmitButton';
+import { useSubmitKeepingValues } from '@/components/form-submit';
 
 export function LoginForm({ next }: { next?: string }) {
   const tx = useT();
-  const [state, action] = useActionState<FormState, FormData>(signIn, undefined);
+  const [state, action, pending] = useActionState<FormState, FormData>(signIn, undefined);
+  // Si falla, el email se queda escrito; la contraseña se vacía.
+  const { ref, onSubmit } = useSubmitKeepingValues(action, state, pending, { clearOnError: ['password'] });
   return (
-    <form action={action} className="space-y-5">
+    <form ref={ref} action={action} onSubmit={onSubmit} className="space-y-5">
       {next && <input type="hidden" name="next" value={next} />}
       {state?.error && <Notice tone="danger">{tx(state.error)}</Notice>}
       <Field label="Email" htmlFor="email">

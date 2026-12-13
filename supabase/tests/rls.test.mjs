@@ -5279,17 +5279,21 @@ try {
     });
 
     await check('EXP-5 · allow_export: sin preferencia no se exporta; el atleta decide bloque a bloque; quien no ve el perfil nunca obtiene permiso', async () => {
-      const flags = async (who = probe) => (await as(who, `select allow_physical p, allow_videos v from athlete_export_flags($1::uuid[])`, [[grown]])).rows;
+      const flags = async (who = probe) => (await as(who, `select allow_physical p, allow_videos v, allow_stats s from athlete_export_flags($1::uuid[])`, [[grown]])).rows;
       eq((await flags()).length, 1, 'una fila');
       eq((await flags())[0].p, false, 'físico por defecto');
       eq((await flags())[0].v, false, 'vídeo por defecto');
+      eq((await flags())[0].s, false, 'stats por defecto');
       await as(grown, `insert into passport_field_policies (athlete_id, field_group, allow_filter, allow_match, allow_compare, allow_export) values ($1, 'physical', true, true, true, true)`, [grown]);
       eq((await flags())[0].p, true, 'físico permitido');
       eq((await flags())[0].v, false, 'vídeo sigue sin permiso');
       await as(grown, `insert into passport_field_policies (athlete_id, field_group, allow_filter, allow_match, allow_compare, allow_export) values ($1, 'videos', true, true, true, true)`, [grown]);
       eq((await flags())[0].v, true, 'vídeo permitido');
+      eq((await flags())[0].s, false, 'stats sigue sin permiso');
+      await as(grown, `insert into passport_field_policies (athlete_id, field_group, allow_filter, allow_match, allow_compare, allow_export) values ($1, 'stats', true, true, true, true)`, [grown]);
+      eq((await flags())[0].s, true, 'stats permitidas');
       const brand = (await flags(u.brand))[0];
-      eq(brand.p || brand.v, false, 'una marca que no ve el perfil «verified_orgs» no obtiene permiso');
+      eq(brand.p || brand.v || brand.s, false, 'una marca que no ve el perfil «verified_orgs» no obtiene permiso');
       await expectError(() => as(null, `select * from athlete_export_flags($1::uuid[])`, [[grown]]), /permission denied/);
     });
 

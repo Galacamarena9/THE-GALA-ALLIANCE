@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useActionState, useMemo } from 'react';
 import type { FormState } from '@/app/actions/auth';
 import { joinWaitlist } from '@/app/actions/waitlist';
+import { useSubmitKeepingValues } from '@/components/form-submit';
 import { SubmitButton } from '@/components/SubmitButton';
 import { Field, Notice, inputClass } from '@/components/ui';
 import { FIBA_EUROPE_FEDERATIONS } from '@/content/official-sources';
@@ -17,7 +18,9 @@ import type { Locale } from '@/lib/i18n/locale';
  */
 export function WaitlistForm({ locale = 'es', idPrefix = 'wl' }: { locale?: Locale; idPrefix?: string }) {
   const tx = useMemo(() => makeT(locale), [locale]);
-  const [state, action] = useActionState<FormState, FormData>(joinWaitlist, undefined);
+  const [state, action, pending] = useActionState<FormState, FormData>(joinWaitlist, undefined);
+  // Si no se puede guardar, lo escrito se queda en el formulario para reintentar.
+  const { ref, onSubmit } = useSubmitKeepingValues(action, state, pending);
   const countries = useMemo(() => {
     const names = locale === 'en' ? new Intl.DisplayNames(['en'], { type: 'region' }) : null;
     return FIBA_EUROPE_FEDERATIONS
@@ -31,7 +34,7 @@ export function WaitlistForm({ locale = 'es', idPrefix = 'wl' }: { locale?: Loca
     return <div data-testid="waitlist-done"><Notice tone="ok">{state.message}</Notice></div>;
   }
   return (
-    <form action={action} className="space-y-4" noValidate={false} data-testid="waitlist-form" aria-label={tx('Lista de espera de agencias')}>
+    <form ref={ref} action={action} onSubmit={onSubmit} className="space-y-4" noValidate={false} data-testid="waitlist-form" aria-label={tx('Lista de espera de agencias')}>
       {state?.error && <Notice tone="danger">{state.error}</Notice>}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label={tx('Nombre y apellidos')} htmlFor={id('name')} error={fe.full_name}>

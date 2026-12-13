@@ -49,6 +49,51 @@ test.describe('Lista de espera de agencias', () => {
     await expect(form).toBeVisible();
   });
 
+  // En CI el backend es un marcador que no responde: el guardado falla siempre, que es justo lo que se prueba aquí.
+  async function fillWaitlist(page: Page) {
+    const form = page.getByTestId('waitlist-form');
+    await form.getByLabel('Nombre y apellidos', { exact: true }).fill('Ana Prueba');
+    await form.getByLabel('Email profesional').fill('ana@example.com');
+    await form.getByLabel('Agencia', { exact: true }).fill('Agencia de prueba');
+    await form.getByLabel('País').selectOption('ES');
+    await form.getByLabel('Atletas que lleváis (aproximado)').selectOption('6-15');
+    await form.getByLabel('Baloncesto').check();
+    await page.getByTestId('waitlist-consent').check();
+    return form;
+  }
+
+  test('si no se puede guardar, avisa y conserva lo escrito para reintentar', async ({ page }) => {
+    await open(page, '/lista-de-espera');
+    const form = await fillWaitlist(page);
+    await form.getByRole('button', { name: 'Apuntar a mi agencia' }).click();
+    await expect(form.getByText('No se ha podido guardar ahora')).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('waitlist-done')).toHaveCount(0);
+    await expect(form.getByLabel('Nombre y apellidos', { exact: true })).toHaveValue('Ana Prueba');
+    await expect(form.getByLabel('Email profesional')).toHaveValue('ana@example.com');
+    await expect(form.getByLabel('Agencia', { exact: true })).toHaveValue('Agencia de prueba');
+    await expect(form.getByLabel('País')).toHaveValue('ES');
+    await expect(form.getByLabel('Atletas que lleváis (aproximado)')).toHaveValue('6-15');
+    await expect(form.getByLabel('Baloncesto')).toBeChecked();
+    await expect(page.getByTestId('waitlist-consent')).toBeChecked();
+  });
+
+  test('mientras se envía, el botón dice «Enviando…» y no deja enviar dos veces', async ({ page }) => {
+    await open(page, '/lista-de-espera');
+    const form = await fillWaitlist(page);
+    // Retrasa la respuesta del servidor para poder ver el estado de envío.
+    await page.route('**/lista-de-espera', async (route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      await new Promise((r) => setTimeout(r, 2_000));
+      await route.continue();
+    });
+    await form.getByRole('button', { name: 'Apuntar a mi agencia' }).click();
+    const sending = form.getByRole('button', { name: 'Enviando…' });
+    await expect(sending).toBeVisible();
+    await expect(sending).toBeDisabled();
+    await expect(form.getByText('No se ha podido guardar ahora')).toBeVisible({ timeout: 20_000 });
+    await expect(form.getByRole('button', { name: 'Apuntar a mi agencia' })).toBeEnabled();
+  });
+
   test('/para/agentes incluye la sección de lista de espera', async ({ page }) => {
     await open(page, '/para/agentes');
     const s = page.getByTestId('agents-waitlist');

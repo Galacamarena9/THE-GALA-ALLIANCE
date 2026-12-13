@@ -1,11 +1,12 @@
 'use client';
 
-import { useActionState, useRef, useEffect } from 'react';
+import { useActionState } from 'react';
 import type { FormState } from '@/app/actions/auth';
 import { openCase, updateCase, logActivity, addTask, addContact, importContacts } from '@/app/actions/agency-cases';
 import { CASE_PHASES, CASE_STAGES, stageLabel } from '@/lib/domain/agency-cases';
 import { Field, inputClass } from '@/components/ui';
 import { SubmitButton } from '@/components/SubmitButton';
+import { useSubmitKeepingValues } from '@/components/form-submit';
 
 type Opt = { id: string; name: string };
 
@@ -15,20 +16,14 @@ function Status({ state }: { state: FormState }) {
   return null;
 }
 
-/** Vacía el formulario tras guardar bien. */
-function useResetOnOk(state: FormState) {
-  const ref = useRef<HTMLFormElement>(null);
-  useEffect(() => { if (state?.ok) ref.current?.reset(); }, [state]);
-  return ref;
-}
-
 export function OpenCaseForm({ agencies, athletes, contacts, sports, cycles }: {
   agencies: Opt[]; athletes: (Opt & { agencyId: string; sportId: string | null })[];
   contacts: (Opt & { agencyId: string })[]; sports: Opt[]; cycles: string[];
 }) {
-  const [state, action] = useActionState<FormState, FormData>(openCase, undefined);
+  const [state, action, pending] = useActionState<FormState, FormData>(openCase, undefined);
+  const { ref, onSubmit } = useSubmitKeepingValues(action, state, pending);
   return (
-    <form action={action} className="grid gap-3 sm:grid-cols-2">
+    <form ref={ref} action={action} onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-2">
       {agencies.length > 1 ? (
         <Field label="Agencia" htmlFor="oc-agency">
           <select id="oc-agency" name="agency_id" className={inputClass}>{agencies.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
@@ -81,9 +76,10 @@ export function UpdateCaseForm({ c, members, contacts, disabled }: {
   c: { id: string; stage: string; ownerId: string | null; contactId: string | null; nextAction: string | null; nextActionDue: string | null; outcomeReason: string | null };
   members: Opt[]; contacts: Opt[]; disabled?: boolean;
 }) {
-  const [state, action] = useActionState<FormState, FormData>(updateCase, undefined);
+  const [state, action, pending] = useActionState<FormState, FormData>(updateCase, undefined);
+  const { ref, onSubmit } = useSubmitKeepingValues(action, state, pending);
   return (
-    <form action={action} className="grid gap-3 sm:grid-cols-2">
+    <form ref={ref} action={action} onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-2">
       <input type="hidden" name="id" value={c.id} />
       <fieldset disabled={disabled} className="contents">
         <Field label="Paso del proceso" htmlFor="uc-stage">
@@ -137,10 +133,10 @@ const KINDS = [
 ];
 
 export function ActivityForm({ caseId }: { caseId: string }) {
-  const [state, action] = useActionState<FormState, FormData>(logActivity, undefined);
-  const ref = useResetOnOk(state);
+  const [state, action, pending] = useActionState<FormState, FormData>(logActivity, undefined);
+  const { ref, onSubmit } = useSubmitKeepingValues(action, state, pending);
   return (
-    <form ref={ref} action={action} className="space-y-2">
+    <form ref={ref} action={action} onSubmit={onSubmit} className="space-y-2">
       <input type="hidden" name="case_id" value={caseId} />
       <div className="grid gap-2 sm:grid-cols-[10rem_10rem_1fr]">
         <label className="sr-only" htmlFor="act-kind">Tipo</label>
@@ -159,10 +155,10 @@ export function ActivityForm({ caseId }: { caseId: string }) {
 }
 
 export function TaskForm({ caseId, members }: { caseId: string; members: Opt[] }) {
-  const [state, action] = useActionState<FormState, FormData>(addTask, undefined);
-  const ref = useResetOnOk(state);
+  const [state, action, pending] = useActionState<FormState, FormData>(addTask, undefined);
+  const { ref, onSubmit } = useSubmitKeepingValues(action, state, pending);
   return (
-    <form ref={ref} action={action} className="space-y-2">
+    <form ref={ref} action={action} onSubmit={onSubmit} className="space-y-2">
       <input type="hidden" name="case_id" value={caseId} />
       <div className="grid gap-2 sm:grid-cols-[1fr_12rem_10rem]">
         <label className="sr-only" htmlFor="task-title">Tarea</label>
@@ -184,10 +180,10 @@ export function TaskForm({ caseId, members }: { caseId: string; members: Opt[] }
 }
 
 export function ContactForm({ agencies, sports }: { agencies: Opt[]; sports: Opt[] }) {
-  const [state, action] = useActionState<FormState, FormData>(addContact, undefined);
-  const ref = useResetOnOk(state);
+  const [state, action, pending] = useActionState<FormState, FormData>(addContact, undefined);
+  const { ref, onSubmit } = useSubmitKeepingValues(action, state, pending);
   return (
-    <form ref={ref} action={action} className="grid gap-3 sm:grid-cols-2">
+    <form ref={ref} action={action} onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-2">
       {agencies.length > 1 ? (
         <Field label="Agencia" htmlFor="ct-agency">
           <select id="ct-agency" name="agency_id" className={inputClass}>{agencies.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
@@ -218,10 +214,10 @@ export function ContactForm({ agencies, sports }: { agencies: Opt[]; sports: Opt
 }
 
 export function ImportContactsForm({ agencies }: { agencies: Opt[] }) {
-  const [state, action] = useActionState<FormState, FormData>(importContacts, undefined);
-  const ref = useResetOnOk(state);
+  const [state, action, pending] = useActionState<FormState, FormData>(importContacts, undefined);
+  const { ref, onSubmit } = useSubmitKeepingValues(action, state, pending);
   return (
-    <form ref={ref} action={action} className="space-y-3">
+    <form ref={ref} action={action} onSubmit={onSubmit} className="space-y-3">
       {agencies.length > 1 ? (
         <Field label="Agencia" htmlFor="im-agency">
           <select id="im-agency" name="agency_id" className={inputClass}>{agencies.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>

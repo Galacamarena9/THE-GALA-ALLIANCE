@@ -7,16 +7,19 @@ import Link from 'next/link';
 import { resendConfirmation, signUp, type FormState } from '@/app/actions/auth';
 import { Field, inputClass, Notice } from '@/components/ui';
 import { SubmitButton } from '@/components/SubmitButton';
+import { useSubmitKeepingValues } from '@/components/form-submit';
 
 export function SignupForm({ role, next }: { role?: string; next?: string }) {
   const tx = useT();
-  const [state, action] = useActionState<FormState, FormData>(signUp, undefined);
+  const [state, action, pending] = useActionState<FormState, FormData>(signUp, undefined);
+  // Si falla, lo escrito se queda para corregirlo; la contraseña se vacía.
+  const { ref, onSubmit } = useSubmitKeepingValues(action, state, pending, { clearOnError: ['password'] });
 
   if (state?.ok) return <CheckEmail email={state.message ?? ''} />;
 
   const fe = state?.fieldErrors ?? {};
   return (
-    <form action={action} className="space-y-5" noValidate>
+    <form ref={ref} action={action} onSubmit={onSubmit} className="space-y-5" noValidate>
       {role && <input type="hidden" name="role" value={role} />}
       {next && <input type="hidden" name="next" value={next} />}
       {state?.error && <Notice tone="danger">{tx(state.error)}</Notice>}

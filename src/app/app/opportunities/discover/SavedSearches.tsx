@@ -3,12 +3,14 @@
 import Link from 'next/link';
 import { useActionState } from 'react';
 import { Bookmark, X } from 'lucide-react';
+import { useSubmitKeepingValues } from '@/components/form-submit';
 import { deleteDiscoverySearch, markDiscoverySearchSeen, saveDiscoverySearch, type DiscoveryActionState } from '@/app/actions/discovery';
 import type { SavedSearchView } from './DiscoveryView';
 
 /** Búsquedas guardadas de este atleta: volver a ellas en un clic y ver qué es nuevo desde la última visita. */
 export function SavedSearches({ athleteId, filters, searches, activeId, demo }: { athleteId: string; filters: Record<string, string>; searches: SavedSearchView[]; activeId: string | null; demo?: boolean }) {
   const [state, save, pending] = useActionState<DiscoveryActionState, FormData>(saveDiscoverySearch, undefined);
+  const { ref, onSubmit } = useSubmitKeepingValues(save, state, pending);
   return (
     <section aria-label="Búsquedas guardadas" className="flex flex-wrap items-center gap-2">
       {searches.map((s) => (
@@ -29,7 +31,7 @@ export function SavedSearches({ athleteId, filters, searches, activeId, demo }: 
           <button disabled={demo} className="min-h-10 px-2 text-xs text-muted underline underline-offset-4 hover:text-paper">Marcar todo como visto</button>
         </form>
       )}
-      <form action={save} className="flex items-center gap-2">
+      <form ref={ref} action={save} onSubmit={onSubmit} className="flex items-center gap-2">
         <input type="hidden" name="athlete" value={athleteId} />
         {Object.entries(filters).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
         <label htmlFor="search-label" className="sr-only">Nombre de la búsqueda</label>

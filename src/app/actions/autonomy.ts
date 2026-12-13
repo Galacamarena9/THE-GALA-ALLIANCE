@@ -2,7 +2,7 @@
 
 import { stripeRequest } from '@/lib/billing/stripe';
 import { requestSiteUrl } from '@/lib/site-url';
-import { warnNotConfigured } from '@/lib/integrations';
+import { paymentsReady, warnPaymentsNotReady } from '@/lib/integrations';
 import { must, bestEffort } from '@/lib/supabase/must';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -199,7 +199,7 @@ export async function deleteMyAccount(_prev: FormState, formData: FormData): Pro
 
 // ---------------------------------------------------------------- Pago automático (Stripe Checkout)
 /**
- * Crea una sesión de pago único. Si STRIPE_SECRET_KEY no está configurada, se usa el flujo de solicitud.
+ * Crea una sesión de pago único. Si el pago online no está listo (clave de Stripe + webhook), se usa el flujo de solicitud.
  * El derecho al plan lo concede el webhook (src/app/api/stripe/webhook/route.ts) al confirmarse el pago.
  */
 export async function startCheckout(formData: FormData) {
@@ -207,8 +207,8 @@ export async function startCheckout(formData: FormData) {
   // QA menores: un menor no firma un contrato de consumo ni renuncia al desistimiento. Paga su familia.
   if (paysThroughFamily(session)) redirect('/app/plan?pago=familia');
   const plan = planByCode(String(formData.get('plan_code') ?? ''));
-  const key = process.env.STRIPE_SECRET_KEY;
-  if (!key) warnNotConfigured('stripe', 'autonomy.startCheckout');
+  const key = paymentsReady() ? process.env.STRIPE_SECRET_KEY : undefined;
+  if (!key) warnPaymentsNotReady('autonomy.startCheckout');
   if (!plan || !plan.checkoutCents || !key) redirect('/precios?pago=no_disponible');
   // Contenido digital de entrega inmediata: consentimiento expreso y renuncia informada al desistimiento.
   if (formData.get('withdrawal_waiver') !== 'on') redirect('/precios?pago=consentimiento');
