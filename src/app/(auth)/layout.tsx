@@ -22,8 +22,8 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
           <img src="/media/hero-bg-poster.jpg" alt="" aria-hidden className="absolute inset-0 -z-20 h-full w-full object-cover" />
           <div className="hero-shade absolute inset-0 -z-10" aria-hidden />
           <div className="campaign !bg-transparent !text-white flex w-full flex-col justify-end p-10 xl:p-14">
-            <p className="shout text-[clamp(4.5rem,7.5vw,7.5rem)]">{tx('Que te vean.')}</p>
-            <p className="lede mt-6 max-w-[34ch] text-[1.15rem] text-white/90">{tx('Gratis para atletas, siempre. 30 días gratis para agencias. Sin comisiones por contactar.')}</p>
+            <p className="shout text-[clamp(4.5rem,7.5vw,7.5rem)]">{tx('Datos comprobables. Contactos seguros.')}</p>
+            <p className="lede mt-6 max-w-[34ch] text-[1.15rem] text-white/90">{tx('Gratis para atletas, siempre. Universidades y clubes, gratis en el piloto. Agencias, 30 días gratis y sin comisiones por contactar.')}</p>
             <ul className="mt-8 flex flex-wrap gap-2.5 text-[13px] font-semibold">
               {[tx('Organizaciones verificadas'), tx('Tus datos, bajo tu control'), tx('Nadie paga por más visibilidad')].map((s) => (
                 <li key={s} className="rounded-full bg-white/10 px-3.5 py-1.5 ring-1 ring-white/30 backdrop-blur-sm">{s}</li>

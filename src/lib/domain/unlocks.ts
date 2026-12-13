@@ -17,7 +17,7 @@ export const PREMIUM_FEATURES: PremiumFeature[] = [
   { key: 'offers', plan: 'family_elite', title: 'Comparador de ofertas', text: 'Hasta 5 ofertas lado a lado con coste neto real y sello de confianza.', href: '/app/offers', preview: ['Coste neto a 4 años', 'Riesgos de cada oferta', 'Sello de confianza'] },
   { key: 'memo', plan: 'family_elite', title: 'Memo de decisión', text: 'La opción más sólida, sus riesgos y las preguntas que aún debes hacer.', href: '/app/offers', preview: ['Opción recomendada', 'Riesgos', 'Preguntas pendientes'] },
   { key: 'visa', plan: 'family_elite', title: 'Visado y llegada', text: 'Checklist de I-20, SEVIS y DS-160 con fechas, para no perder ningún plazo.', href: '/app/documents', preview: ['I-20 de la universidad', 'Pago SEVIS', 'Cita DS-160'] },
-  { key: 'family', plan: 'family_elite', title: 'Acceso para toda la familia', text: 'Cada familiar con los permisos que decide el atleta.', href: '/app/family', preview: ['Ver progreso', 'Aprobar contactos', 'Documentos compartidos'] },
+  { key: 'family', plan: 'family_elite', title: 'Acceso para toda la familia', text: 'Cada familiar con los permisos que decide el atleta.', href: '/app/family', preview: ['Ver progreso', 'Varios familiares', 'Documentos compartidos'] },
 ];
 
 export const featureState = (plan: AnyFamilyPlan, f: PremiumFeature) => (RANK[plan] >= RANK[f.plan] ? 'unlocked' : 'locked');

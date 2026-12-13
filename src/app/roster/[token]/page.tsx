@@ -8,12 +8,17 @@ import { acceptRosterInvite } from '@/app/actions/autonomy';
 import { ORG_TYPE_LABEL } from '@/lib/domain/labels';
 import type { OrgType } from '@/lib/types';
 import { InvalidLink } from '@/components/InvalidLink';
+import { getT } from '@/lib/i18n/server-t';
 
-export const metadata: Metadata = { title: 'Unirte al roster', robots: { index: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const tx = await getT();
+  return { title: tx('Unirte al roster'), robots: { index: false } };
+}
 
 export default async function RosterInvitePage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ error?: string }> }) {
   const { token } = await params;
   const { error } = await searchParams;
+  const tx = await getT();
   const session = await getSession();
   const validFormat = /^[a-f0-9]{64}$/.test(token);
 
@@ -30,36 +35,34 @@ export default async function RosterInvitePage({ params, searchParams }: { param
       <header className="px-5 py-6 sm:px-8"><Logo /></header>
       <main id="main-content" className="mx-auto max-w-lg px-5 pt-8">
         <Card>
-          <p className="text-[13px] font-semibold text-brass">Roster de club</p>
+          <p className="text-[13px] font-semibold text-brass">{tx('Roster de club')}</p>
           {!validFormat || !preview ? (
-            <InvalidLink>Este enlace no es válido.</InvalidLink>
+            <InvalidLink>{tx('Este enlace no es válido.')}</InvalidLink>
           ) : !preview.valid ? (
-            <InvalidLink tone="warn">Este enlace ha caducado o se ha desactivado. Pide uno nuevo a tu club.</InvalidLink>
+            <InvalidLink tone="warn">{tx('Este enlace ha caducado o se ha desactivado. Pide uno nuevo a tu club.')}</InvalidLink>
           ) : (
             <>
-              <h1 className="mt-2 text-2xl text-paper">{preview.organization_name} te invita a su roster {preview.season}</h1>
+              <h1 className="mt-2 text-2xl text-paper">{preview.organization_name} {tx('te invita a su roster')} {preview.season}</h1>
               <p className="mt-3 text-sm text-muted">
-                Organización verificada ({ORG_TYPE_LABEL[preview.organization_type].toLowerCase()}). Si aceptas, el club podrá confirmar tus estadísticas y,
-                solo si lo marcas, ver cuántas candidaturas tienes y en qué estado están. No verá tus mensajes ni tus documentos.
-                Puedes salir del roster cuando quieras.
+                {tx('Organización verificada')} ({tx(ORG_TYPE_LABEL[preview.organization_type]).toLowerCase()}). {tx('Si aceptas, el club podrá confirmar tus estadísticas y, solo si lo marcas, ver cuántas candidaturas tienes y en qué estado están. No verá tus mensajes ni tus documentos. Puedes salir del roster cuando quieras.')}
               </p>
               {!session ? (
                 <div className="mt-6 flex flex-wrap gap-2">
-                  <ButtonLink href={`/login?next=/roster/${token}`}>Entrar</ButtonLink>
-                  <ButtonLink href="/signup?role=athlete" variant="secondary">Crear mi Passport gratis</ButtonLink>
+                  <ButtonLink href={`/login?next=/roster/${token}`}>{tx('Entrar')}</ButtonLink>
+                  <ButtonLink href="/signup?role=athlete" variant="secondary">{tx('Crear mi Passport gratis')}</ButtonLink>
                 </div>
               ) : !session.roles.includes('athlete') ? (
-                <div className="mt-4"><Notice tone="warn">Solo los atletas pueden unirse a un roster. Comparte este enlace con tu hijo o hija.</Notice></div>
+                <div className="mt-4"><Notice tone="warn">{tx('Solo los atletas pueden unirse a un roster. Comparte este enlace con tu hijo o hija.')}</Notice></div>
               ) : (
                 <>
-                  {error && <div className="mt-4"><Notice tone="danger">No se ha podido completar. Comprueba que tu Passport está creado.</Notice></div>}
+                  {error && <div className="mt-4"><Notice tone="danger">{tx('No se ha podido completar. Comprueba que tu Passport está creado.')}</Notice></div>}
                   <form action={acceptRosterInvite} className="mt-6 grid gap-4">
                     <input type="hidden" name="token" value={token} />
                     <label className="flex gap-2 text-sm text-muted">
-                      <input type="checkbox" name="shares_progress" defaultChecked className="mt-1 accent-[var(--color-brass)]" />
-                      <span>Compartir con el club el número de candidaturas y su estado (nunca los mensajes)</span>
+                      <input type="checkbox" name="shares_progress" className="mt-1 accent-[var(--color-brass)]" />
+                      <span>{tx('Compartir con el club el número de candidaturas y su estado (nunca los mensajes)')}</span>
                     </label>
-                    <SubmitButton pendingText="Uniéndote…">Unirme al roster</SubmitButton>
+                    <SubmitButton pendingText={tx('Uniéndote…')}>{tx('Unirme al roster')}</SubmitButton>
                   </form>
                 </>
               )}

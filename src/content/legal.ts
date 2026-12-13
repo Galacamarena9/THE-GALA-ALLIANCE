@@ -57,7 +57,7 @@ export const LEGAL: LegalDoc[] = [
       {
         heading: 'Encargados del tratamiento',
         body: [
-          'Supabase (base de datos, autenticación y almacenamiento) · Netlify (alojamiento web) · Anthropic (asistente Gala IA; no usamos tus conversaciones para entrenar modelos).',
+          'Supabase (base de datos, autenticación y almacenamiento) · Cloudflare (alojamiento web y red de distribución) · Anthropic (asistente Gala IA; no usamos tus conversaciones para entrenar modelos).',
           'Stripe (pagos de Core y Elite: Stripe trata los datos de la tarjeta; nosotros nunca los vemos). Cuando se active: Resend (emails transaccionales).',
           'Contratos de encargo (DPA) y garantías para transferencias internacionales: [completar con cada proveedor antes del lanzamiento].',
         ],

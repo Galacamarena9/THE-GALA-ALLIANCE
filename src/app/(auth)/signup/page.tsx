@@ -17,7 +17,7 @@ const TAGLINE: Record<string, string> = {
   athlete: 'Gratis para siempre: tu perfil, las oportunidades y recibir contacto.',
   parent: 'Gratis. Los servicios de acompañamiento son opcionales y de pago único.',
   agent: '30 días gratis para tu agencia. Sin comisiones ni cobro por contactar.',
-  coach: 'Gratis durante el piloto para clubes y academias.',
+  coach: 'Gratis durante el piloto para coaches universitarios, clubes y academias.',
   university: 'Gratis durante el piloto para universidades.',
   brand: 'Colaboraciones solo con atletas mayores de edad.',
 };
