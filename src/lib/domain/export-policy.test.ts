@@ -9,8 +9,8 @@ test('exportación: sin preferencia del atleta, altura y vídeo salen como «sin
   assert.deepEqual(maskForExport(row, NO_EXPORT), { name: 'A', height_cm: NOT_EXPORTABLE, has_video: NOT_EXPORTABLE });
 });
 test('exportación: cada bloque sale solo si el atleta lo permite', () => {
-  assert.deepEqual(maskForExport(row, { allow_physical: true, allow_videos: false }), { name: 'A', height_cm: 190, has_video: NOT_EXPORTABLE });
-  assert.deepEqual(maskForExport(row, { allow_physical: false, allow_videos: true }), { name: 'A', height_cm: NOT_EXPORTABLE, has_video: true });
+  assert.deepEqual(maskForExport(row, { allow_physical: true, allow_videos: false, allow_stats: false }), { name: 'A', height_cm: 190, has_video: NOT_EXPORTABLE });
+  assert.deepEqual(maskForExport(row, { allow_physical: false, allow_videos: true, allow_stats: false }), { name: 'A', height_cm: NOT_EXPORTABLE, has_video: true });
 });
 test('exportación: columna de vídeo', () => {
   assert.equal(videoCell(true), 'sí');

@@ -16,14 +16,16 @@ export const CRM_EXPORT_MAX = 5000;
 const REP_TEXT: Record<RepStatus, string> = { active: 'Representado', requested: 'Propuesta pendiente', declined: 'Rechazada', ended: 'Finalizada' };
 
 /**
- * H4 · Celda «Verificación» del CSV. Dice si hay vídeo solo si el atleta permite exportar sus vídeos
- * (allow_export); si no, «vídeo: Sin permiso del atleta», haya vídeo o no. Las stats validadas no son un bloque
- * con permiso de exportación propio y se mantienen.
+ * H4 · Celda «Verificación» del CSV. Las stats (validadas o declaradas) y el vídeo son dos bloques del Passport,
+ * cada uno con su permiso de exportar (allow_export; sin preferencia guardada = no). Lo que el atleta no permite sale
+ * como «Sin permiso del atleta», tenga el dato o no, para que no se pueda deducir.
  */
 export function exportVerification(r: CrmRow, flags: ExportFlags = NO_EXPORT): string {
   const v = r.verificationFacts;
-  if (!v || flags.allow_videos) return r.verification;
-  return `${v.verifiedStats ? 'Stats validadas' : 'Datos declarados'} · vídeo: ${NOT_EXPORTABLE}`;
+  if (!v || (flags.allow_stats && flags.allow_videos)) return r.verification;
+  const stats = flags.allow_stats ? (v.verifiedStats ? 'Stats validadas' : 'Stats declaradas') : `Stats: ${NOT_EXPORTABLE}`;
+  const video = flags.allow_videos ? (v.video ? 'vídeo' : 'sin vídeo') : `vídeo: ${NOT_EXPORTABLE}`;
+  return `${stats} · ${video}`;
 }
 
 /** Columnas en el orden de la tabla. `get` decide qué sale de cada fila: nada fuera de esta lista se exporta. */

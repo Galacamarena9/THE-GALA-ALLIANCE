@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
   for (let i = 0; i < ids.length; i += 2000) {
     const { data: flags, error } = await supabase.rpc('athlete_export_flags', { p_athletes: ids.slice(i, i + 2000) });
     if (error) return new NextResponse('No hemos podido preparar la exportación. Vuelve a intentarlo.', { status: 500, headers: { 'Cache-Control': 'no-store' } });
-    for (const f of (flags ?? []) as ({ athlete_id: string } & ExportFlags)[]) flagsBy.set(f.athlete_id, { allow_physical: f.allow_physical, allow_videos: f.allow_videos });
+    for (const f of (flags ?? []) as ({ athlete_id: string } & ExportFlags)[]) flagsBy.set(f.athlete_id, { allow_physical: f.allow_physical === true, allow_videos: f.allow_videos === true, allow_stats: f.allow_stats === true });
   }
   const csv = crmToCsv(exportRows, flagsBy);
   // H4: sin registro de auditoría no hay archivo.

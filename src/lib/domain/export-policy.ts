@@ -3,8 +3,8 @@
  * Un dato de un bloque del Passport solo sale en un archivo si el atleta lo permite (passport_field_policies.allow_export;
  * sin preferencia guardada = no). La base de datos decide los permisos; aquí solo se aplica la máscara.
  */
-export type ExportFlags = { allow_physical: boolean; allow_videos: boolean };
-export const NO_EXPORT: ExportFlags = { allow_physical: false, allow_videos: false };
+export type ExportFlags = { allow_physical: boolean; allow_videos: boolean; allow_stats: boolean };
+export const NO_EXPORT: ExportFlags = { allow_physical: false, allow_videos: false, allow_stats: false };
 /** Lo que se escribe en la celda cuando el atleta no ha permitido exportar ese dato (nunca una celda vacía muda). */
 export const NOT_EXPORTABLE = 'Sin permiso del atleta';
 
