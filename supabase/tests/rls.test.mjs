@@ -4223,6 +4223,16 @@ try {
     eq((await as(u.agent, `select stage from recruiting_cases where id = $1`, [caseC2])).rows[0].stage, 'response_received');
     eq((await as(u.agent, `select count(*)::int n from recruiting_case_activities where case_id = $1 and kind = 'email'`, [caseC2])).rows[0].n, 2, 'dos emails en el historial');
   });
+  await check('C2-3b interés de los programas: la agencia ve las aperturas de todos sus envíos; otra agencia, el atleta y anónimo, nada', async () => {
+    const mine = (await as(u.agent, `select * from agency_outreach_interest()`)).rows.find((r) => r.id === outId);
+    eq(Boolean(mine), true, 'mi envío aparece');
+    eq(mine.views, 1, 'aperturas'); eq(mine.case_id, caseC2, 'proceso'); eq(mine.athlete_id, C2, 'atleta');
+    eq(mine.institution_name, 'Coach State University', 'programa'); eq(mine.status, 'replied', 'estado'); eq(mine.link_active, true, 'enlace activo');
+    eq(Boolean(mine.last_viewed_at), true, 'última apertura');
+    eq((await as(agent2, `select count(*)::int n from agency_outreach_interest() where id = $1`, [outId])).rows[0].n, 0, 'otra agencia');
+    eq((await as(C2, `select count(*)::int n from agency_outreach_interest()`)).rows[0].n, 0, 'el atleta no es miembro de la agencia');
+    await expectError(() => as(null, `select * from agency_outreach_interest()`), /permission denied/);
+  });
   await check('C2-4 sin permiso de contacto, sin aprobar o sin representación: no se prepara', async () => {
     const D = await mkUser('c2-sinperm', 'athlete', 21);
     await as(D, `select representation_invite($1, $2)`, [agencyId, D]);
