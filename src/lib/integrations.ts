@@ -39,7 +39,7 @@ export function integrationStatus(env: Env = process.env): IntegrationStatus[] {
       affects: 'Enlaces de los correos (confirmar cuenta, contraseña, invitaciones). Si falta, se usa la dirección desde la que llega cada visita.',
       note: site && LOCAL_URL.test(site) ? 'Apunta a localhost: en la web publicada los enlaces de los correos se calculan con la dirección de la visita.' : undefined,
     },
-    { key: 'stripe', label: 'Pagos (Stripe)', configured: has(env, 'STRIPE_SECRET_KEY'), missing: missingOf(env, ['STRIPE_SECRET_KEY']), affects: 'Pago con tarjeta y portal de facturación. Sin la clave, los planes se solicitan en vez de pagarse.', note: has(env, 'STRIPE_SECRET_KEY') ? (stripeLive ? 'Modo real (live).' : 'Modo de prueba (test).') : undefined },
+    { key: 'stripe', label: 'Pagos (Stripe)', configured: has(env, 'STRIPE_SECRET_KEY'), missing: missingOf(env, ['STRIPE_SECRET_KEY']), affects: 'Pago con tarjeta y portal de facturación. Sin la clave, los planes se solicitan en vez de pagarse.', note: has(env, 'STRIPE_SECRET_KEY') ? stripeNote(env, stripeLive) : undefined },
     { key: 'stripeWebhook', label: 'Webhook de Stripe', configured: has(env, 'STRIPE_WEBHOOK_SECRET') && has(env, 'SUPABASE_SECRET_KEY'), missing: missingOf(env, ['STRIPE_WEBHOOK_SECRET', 'SUPABASE_SECRET_KEY']), affects: 'Activar o retirar planes solos tras un pago, reembolso o baja.' },
     {
       key: 'email', label: 'Correo (Resend)', configured: has(env, 'RESEND_API_KEY') && has(env, 'EMAIL_FROM'), missing: missingOf(env, ['RESEND_API_KEY', 'EMAIL_FROM']),
@@ -67,14 +67,29 @@ export function warnNotConfigured(feature: IntegrationKey | string, route?: stri
 
 /**
  * ¿Se puede ofrecer el pago online? Hace falta la clave de Stripe Y el webhook que activa el plan tras pagar
- * (su secreto y la clave secreta de Supabase con la que escribe). Con solo la clave se cobraría sin activar nada:
+ * (su secreto y la clave secreta de Supabase con la que escribe), y que STRIPE_MODE coincida con la clave: el webhook
+ * ignora (sin reintentos) los eventos de otro modo. Con solo la clave, o con el modo cruzado, se cobraría sin activar nada:
  * en ese caso los planes se solicitan en vez de pagarse. Única regla para /precios, /app/billing y las acciones.
  */
 export function paymentsReady(env: Env = process.env): boolean {
-  return has(env, 'STRIPE_SECRET_KEY') && has(env, 'STRIPE_WEBHOOK_SECRET') && has(env, 'SUPABASE_SECRET_KEY');
+  return has(env, 'STRIPE_SECRET_KEY') && has(env, 'STRIPE_WEBHOOK_SECRET') && has(env, 'SUPABASE_SECRET_KEY') && stripeModeMatchesKey(env);
+}
+
+/** STRIPE_MODE=live solo con una clave live (sk_live_ o rk_live_); cualquier otro valor, solo con una clave de prueba. */
+export function stripeModeMatchesKey(env: Env = process.env): boolean {
+  const liveKey = /^(sk|rk)_live_/.test(String(env.STRIPE_SECRET_KEY ?? '').trim());
+  return (env.STRIPE_MODE === 'live') === liveKey;
 }
 
 /** Avisa en los logs de qué pieza del pago falta (sin valores). */
 export function warnPaymentsNotReady(route: string, env: Env = process.env) {
-  warnNotConfigured(has(env, 'STRIPE_SECRET_KEY') ? 'stripeWebhook' : 'stripe', route);
+  warnNotConfigured(!has(env, 'STRIPE_SECRET_KEY') ? 'stripe' : !stripeModeMatchesKey(env) ? 'stripeMode' : 'stripeWebhook', route);
+}
+
+/** Nota de la tarjeta de Stripe: el modo y, si no se puede cobrar todavía, por qué (sin valores). */
+function stripeNote(env: Env, live: boolean): string {
+  const mode = live ? 'Modo real (live).' : 'Modo de prueba (test).';
+  if (!stripeModeMatchesKey(env)) return `${mode} STRIPE_MODE no coincide con el tipo de clave: no se ofrece pagar (el webhook ignoraría los pagos).`;
+  if (!paymentsReady(env)) return `${mode} No se ofrece pagar hasta que el webhook esté listo.`;
+  return mode;
 }

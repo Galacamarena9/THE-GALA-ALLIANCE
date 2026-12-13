@@ -90,7 +90,7 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
                     <div className="mt-auto pt-6">
                       {(p.cta !== 'request' || p.delivery === 'personal') && (
                         <p className="mb-3 text-xs text-faint">
-                          {p.delivery === 'personal' ? tx('Incluye trabajo personal 1:1. Plazas limitadas.') : p.cta === 'checkout' ? tx('Se activa al momento tras el pago, sin esperas.') : tx('Alta inmediata, sin esperas.')}
+                          {p.delivery === 'personal' ? tx('Incluye trabajo personal 1:1. Plazas limitadas.') : p.cta === 'checkout' ? (payments ? tx('Se activa al momento tras el pago, sin esperas.') : tx('El pago online aún no está activo. Envíanos la solicitud y te escribimos para dar de alta el plan; no se cobra nada sin tu confirmación.')) : tx('Alta inmediata, sin esperas.')}
                         </p>
                       )}
                       {p.cta === 'signup' ? (
