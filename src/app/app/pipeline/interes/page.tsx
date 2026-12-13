@@ -4,7 +4,7 @@ import { requireSession } from '@/lib/session';
 import { createClient } from '@/lib/supabase/server';
 import { loadAgencyCases } from '@/lib/data/agency-cases';
 import { stageLabel } from '@/lib/domain/agency-cases';
-import { SIGNAL_TEXT, SIGNAL_TONE, interestSignal, sortInterest, summarizeInterest, viewsText, type OutreachInterestRow } from '@/lib/domain/outreach-interest';
+import { INTEREST_LIMIT, SIGNAL_TEXT, SIGNAL_TONE, interestSignal, sortInterest, summarizeInterest, viewsText, type OutreachInterestRow } from '@/lib/domain/outreach-interest';
 import { Badge, ButtonLink, EmptyState, Notice, PageHeader } from '@/components/ui';
 
 export const metadata: Metadata = { title: 'Interés de los programas' };
@@ -50,7 +50,10 @@ export default async function OutreachInterestPage() {
   }
 
   const rows = sortInterest((raw ?? []) as OutreachInterestRow[]);
-  const names = new Map(data.athletes.map((a) => [a.id, a.name]));
+  // El nombre sale del proceso (como en Procesos), también si la representación ya terminó.
+  const caseName = new Map(data.cases.map((c) => [c.id, c.athleteName]));
+  const athleteName = new Map(data.athletes.map((a) => [a.id, a.name]));
+  const nameOf = (r: OutreachInterestRow) => caseName.get(r.case_id) || athleteName.get(r.athlete_id) || 'Atleta';
   const s = summarizeInterest(rows);
   const now = new Date();
 
@@ -77,6 +80,10 @@ export default async function OutreachInterestPage() {
             ))}
           </dl>
 
+          {rows.length >= INTEREST_LIMIT && (
+            <div className="mb-4"><Notice tone="warn">Se muestran los {INTEREST_LIMIT} envíos más prioritarios (primero los abiertos sin respuesta y los enviados sin abrir). Las cifras de arriba se refieren solo a ellos.</Notice></div>
+          )}
+
           <ul className="space-y-3" data-testid="interest-list">
             {rows.map((r) => {
               const signal = interestSignal(r);
@@ -85,7 +92,7 @@ export default async function OutreachInterestPage() {
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="font-semibold text-paper">
-                        {names.get(r.athlete_id) ?? 'Atleta'} <span className="text-muted">→</span> {r.institution_name}
+                        {nameOf(r)} <span className="text-muted">→</span> {r.institution_name}
                       </p>
                       <p className="mt-1 break-all text-sm text-muted">{r.to_email}</p>
                     </div>

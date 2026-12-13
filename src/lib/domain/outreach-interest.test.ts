@@ -39,6 +39,10 @@ test('interés · cifras de cabecera sin contar borradores como enviados', () =>
   ]);
   assert.deepEqual(s, { sent: 3, opened: 2, followUp: 1, replied: 1, notOpened: 1 });
   assert.deepEqual(summarizeInterest([]), { sent: 0, opened: 0, followUp: 0, replied: 0, notOpened: 0 });
+  // Un borrador que alguien abrió cuenta como enviado y abierto: «abiertos sin respuesta» nunca supera a «abiertos».
+  const s2 = summarizeInterest([row('e', { status: 'draft', sent_at: null, views: 1 })]);
+  assert.deepEqual(s2, { sent: 1, opened: 1, followUp: 1, replied: 0, notOpened: 0 });
+  assert.ok(s2.followUp <= s2.opened);
 });
 
 test('interés · textos de aperturas y fechas relativas', () => {

@@ -61,11 +61,17 @@ export function sortInterest<T extends OutreachInterestRow>(rows: readonly T[]):
   });
 }
 
+/** Tope de filas de agency_outreach_interest() (misma cifra que la migración). La pantalla avisa si se alcanza. */
+export const INTEREST_LIMIT = 500;
+
 export interface InterestSummary { sent: number; opened: number; followUp: number; replied: number; notOpened: number }
 
-/** Cifras de cabecera. «Enviados» excluye borradores; «abiertos» cuenta envíos con al menos una apertura. */
+/**
+ * Cifras de cabecera. «Enviados»: todo lo que no es un borrador sin abrir (un borrador que alguien abrió se envió,
+ * aunque no se marcara). «Abiertos»: envíos con al menos una apertura. Así «abiertos sin respuesta» ≤ «abiertos».
+ */
 export function summarizeInterest(rows: readonly OutreachInterestRow[]): InterestSummary {
-  const sent = rows.filter((r) => r.status !== 'draft');
+  const sent = rows.filter((r) => r.status !== 'draft' || r.views > 0);
   return {
     sent: sent.length,
     opened: sent.filter((r) => r.views > 0).length,

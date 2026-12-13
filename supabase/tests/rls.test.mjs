@@ -4232,6 +4232,13 @@ try {
     eq((await as(agent2, `select count(*)::int n from agency_outreach_interest() where id = $1`, [outId])).rows[0].n, 0, 'otra agencia');
     eq((await as(C2, `select count(*)::int n from agency_outreach_interest()`)).rows[0].n, 0, 'el atleta no es miembro de la agencia');
     await expectError(() => as(null, `select * from agency_outreach_interest()`), /permission denied/);
+    // Misma frontera que la ficha del proceso: cada persona ve aquí exactamente los envíos que case_outreach_list le da
+    // (miembros de la agencia sin acceso al proceso, otra agencia, el atleta).
+    for (const who of [u.agent, agent2, u.coach2, C2]) {
+      const here = (await as(who, `select count(*)::int n from agency_outreach_interest() where case_id = $1`, [caseC2])).rows[0].n;
+      const there = (await as(who, `select count(*)::int n from case_outreach_list($1)`, [caseC2])).rows[0].n;
+      eq(here, there, `paridad con case_outreach_list (${who === u.agent ? 'agencia' : who === agent2 ? 'otra agencia' : who === u.coach2 ? 'miembro de la agencia' : 'atleta'})`);
+    }
   });
   await check('C2-4 sin permiso de contacto, sin aprobar o sin representación: no se prepara', async () => {
     const D = await mkUser('c2-sinperm', 'athlete', 21);
