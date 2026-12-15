@@ -4,6 +4,7 @@ import { requireSession } from '@/lib/session';
 import { createClient } from '@/lib/supabase/server';
 import { loadPassport } from '@/lib/data/athlete';
 import { familyPlan, managedAthletes, PLAN_RANK } from '@/lib/data/family';
+import { pickPrintAthlete } from '@/lib/domain/print-athlete';
 import { siteUrl } from '@/lib/env';
 import { PrintButton } from '@/components/autonomy';
 
@@ -19,7 +20,8 @@ export default async function SportsCvPage({ searchParams }: { searchParams: Pro
   const session = await requireSession(['athlete', 'parent']);
   const sp = await searchParams;
   const athletes = await managedAthletes(session);
-  const athlete = athletes.find((a) => a.id === sp.a) ?? athletes[0];
+  // Un enlace a un atleta que ya no gestionas no abre el documento de otro hijo.
+  const athlete = pickPrintAthlete(athletes, sp.a);
   if (!athlete) redirect('/app');
   if (PLAN_RANK[await familyPlan([session.userId, athlete.id])] < PLAN_RANK.family_core) redirect('/precios');
 

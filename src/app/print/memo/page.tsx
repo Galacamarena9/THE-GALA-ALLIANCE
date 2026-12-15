@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { requireSession } from '@/lib/session';
 import { familyPlan, managedAthletes, PLAN_RANK } from '@/lib/data/family';
+import { pickPrintAthlete } from '@/lib/domain/print-athlete';
 import { loadOffers, memoFor } from '@/lib/data/offers';
 import { usd } from '@/lib/domain/labels';
 import { TRUST_LABEL } from '@/lib/domain/trust';
@@ -13,7 +14,8 @@ export default async function MemoPrintPage({ searchParams }: { searchParams: Pr
   const session = await requireSession(['athlete', 'parent']);
   const sp = await searchParams;
   const athletes = await managedAthletes(session);
-  const athlete = athletes.find((a) => a.id === sp.a) ?? athletes[0];
+  // Un enlace a un atleta que ya no gestionas no abre el documento de otro hijo.
+  const athlete = pickPrintAthlete(athletes, sp.a);
   if (!athlete) redirect('/app');
   if (PLAN_RANK[await familyPlan([session.userId, athlete.id])] < PLAN_RANK.family_elite) redirect('/precios');
   const keys = (sp.k ?? '').split(',').filter(Boolean);
