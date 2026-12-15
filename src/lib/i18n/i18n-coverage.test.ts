@@ -29,6 +29,8 @@ const SCREENS = [
   'src/components/GuideView.tsx', 'src/components/NetCostCalculator.tsx', 'src/components/landing/OptionsQuiz.tsx',
   'src/components/trials/TrialPanel.tsx', 'src/components/trials/TrialsBoard.tsx', 'src/components/passport/PassportView.tsx',
   'src/components/ActionForm.tsx', 'src/components/RecommendationForm.tsx', 'src/components/AiSearchBar.tsx', 'src/components/PublicShell.tsx',
+  // Web pública (design/web-publica, dic-2026): portada, demo, lista de espera, marco de las páginas legales y piezas de marketing.
+  'src/app/page.tsx', 'src/app/demo', 'src/app/lista-de-espera', 'src/app/legal', 'src/components/marketing',
 ].flatMap(files);
 /** Archivos con alguna pieza traducida (formularios compartidos): aquí solo se exige que cada tx('…') exista. */
 const PARTIAL = ['src/components/support/SupportCenter.tsx', 'src/components/support/SupportForms.tsx', 'src/components/forms.tsx', 'src/components/growth.tsx', 'src/components/autonomy.tsx', 'src/app/preview/[screen]/page.tsx'].flatMap(files);

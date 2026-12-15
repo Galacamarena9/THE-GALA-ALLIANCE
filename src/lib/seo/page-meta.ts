@@ -11,7 +11,7 @@ import type { Locale } from '@/lib/i18n/locale';
  * - Las URLs (canonical, og:url) son relativas: `metadataBase` del layout raíz las completa con NEXT_PUBLIC_SITE_URL.
  * - La imagen es local y con su texto alternativo.
  */
-export const OG_IMAGE = { url: '/media/hero-bg-poster.jpg', alt: 'Deportistas entrenando de noche en una pista urbana iluminada · The Gala Alliance' } as const;
+export const OG_IMAGE = { url: '/media/og-cover.jpg', alt: 'The Gala Alliance · The Global Sports Opportunity Network · One profile. Every opportunity.', width: 1200, height: 630 } as const;
 
 export function publicMeta(o: {
   title: string;
@@ -36,7 +36,7 @@ export function publicMeta(o: {
       url: o.path,
       title: full,
       description: o.description,
-      images: [{ url: image.url, alt: image.alt }],
+      images: [{ url: image.url, alt: image.alt, ...(image === OG_IMAGE ? { width: OG_IMAGE.width, height: OG_IMAGE.height } : {}) }],
     },
     twitter: { card: 'summary_large_image', title: full, description: o.description, images: [{ url: image.url, alt: image.alt }] },
     ...(o.robots ? { robots: o.robots } : {}),

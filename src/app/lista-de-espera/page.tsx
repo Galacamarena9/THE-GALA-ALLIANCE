@@ -1,4 +1,6 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
+import { ArrowRight } from 'lucide-react';
 import { PageHeader } from '@/components/ui';
 import { PublicFooter, PublicHeader } from '@/components/PublicShell';
 import { WaitlistForm } from '@/components/waitlist/WaitlistForm';
@@ -35,6 +37,11 @@ export default async function WaitlistPage() {
               <li>{tx('Aviso cuando abramos el piloto y tu plaza, por orden de llegada.')}</li>
               <li>{tx('Nada más: no hay boletines ni cesión de datos.')}</li>
             </ul>
+            <div className="night-scope rounded-[20px] bg-night p-5 text-white">
+              <p className="text-xs font-extrabold uppercase tracking-[0.08em] text-lime">{tx('Precio fundador')}</p>
+              <p className="mt-2 text-sm leading-relaxed text-muted">{tx('Las 15 primeras agencias pagan 47 €/mes (Agente) o 119 €/mes (Agencia) de por vida, en lugar de 79 € y 199 €.')}</p>
+              <Link href="/demo/agente" className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-lime px-5 text-sm font-bold text-night">{tx('Abrir la demo sin registro')} <ArrowRight className="h-4 w-4" aria-hidden /></Link>
+            </div>
           </div>
           <section aria-labelledby="wl-title" className="rounded-[var(--radius-card)] border border-line bg-surface p-6">
             <h2 id="wl-title" className="mb-4 font-display text-2xl text-paper">{tx('Apunta a tu agencia')}</h2>

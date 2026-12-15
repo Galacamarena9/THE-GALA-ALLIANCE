@@ -20,13 +20,13 @@ export const metadata: Metadata = {
     locale: 'es_ES',
     title: `${BRAND.name} · ${BRAND.claim}`,
     description: BRAND.secondary,
-    images: [{ url: '/media/hero-bg-poster.jpg', alt: 'Deportistas entrenando de noche en una pista urbana iluminada · The Gala Alliance' }],
+    images: [{ url: '/media/og-cover.jpg', alt: 'The Gala Alliance · The Global Sports Opportunity Network · One profile. Every opportunity.', width: 1200, height: 630 }],
   },
   twitter: {
     card: 'summary_large_image',
     title: `${BRAND.name} · ${BRAND.claim}`,
     description: BRAND.secondary,
-    images: ['/media/hero-bg-poster.jpg'],
+    images: ['/media/og-cover.jpg'],
   },
 };
 
