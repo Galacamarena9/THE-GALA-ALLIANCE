@@ -29,6 +29,7 @@ const SCREENS = [
   'src/components/GuideView.tsx', 'src/components/NetCostCalculator.tsx', 'src/components/landing/OptionsQuiz.tsx',
   'src/components/trials/TrialPanel.tsx', 'src/components/trials/TrialsBoard.tsx', 'src/components/passport/PassportView.tsx',
   'src/components/ActionForm.tsx', 'src/components/RecommendationForm.tsx', 'src/components/AiSearchBar.tsx', 'src/components/PublicShell.tsx',
+  'src/app/page.tsx', 'src/components/MotionToggle.tsx',
 ].flatMap(files);
 /** Archivos con alguna pieza traducida (formularios compartidos): aquí solo se exige que cada tx('…') exista. */
 const PARTIAL = ['src/components/support/SupportCenter.tsx', 'src/components/support/SupportForms.tsx', 'src/components/forms.tsx', 'src/components/growth.tsx', 'src/components/autonomy.tsx', 'src/app/preview/[screen]/page.tsx'].flatMap(files);

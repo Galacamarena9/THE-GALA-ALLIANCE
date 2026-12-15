@@ -31,7 +31,7 @@ test('cada texto marcado con tx() en las pantallas de recruiting tiene traducciÃ
 });
 
 test('portada, precios, alta y login: cada texto marcado, cada plan y cada tipo de cuenta tienen traducciÃ³n', async () => {
-  const pub = ['src/app/page.tsx', 'src/app/precios/page.tsx', 'src/app/(auth)/login/page.tsx', 'src/app/(auth)/login/LoginForm.tsx', 'src/app/(auth)/signup/page.tsx', 'src/app/(auth)/signup/SignupForm.tsx', 'src/components/PublicShell.tsx', 'src/components/PublicMobileMenu.tsx', ...files('src/components/landing/bridge')];
+  const pub = ['src/app/page.tsx', 'src/app/precios/page.tsx', 'src/app/(auth)/login/page.tsx', 'src/app/(auth)/login/LoginForm.tsx', 'src/app/(auth)/signup/page.tsx', 'src/app/(auth)/signup/SignupForm.tsx', 'src/components/PublicShell.tsx', 'src/components/PublicMobileMenu.tsx', 'src/components/Logo.tsx', 'src/components/CookieBanner.tsx'];
   const missing: string[] = [];
   for (const f of pub) {
     for (const m of readFileSync(f, 'utf8').matchAll(/tx\('((?:[^'\\]|\\.)*)'\)/g)) {

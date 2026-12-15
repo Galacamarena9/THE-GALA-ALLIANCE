@@ -110,7 +110,7 @@ export function OptionsQuiz() {
           </div>
           <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
             <Link href="/signup?role=athlete" className="btn-shine group inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-brass px-7 text-sm font-bold text-ink shadow-[var(--shadow-gold)] transition-all hover:scale-[1.02]">
-              {tx('Guardar mi roadmap en un Passport')} <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden />
+              {tx('Crear mi Passport gratis')} <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden />
             </Link>
             <button type="button" onClick={() => { setStep(0); setA({}); }} className="inline-flex items-center gap-1.5 text-sm text-muted hover:text-paper"><RotateCcw className="h-4 w-4" aria-hidden />{tx('Repetir')}</button>
           </div>

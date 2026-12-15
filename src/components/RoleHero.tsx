@@ -17,7 +17,7 @@ export const LEAD: Partial<Record<AppRole, string>> = {
   parent: 'Acompaña el proceso de tu hijo o hija con datos claros y control de su privacidad.',
   university: 'Encuentra talento internacional verificado y gestiona vuestras candidaturas.',
   coach: 'Talento comparable de cualquier país, en un solo escaparate.',
-  brand: 'Colaboraciones con atletas mayores de edad, con contrato y entregables claros.',
+  brand: 'Colaboraciones con atletas mayores de edad, con entregables, exclusividad y territorio claros desde el principio.',
   admin: 'Verificaciones, denuncias y salud de la plataforma.',
 };
 
