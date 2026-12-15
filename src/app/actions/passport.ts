@@ -118,6 +118,9 @@ export async function saveGoals(_prev: FormState, formData: FormData): Promise<F
   const countries = formData.getAll('countries').map(String).filter((c) => /^[A-Z]{2}$/.test(c)).slice(0, 10);
   const regions = list(String(formData.get('regions') ?? ''), 15);
   const intended_majors = list(String(formData.get('intended_majors') ?? ''), 5);
+  // El presupuesto va a una tabla privada (solo atleta y familia). Se valida antes de escribir nada.
+  const budget = int(0, 200000).safeParse(formData.get('annual_budget_usd') ?? '');
+  if (!budget.success) return { fieldErrors: { annual_budget_usd: 'Importe no válido' } };
 
   const supabase = await createClient();
   const { error } = await supabase.from('athlete_goals').upsert(
@@ -129,9 +132,6 @@ export async function saveGoals(_prev: FormState, formData: FormData): Promise<F
   const target_divisions = pathways.data.filter((p) => (DIVISION_PATHWAYS as readonly string[]).includes(p));
   must(await supabase.from('athlete_profiles').update({ target_divisions, intended_major: intended_majors[0] ?? null }).eq('user_id', session.userId), 'athlete_profiles.update');
 
-  // El presupuesto va a una tabla privada (solo atleta y familia).
-  const budget = int(0, 200000).safeParse(formData.get('annual_budget_usd') ?? '');
-  if (!budget.success) return { fieldErrors: { annual_budget_usd: 'Importe no válido' } };
   const { error: finError } = await supabase
     .from('athlete_finances')
     .upsert({ athlete_id: session.userId, annual_budget_usd: budget.data }, { onConflict: 'athlete_id' });

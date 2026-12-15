@@ -1,4 +1,5 @@
 import 'server-only';
+import { bestEffort } from '@/lib/supabase/must';
 import { createClient as createAdminClient, type SupabaseClient } from '@supabase/supabase-js';
 import { sendEmail, outreachReplyTo } from '@/lib/outreach/send';
 import { requestSiteUrl } from '@/lib/site-url';
@@ -28,7 +29,7 @@ export async function sendWaitlistConfirmation(leadId: string, client?: Supabase
     db = createAdminClient(url, secret, { auth: { persistSession: false, autoRefreshToken: false } });
   }
   if (!waitlistEmailReady()) {
-    await db.rpc('waitlist_mark_email', { p_lead: leadId, p_status: 'not_configured' });
+    bestEffort(await db.rpc('waitlist_mark_email', { p_lead: leadId, p_status: 'not_configured' }), 'rpc.waitlist_mark_email');
     log('warn', 'waitlist.email_not_configured', { outcome: 'no_resend' });
     return 'not_configured';
   }
@@ -46,7 +47,7 @@ export async function sendWaitlistConfirmation(leadId: string, client?: Supabase
   });
   const res = await sendEmail({ to: row.email, subject: mail.subject, html: mail.html, text: mail.text, headers: mail.headers, replyTo: outreachReplyTo() });
   const status = res === 'sent' ? 'sent' : res === 'not_configured' ? 'not_configured' : 'failed';
-  await db.rpc('waitlist_mark_email', { p_lead: leadId, p_status: status });
+  bestEffort(await db.rpc('waitlist_mark_email', { p_lead: leadId, p_status: status }), 'rpc.waitlist_mark_email');
   log(status === 'sent' ? 'info' : 'warn', 'waitlist.confirmation_email', { outcome: status });
   return status;
 }

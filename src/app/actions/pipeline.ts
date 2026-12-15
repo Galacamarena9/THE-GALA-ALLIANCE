@@ -203,7 +203,7 @@ export async function setProcessDocument(formData: FormData) {
   if (t.op === 'remove') must(await supabase.from('process_documents').delete().eq('process_id', t.id).eq('kind', t.kind), 'process_documents.delete');
   else if (t.op === 'add') must(await supabase.from('process_documents').upsert({ process_id: t.id, athlete_id: athlete, kind: t.kind }), 'process_documents.upsert');
   else if (t.op === 'link') must(await supabase.from('process_documents').update({ document_id: t.document_id || null }).eq('process_id', t.id).eq('kind', t.kind), 'process_documents.update');
-  else await supabase.from('process_documents').update({ sent_at: t.op === 'sent' ? new Date().toISOString().slice(0, 10) : null }).eq('process_id', t.id).eq('kind', t.kind);
+  else must(await supabase.from('process_documents').update({ sent_at: t.op === 'sent' ? new Date().toISOString().slice(0, 10) : null }).eq('process_id', t.id).eq('kind', t.kind), 'process_documents.update');
   refresh(t.id);
 }
 

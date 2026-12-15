@@ -2776,7 +2776,7 @@ export const EN_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Propuesta del agente para (.+)$/, (m) => `Agent proposal for ${m[1]}`],
   [/^¿Aceptar a (.+)\?$/, (m) => `Accept ${m[1]}?`],
   [/^Invitaciones: (\d+) sin respuesta · (\d+) interesados · (\d+) rechazadas$/, (m) => `Invitations: ${m[1]} unanswered · ${m[2]} interested · ${m[3]} declined`],
-  [/^✓ Candidatura enviada\. (El club|La academia|La universidad) podrá ver tu Passport y te avisaremos de cada cambio\.$/, (m) => `✓ Application sent. ${{ 'El club': 'The club', 'La academia': 'The academy', 'La universidad': 'The university' }[m[1]]} will be able to see your Passport and we'll let you know about every change.`],
+  [/^Candidatura enviada\. (El club|La academia|La universidad) podrá ver tu Passport y te avisaremos de cada cambio\.$/, (m) => `Application sent. ${{ 'El club': 'The club', 'La academia': 'The academy', 'La universidad': 'The university' }[m[1]]} will be able to see your Passport and we'll let you know about every change.`],
   [/^Ya estaba en (.+)$/, (m) => `Already in ${m[1]}`],
   [/^Añadido a (.+)$/, (m) => `Added to ${m[1]}`],
   [/^(\d+) usos?$/, (m) => `${m[1]} ${pl(m[1], 'use', 'uses')}`],

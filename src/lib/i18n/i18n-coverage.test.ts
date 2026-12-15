@@ -73,7 +73,7 @@ test('los avisos de las acciones de contacto, recruiting, oportunidades y trials
   assert.deepEqual(missing, []);
   // Frases con nombres o importes.
   assert.equal(en('Añadido a Bases 2027'), 'Added to Bases 2027');
-  assert.equal(en('✓ Candidatura enviada. La universidad podrá ver tu Passport y te avisaremos de cada cambio.'), "✓ Application sent. The university will be able to see your Passport and we'll let you know about every change.");
+  assert.equal(en('Candidatura enviada. La universidad podrá ver tu Passport y te avisaremos de cada cambio.'), "Application sent. The university will be able to see your Passport and we'll let you know about every change.");
   assert.match(en('Normas NCAA: vuestra universidad aún no puede iniciar contacto con este atleta por su curso. Guárdalo en una lista y escríbele cuando se abra la ventana.'), /^NCAA rules/);
 });
 
