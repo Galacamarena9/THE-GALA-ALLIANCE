@@ -23,6 +23,7 @@ function todayIso() {
 export default async function FamilyPage({ searchParams }: { searchParams: Promise<{ child?: string; bienvenida?: string; verificacion?: string; verificar?: string }> }) {
   const session = await requireSession(['parent']);
   const sp = await searchParams;
+  const tx = await getT();
   const supabase = await createClient();
   const today = todayIso();
   const [links, { data: invites }] = await Promise.all([
@@ -33,9 +34,9 @@ export default async function FamilyPage({ searchParams }: { searchParams: Promi
 
   const header = (
     <PageHeader
-      kicker="Familia · Hoy"
-      title={<>Lo que necesita vuestra <em>atención</em></>}
-      description="Su proceso, lo que espera tu aprobación y cuánto cuesta de verdad cada opción. Solo ves lo que tu hijo o hija decide compartir contigo."
+      kicker={tx('Familia · Hoy')}
+      title={<>{tx('Lo que necesita vuestra')} <em>{tx('atención')}</em></>}
+      description={tx('Su proceso, lo que espera tu aprobación y cuánto cuesta de verdad cada opción. Solo ves lo que tu hijo o hija decide compartir contigo.')}
     />
   );
 
@@ -43,25 +44,25 @@ export default async function FamilyPage({ searchParams }: { searchParams: Promi
     return (
       <>
         {header}
-        <FamilyWelcome />
+        <FamilyWelcome locale={tx.locale} />
         <Card className="mt-5" id="vincular">
-          <CardTitle kicker="Paso 1">Vincula a tu hijo o hija</CardTitle>
+          <CardTitle kicker={tx('Paso 1')}>{tx('Vincula a tu hijo o hija')}</CardTitle>
           <p className="mb-5 max-w-xl text-sm text-muted">
-            Crea un enlace y envíaselo. Cuando acepte con su propia cuenta de atleta, verás aquí su proceso. El enlace es de un solo uso y caduca en 14 días.
+            {tx('Crea un enlace y envíaselo. Cuando acepte con su propia cuenta de atleta, verás aquí su proceso. El enlace es de un solo uso y caduca en 14 días.')}
           </p>
-          <InviteLink siteUrl={siteUrl()} label="Crear enlace de invitación" />
-          {pending.length > 0 && <p className="mt-4 text-xs text-faint">{pending.length} invitación(es) pendiente(s).</p>}
+          <InviteLink siteUrl={siteUrl()} label={tx('Crear enlace de invitación')} />
+          {pending.length > 0 && <p className="mt-4 text-xs text-faint">{pending.length} {tx('invitación(es) pendiente(s).')}</p>}
         </Card>
       </>
     );
   }
 
   const current = links.find((l) => l.athleteId === sp.child) ?? links[0];
-  const home = current.active ? await loadFamilyChild(session, current) : null;
+  const home = current.active ? await loadFamilyChild(session, current, tx) : null;
   const action: FamilyAction = home
     ? familyNextAction({ today, approvals: home.approvals, deadlines: home.deadlines, offers: home.offers,
-        incompleteCosts: home.scenarios.incomplete, missingDocuments: home.missingDocuments, hasAthlete: true })
-    : { title: 'Acceso en pausa', why: '', href: '/app/family', urgent: false };
+        incompleteCosts: home.scenarios.incomplete, missingDocuments: home.missingDocuments, hasAthlete: true }, tx, tx.locale)
+    : { title: tx('Acceso en pausa'), why: '', href: '/app/family', urgent: false };
 
   // Trials y programas del hijo/a elegido (RLS: solo con permiso «ver candidaturas»).
   const visible = current.active && current.scopes.applications ? [current.athleteId] : [];
@@ -77,8 +78,8 @@ export default async function FamilyPage({ searchParams }: { searchParams: Promi
   const item = (kind: FamilyTrialItem['kind'], r: Record<string, unknown>, familyAction: boolean): FamilyTrialItem | null => {
     const o = r.opportunities as unknown as O | null;
     if (!o) return null;
-    return { key: `${kind}-${r.id}`, kind, opportunityId: o.id, title: o.title, org: o.organizations?.name ?? 'Organización', orgVerified: o.organizations?.verification_status === 'verified',
-      athleteName: nameOf.get(r.athlete_id as string) ?? 'Tu hijo/a', startAt: o.start_at, timezone: o.timezone, city: o.city, status: r.status as string, familyAction,
+    return { key: `${kind}-${r.id}`, kind, opportunityId: o.id, title: o.title, org: o.organizations?.name ?? tx('Organización'), orgVerified: o.organizations?.verification_status === 'verified',
+      athleteName: nameOf.get(r.athlete_id as string) ?? tx('Tu hijo/a'), startAt: o.start_at, timezone: o.timezone, city: o.city, status: r.status as string, familyAction,
       materials: (r.materials_status as string | undefined) ?? null };
   };
   const trialItems = [
@@ -89,22 +90,21 @@ export default async function FamilyPage({ searchParams }: { searchParams: Promi
   ].filter((x): x is FamilyTrialItem => !!x)
    .sort((a, b) => Number(b.familyAction) - Number(a.familyAction) || (a.startAt ?? '9').localeCompare(b.startAt ?? '9'));
 
-  const tx = await getT();
   return (
     <>
       {header}
-      {sp.bienvenida && <FamilyOnboarding name={current.name} scopes={current.scopes} />}
-      <FamilyHome links={links} current={current} home={home} action={action} today={today} switchHref={(id) => `/app/family?child=${id}`} verificationNotice={sp.verificacion ?? (sp.verificar ? 'requerida' : undefined)} />
+      {sp.bienvenida && <FamilyOnboarding name={current.name} scopes={current.scopes} locale={tx.locale} />}
+      <FamilyHome links={links} current={current} home={home} action={action} today={today} switchHref={(id) => `/app/family?child=${id}`} verificationNotice={sp.verificacion ?? (sp.verificar ? 'requerida' : undefined)} locale={tx.locale} />
       {current.active && (
         <p className="mt-5 text-sm text-muted">
           <Link href={`/print/informe-familia?a=${current.athleteId}`} className="font-semibold text-brass hover:underline">{tx('Generar nuestro informe (PDF)')}</Link>
           {' · '}{tx('Lo que espera vuestra aprobación, plazos, ofertas, coste real y quién tiene acceso a sus documentos. No hace falta agente.')}
         </p>
       )}
-      {trialItems.length > 0 && <div className="mt-5"><FamilyTrialCenter items={trialItems} /></div>}
+      {trialItems.length > 0 && <div className="mt-5"><FamilyTrialCenter items={trialItems} locale={tx.locale} /></div>}
       {apps !== null && (
         <Card className="mt-5">
-          <CardTitle kicker="Candidaturas">Coste publicado de cada oportunidad</CardTitle>
+          <CardTitle kicker={tx('Candidaturas')}>{tx('Coste publicado de cada oportunidad')}</CardTitle>
           {apps.length ? (
             <>
               <ul className="divide-y divide-line">
@@ -118,32 +118,32 @@ export default async function FamilyPage({ searchParams }: { searchParams: Promi
                         <p className="text-xs text-faint">{o?.organizations?.name}</p>
                       </div>
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
-                        <Badge tone="brass">{ATHLETE_STATUS_LABEL[a.status as ApplicationStatus]}</Badge>
-                        <span>Coste <span className="tabular-nums text-paper">{usd(o?.annual_cost_usd)}</span></span>
-                        <span>Ayuda <span className="tabular-nums text-paper">{usd(o?.aid_amount_usd)}</span></span>
-                        <span>Neto {net == null ? <span className="text-warn">sin datos suficientes</span> : <span className="tabular-nums font-semibold text-paper">{usd(net)}</span>}</span>
+                        <Badge tone="brass">{tx(ATHLETE_STATUS_LABEL[a.status as ApplicationStatus])}</Badge>
+                        <span>{tx('Coste')} <span className="tabular-nums text-paper">{usd(o?.annual_cost_usd, tx.locale)}</span></span>
+                        <span>{tx('Ayuda')} <span className="tabular-nums text-paper">{usd(o?.aid_amount_usd, tx.locale)}</span></span>
+                        <span>{tx('Neto')} {net == null ? <span className="text-warn">{tx('sin datos suficientes')}</span> : <span className="tabular-nums font-semibold text-paper">{usd(net, tx.locale)}</span>}</span>
                       </div>
                     </li>
                   );
                 })}
               </ul>
-              <p className="mt-3 text-xs text-faint">«Sin datos suficientes»: la universidad no ha publicado coste y ayuda completos. Nunca estimamos cifras que no existen.</p>
+              <p className="mt-3 text-xs text-faint">{tx('«Sin datos suficientes»: la universidad no ha publicado coste y ayuda completos. Nunca estimamos cifras que no existen.')}</p>
             </>
           ) : (
-            <EmptyState title="Aún no hay candidaturas">Cuando presente una, verás aquí su coste publicado y la ayuda.</EmptyState>
+            <EmptyState title={tx('Aún no hay candidaturas')}>{tx('Cuando presente una, verás aquí su coste publicado y la ayuda.')}</EmptyState>
           )}
         </Card>
       )}
       <Card className="mt-5" id="vincular">
-        <CardTitle kicker="Otro hijo o hija">Vincular a otro atleta</CardTitle>
-        <p className="mb-4 max-w-xl text-sm text-muted">Cada hijo o hija decide por separado qué puedes ver. Sus datos nunca se mezclan.</p>
-        <InviteLink siteUrl={siteUrl()} label="Crear otro enlace" />
+        <CardTitle kicker={tx('Otro hijo o hija')}>{tx('Vincular a otro atleta')}</CardTitle>
+        <p className="mb-4 max-w-xl text-sm text-muted">{tx('Cada hijo o hija decide por separado qué puedes ver. Sus datos nunca se mezclan.')}</p>
+        <InviteLink siteUrl={siteUrl()} label={tx('Crear otro enlace')} />
         <details className="mt-5 border-t border-line pt-4">
-          <summary className="cursor-pointer text-xs text-faint hover:text-danger">Dejar de seguir a {current.name}</summary>
+          <summary className="cursor-pointer text-xs text-faint hover:text-danger">{tx('Dejar de seguir a')} {current.name}</summary>
           <form action={revokeFamilyLink} className="mt-3 rounded-xl border border-line p-4 text-sm text-muted">
             <input type="hidden" name="id" value={current.id} /><input type="hidden" name="confirm" value="yes" />
-            <p>Dejarás de ver su información desde ahora. Su proceso, documentos y ofertas no cambian. Para volver, necesitaréis una invitación nueva.</p>
-            <button className="mt-3 min-h-11 rounded-full border border-danger/40 px-5 text-sm font-semibold text-danger">Sí, dejar de seguir</button>
+            <p>{tx('Dejarás de ver su información desde ahora. Su proceso, documentos y ofertas no cambian. Para volver, necesitaréis una invitación nueva.')}</p>
+            <button className="mt-3 min-h-11 rounded-full border border-danger/40 px-5 text-sm font-semibold text-danger">{tx('Sí, dejar de seguir')}</button>
           </form>
         </details>
       </Card>

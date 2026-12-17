@@ -11,10 +11,15 @@ type SP = Record<string, string | undefined>;
  * Formulario de filtros del buscador del staff (servidor: GET a la misma URL, funciona sin JavaScript).
  * Las filas «Académico e inglés» y «Objetivos» solo filtran a atletas que permiten filtrar esos bloques; el texto lo dice.
  */
-export function DiscoverFilters({ tx, sp, sports, positions, sport, hasNeed, isCollege, count, clearHref, action = '/app/recruit/discover', now = new Date() }: {
+export function DiscoverFilters({ tx, sp, sports, positions, sport, hasNeed, isCollege, count, clearHref, action = '/app/recruit/discover', now = new Date(), locale = 'es' }: {
   tx: (s: string) => string; sp: SP; sports: Opt[]; positions: Opt[]; sport: string | undefined; hasNeed: boolean; isCollege: boolean;
-  count: number; clearHref: string; action?: string; now?: Date;
+  count: number; clearHref: string; action?: string; now?: Date; locale?: 'es' | 'en';
 }) {
+  // Países en el idioma de quien busca (en inglés, ordenados por su nombre inglés).
+  const regionEn = locale === 'en' ? new Intl.DisplayNames(['en'], { type: 'region' }) : null;
+  const countries: [string, string][] = regionEn
+    ? ISO_COUNTRIES.map(([c, n]): [string, string] => [c, regionEn.of(c) ?? n]).sort((a, b) => a[1].localeCompare(b[1], 'en'))
+    : ISO_COUNTRIES.map(([c, n]) => [c, n]);
   const thisYear = now.getUTCFullYear();
   const sorts: DiscoverSort[] = hasNeed ? ['fit', 'grad', 'recent'] : ['recent', 'grad'];
   const sel = (name: string, label: string, opts: [string, string][], all = tx('Todos'), extra?: { disabled?: boolean; hint?: string }) => (
@@ -55,7 +60,7 @@ export function DiscoverFilters({ tx, sp, sports, positions, sport, hasNeed, isC
             {!hasNeed && sel('sport', tx('Deporte'), sports.map((s) => [String(s.id), s.name]))}
             {sel('position', tx('Posición'), positions.map((p) => [String(p.id), p.name]), tx('Todas'), { disabled: !sport, hint: sport ? undefined : tx('elige deporte') })}
             {sel('grad', tx('Promoción'), classYears(now).map((y) => [String(y), y < thisYear ? `${y} · ${tx('ya graduado')}` : String(y)]), tx('Todas'))}
-            {sel('country', tx('País'), ISO_COUNTRIES.map(([c, n]) => [c, n]))}
+            {sel('country', tx('País'), countries)}
             <label className="text-xs text-muted">{tx('Altura mínima (cm)')}<input name="h" type="number" min={140} max={230} defaultValue={sp.h} className={inputClass} /></label>
             {check('video', tx('Con vídeo'))}
             {check('vstats', tx('Estadísticas verificadas'))}

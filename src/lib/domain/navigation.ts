@@ -1,4 +1,5 @@
 import type { AppRole } from '@/lib/types';
+import { EN } from '../i18n/en.ts';
 
 export interface NavItem {
   href: string;
@@ -538,7 +539,8 @@ const NAV_EN: Record<string, string> = {
   "Cuenta": "Account",
   "Operaciones Gala": "Gala Operations",
 };
-const tr = (v: string | undefined) => (v == null ? v : NAV_EN[v] ?? v);
+// Lo que no está aquí se busca en el diccionario general de la app (mismas claves en castellano).
+const tr = (v: string | undefined) => (v == null ? v : NAV_EN[v] ?? EN[v] ?? v);
 export function localizeNavItem(i: NavItem): NavItem {
   return { ...i, label: tr(i.label)!, desc: tr(i.desc), children: i.children?.map(localizeNavItem) };
 }

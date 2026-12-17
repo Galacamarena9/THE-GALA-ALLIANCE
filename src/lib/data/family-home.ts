@@ -72,7 +72,8 @@ const iso = (d: Date) => d.toISOString().slice(0, 10);
  * Resumen de un hijo/a para su familia. Cada consulta pasa por la RLS con la sesión del tutor:
  * si un permiso está desactivado, esa parte llega vacía (y la pantalla lo dice), nunca con datos de más.
  */
-export async function loadFamilyChild(session: SessionContext, link: GuardianLink): Promise<FamilyChildHome> {
+/** `tx` traduce los textos fijos de las aprobaciones y plazos (por defecto, castellano tal cual). */
+export async function loadFamilyChild(session: SessionContext, link: GuardianLink, tx: (s: string) => string = (s) => s): Promise<FamilyChildHome> {
   const supabase = await createClient();
   const a = link.athleteId;
   const name = link.name;
@@ -98,22 +99,22 @@ export async function loadFamilyChild(session: SessionContext, link: GuardianLin
   const approvals: FamilyApproval[] = [
     ...(contacts.data ?? []).filter((c) => c.status === 'pending_guardian').map((c) => ({
       kind: 'contact' as const, athleteName: name, href: '/app/inbox',
-      what: `${(c.organizations as unknown as { name: string } | null)?.name ?? 'Una organización'} quiere contactar`,
+      what: `${(c.organizations as unknown as { name: string } | null)?.name ?? tx('Una organización')} ${tx('quiere contactar')}`,
     })),
     ...(infos.data ?? []).filter((r) => r.status === 'pending_guardian').map((r) => ({
       kind: 'document' as const, athleteName: name, href: '/app/requests',
-      what: `${(r.organizations as unknown as { name: string } | null)?.name ?? 'Una organización'} pide información`,
+      what: `${(r.organizations as unknown as { name: string } | null)?.name ?? tx('Una organización')} ${tx('pide información')}`,
     })),
     ...(['registration', 'enrollment'] as const).flatMap((type) => ((type === 'registration' ? regs.data : enrs.data) ?? []).map((r) => ({
       kind: 'participation' as const, athleteName: name, href: `/app/opportunities/${r.opportunity_id}`,
-      what: `${opp(r)?.title ?? 'Una actividad'} · ${opp(r)?.organizations?.name ?? ''}`.trim(),
+      what: `${opp(r)?.title ?? tx('Una actividad')} · ${opp(r)?.organizations?.name ?? ''}`.trim(),
       ref: { type, id: r.id as string, opportunity: r.opportunity_id as string },
     }))),
   ];
 
   const deadlines: FamilyDeadline[] = [
     ...(apps.data ?? []).map((r) => opp(r)).filter((o): o is NonNullable<O> => !!o?.deadline && o.deadline >= iso(today) && o.deadline <= horizon)
-      .map((o) => ({ date: o.deadline!, label: `Plazo: ${o.title}`, athleteName: name, kind: 'official' as const, href: `/app/opportunities/${o.id}` })),
+      .map((o) => ({ date: o.deadline!, label: `${tx('Plazo:')} ${o.title}`, athleteName: name, kind: 'official' as const, href: `/app/opportunities/${o.id}` })),
     ...(tasks.data ?? []).map((t) => ({ date: t.due_date as string, label: t.title as string, athleteName: name,
       kind: (t.owner === 'athlete' ? 'recommended' : 'personal') as FamilyDeadline['kind'], href: '/app/pipeline' })),
   ].sort((x, y) => x.date.localeCompare(y.date));
