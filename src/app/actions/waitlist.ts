@@ -3,7 +3,8 @@
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
+import { consentIpSalt } from '@/lib/consent-salt';
 import { z } from 'zod';
 import type { FormState } from '@/app/actions/auth';
 import { createClient } from '@/lib/supabase/server';
@@ -16,11 +17,14 @@ import { log } from '@/lib/observability/log';
 import { GUIDE_COOKIE, WAITLIST_CONSENT_VERSION, analyticsAllowed, isWaitlistToken, parseWaitlistForm } from '@/lib/domain/waitlist';
 import { sendWaitlistConfirmation } from '@/lib/waitlist/send';
 
+/** Sin sal secreta (desarrollo local), una sal aleatoria de este proceso: el límite por IP sigue funcionando y nada es reversible. */
+const EPHEMERAL_SALT = randomBytes(32).toString('hex');
+
 async function ipHash() {
   const h = await headers();
   const ip = h.get('cf-connecting-ip') ?? h.get('x-forwarded-for')?.split(',')[0]?.trim() ?? h.get('x-real-ip') ?? 'unknown';
   // Nunca se guarda la IP en claro: solo un hash con sal (el mismo esquema que el registro de cookies) durante 24 h.
-  const salt = process.env.CONSENT_IP_SALT ?? 'tga';
+  const salt = consentIpSalt() ?? EPHEMERAL_SALT;
   return createHash('sha256').update(`${salt}:waitlist:${ip}`).digest('hex');
 }
 
