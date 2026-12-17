@@ -17,6 +17,10 @@ test('sal de la IP: la propia, o derivada de la clave secreta; nunca una sal pú
   assert.ok(!derived!.includes('sb_secret'), 'no contiene la clave');
   assert.equal(consentIpSalt({}), null);
   assert.equal(consentIpSalt({ CONSENT_IP_SALT: '  ' }), null);
+  const waitlist = read('src', 'app', 'actions', 'waitlist.ts');
+  // Workers prohíbe generar aleatorios al cargar el módulo; y una sal de proceso debilita el límite, así que avisa.
+  assert.doesNotMatch(waitlist, /^(const|let|var)\s+\w+\s*=\s*randomBytes/m, 'aleatorio al cargar el módulo');
+  assert.match(waitlist, /warnNotConfigured\('consent_ip_salt'/, 'la sal de proceso no deja aviso');
   for (const f of ['src/app/actions/consent.ts', 'src/app/actions/waitlist.ts']) {
     assert.doesNotMatch(read(f), /CONSENT_IP_SALT\s*\?\?/, `${f} vuelve a usar una sal por defecto`);
   }
