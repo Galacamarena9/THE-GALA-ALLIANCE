@@ -37,9 +37,9 @@ export default async function RosterInvitePage({ params, searchParams }: { param
         <Card>
           <p className="text-[13px] font-semibold text-brass">{tx('Roster de club')}</p>
           {!validFormat || !preview ? (
-            <InvalidLink>{tx('Este enlace no es válido.')}</InvalidLink>
+            <InvalidLink title={tx('Este enlace no funciona')} homeLabel={tx('Ir a la portada')}>{tx('Este enlace no es válido.')}</InvalidLink>
           ) : !preview.valid ? (
-            <InvalidLink tone="warn">{tx('Este enlace ha caducado o se ha desactivado. Pide uno nuevo a tu club.')}</InvalidLink>
+            <InvalidLink tone="warn" title={tx('Este enlace no funciona')} homeLabel={tx('Ir a la portada')}>{tx('Este enlace ha caducado o se ha desactivado. Pide uno nuevo a tu club.')}</InvalidLink>
           ) : (
             <>
               <h1 className="mt-2 text-2xl text-paper">{preview.organization_name} {tx('te invita a su roster')} {preview.season}</h1>
