@@ -19,6 +19,9 @@ export type Cap = 'manage_org' | 'manage_members' | 'manage_programs' | 'opportu
   | 'pipeline' | 'tasks' | 'candidates' | 'academic' | 'request_info' | 'contact' | 'offers' | 'export' | 'audit';
 const ALL: Cap[] = ['manage_org', 'manage_members', 'manage_programs', 'opportunities', 'needs', 'discover', 'shortlist', 'notes', 'pipeline', 'tasks', 'candidates', 'academic', 'request_info', 'contact', 'offers', 'export', 'audit'];
 const COACHING: Cap[] = ['discover', 'shortlist', 'notes', 'pipeline', 'tasks', 'candidates', 'academic', 'request_info', 'contact'];
+/** ¿Puede este rol recibir acceso a una shortlist? Espejo de guard_shortlist_access (rol con la capacidad «shortlist»). */
+export const canUseShortlists = (role: string): boolean => (ROLE_CAPS[role as OrgRole] ?? []).includes('shortlist');
+
 export const ROLE_CAPS: Record<OrgRole, Cap[]> = {
   owner: ALL, admin: ALL,
   head_coach: ['manage_programs', 'opportunities', 'needs', ...COACHING, 'offers', 'export'],

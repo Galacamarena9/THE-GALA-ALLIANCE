@@ -67,3 +67,9 @@ test('siguiente mejor acción del club: trial inminente primero, candidaturas a 
   assert.equal(r[1].key, 'trialapps:t2');
   assert.match(r[1].title, /5 candidaturas/);
 });
+
+test('shortlists: solo se puede compartir con roles que la base de datos acepta (guard_shortlist_access)', async () => {
+  const { canUseShortlists } = await import('./recruit.ts');
+  for (const r of ['owner', 'admin', 'head_coach', 'coach', 'recruiter', 'assistant_coach', 'analyst']) assert.equal(canUseShortlists(r), true, r);
+  for (const r of ['admissions', 'compliance', 'staff', 'viewer', 'desconocido']) assert.equal(canUseShortlists(r), false, r);
+});
