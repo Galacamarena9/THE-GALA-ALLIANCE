@@ -30,6 +30,11 @@ const SCREENS = [
   'src/components/trials/TrialPanel.tsx', 'src/components/trials/TrialsBoard.tsx', 'src/components/passport/PassportView.tsx',
   'src/components/ActionForm.tsx', 'src/components/RecommendationForm.tsx', 'src/components/AiSearchBar.tsx', 'src/components/PublicShell.tsx',
   'src/app/page.tsx', 'src/components/MotionToggle.tsx',
+  // Ronda 2 (dic-2026): plan, encaje, familia, pipeline, marcas y 404.
+  'src/components/PlanUnlocks.tsx', 'src/components/MatchBreakdown.tsx', 'src/components/family/FamilyHome.tsx',
+  'src/components/family/GuardianVerification.tsx', 'src/components/trials/FamilyTrialCenter.tsx', 'src/components/trials/ProgramPanel.tsx',
+  'src/components/pipeline/PipelineView.tsx', 'src/app/app/family/page.tsx', 'src/app/app/process/page.tsx',
+  'src/app/app/campaigns', 'src/app/app/collaborations', 'src/app/not-found.tsx',
 ].flatMap(files);
 /** Archivos con alguna pieza traducida (formularios compartidos): aquí solo se exige que cada tx('…') exista. */
 const PARTIAL = ['src/components/support/SupportCenter.tsx', 'src/components/support/SupportForms.tsx', 'src/components/forms.tsx', 'src/components/growth.tsx', 'src/components/autonomy.tsx', 'src/app/preview/[screen]/page.tsx'].flatMap(files);

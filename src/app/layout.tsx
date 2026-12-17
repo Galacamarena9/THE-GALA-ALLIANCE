@@ -3,6 +3,7 @@ import './globals.css';
 import { CookieBanner } from '@/components/CookieBanner';
 import { BRAND } from '@/content/brand';
 import { siteUrl } from '@/lib/env';
+import { getLocale } from '@/lib/i18n/server';
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
@@ -30,9 +31,12 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+// El idioma de la visita (cookie del selector o el del navegador) va en <html lang> desde el servidor, para lectores
+// de pantalla y buscadores. Leer la cookie vuelve dinámica cada página.
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const locale = await getLocale();
   return (
-    <html lang="es" suppressHydrationWarning>
+    <html lang={locale} suppressHydrationWarning>
       <head>
         {/* Aplica el tema elegido antes de pintar (evita parpadeo). Preferencia de interfaz, sin datos personales. */}
         <script dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('js');try{var t=localStorage.getItem('tga_theme_v4');if(t==='dark'||t==='contrast')document.documentElement.dataset.theme=t}catch(e){}" }} />

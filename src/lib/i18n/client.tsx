@@ -8,7 +8,7 @@ const Ctx = createContext<Locale>(DEFAULT_LOCALE);
 
 /**
  * Lleva el idioma de la petición a los componentes de cliente de la app y ajusta `<html lang>` al idioma de la
- * pantalla (el layout raíz deja `es` fijo para no volver dinámicas las páginas estáticas, que solo existen en castellano).
+ * pantalla (el layout raíz ya lo pone desde el servidor; esto lo mantiene si el idioma cambia en el cliente).
  */
 export function I18nProvider({ locale, children }: { locale: Locale; children: ReactNode }) {
   useEffect(() => {
