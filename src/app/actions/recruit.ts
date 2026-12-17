@@ -376,7 +376,7 @@ export async function shareShortlist(formData: FormData) {
   const { data: list } = await supabase.from('org_shortlists').select('organization_id').eq('id', t.list).maybeSingle();
   if (!list) return;
   if (t.revoke) must(await supabase.from('shortlist_access').update({ revoked_at: new Date().toISOString() }).eq('shortlist_id', t.list).eq('user_id', t.user), 'shortlist_access.update');
-  else await supabase.from('shortlist_access').upsert({ shortlist_id: t.list, organization_id: list.organization_id, user_id: t.user, access_role: t.role ?? 'viewer', granted_by: session.userId, revoked_at: null });
+  else must(await supabase.from('shortlist_access').upsert({ shortlist_id: t.list, organization_id: list.organization_id, user_id: t.user, access_role: t.role ?? 'viewer', granted_by: session.userId, revoked_at: null }), 'shortlist_access.upsert');
   refresh(`/app/recruit/shortlists/${t.list}`);
 }
 

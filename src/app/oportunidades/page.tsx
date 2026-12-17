@@ -111,7 +111,7 @@ export default async function PublicOpportunitiesPage({ searchParams }: { search
                 <p className="mt-4 text-xs text-faint">{tx(`Para ver tu compatibilidad y candidatar, crea tu ${BRAND.passport} gratis.`)}</p>
               </>
             ) : (
-              <EmptyState title={tx('Todavía no hay oportunidades publicadas aquí')} action={<div className="flex flex-col gap-2 sm:flex-row"><ButtonLink href="/signup?role=athlete">{tx('Crear mi Passport gratis')}</ButtonLink><ButtonLink href="/signup?role=university" variant="secondary">{tx('Publicar como organización')}</ButtonLink></div>}>
+              <EmptyState title={tx('Todavía no hay oportunidades publicadas aquí')} action={<div className="flex flex-col gap-2 sm:flex-row"><ButtonLink href="/signup?role=athlete">{tx('Crear mi Passport gratis')}</ButtonLink><ButtonLink href="/signup" variant="secondary">{tx('Publicar como organización')}</ButtonLink></div>}>
                 {tx('No rellenamos el marketplace con ejemplos. Crea tu Passport y te avisaremos cuando una organización verificada publique algo que encaje contigo.')}
               </EmptyState>
             )}

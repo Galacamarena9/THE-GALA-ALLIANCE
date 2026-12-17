@@ -36,7 +36,7 @@ export async function generateMetadata(): Promise<Metadata> {
 const GROUPS: { id: string; title: string; intro: string; audiences: PlanAudience[]; cols: string }[] = [
   { id: 'agencias', title: 'Agencias', intro: 'Programa fundador: las 15 primeras agencias pagan un 40 % menos de por vida (47 €/mes Agente, 119 €/mes Agencia). Todas empiezan con 30 días gratis y cancelan cuando quieran. Precios sin IVA. Nunca cobramos comisión por atleta ni por contactar.', audiences: ['agent'], cols: 'md:grid-cols-3' },
   { id: 'personas', title: 'Atletas y familias', intro: 'El perfil es gratis. Core y Elite se generan al momento desde tu Passport, sin esperas ni citas. Signature es el acompañamiento personal de la fundadora.', audiences: ['athlete', 'family'], cols: 'md:grid-cols-2 xl:grid-cols-4' },
-  { id: 'organizaciones', title: 'Universidades, academias y marcas', intro: 'Se verifican solas con el correo de su dominio oficial. Gratis durante el piloto.', audiences: ['organization', 'academy', 'brand'], cols: 'md:grid-cols-3' },
+  { id: 'organizaciones', title: 'Universidades, academias y marcas', intro: 'Se verifican con el correo y la web de su dominio oficial y, si hace falta, las revisamos a mano. Gratis durante el piloto.', audiences: ['organization', 'academy', 'brand'], cols: 'md:grid-cols-3' },
 ];
 
 export default async function PricingPage({ searchParams }: { searchParams: Promise<{ pago?: string }> }) {

@@ -64,6 +64,7 @@ export default async function PipelinePage({ searchParams }: { searchParams: SP 
         description="Cada atleta con cada universidad y temporada: en qué fase está, quién lo lleva y qué toca hacer."
         action={
           <div className="flex flex-wrap gap-2">
+            <ButtonLink href="/app/pipeline/interes" variant="ghost">Interés de los programas</ButtonLink>
             <ButtonLink href="/app/contacts" variant="ghost">Universidades y coaches</ButtonLink>
             <ButtonLink href="/app/pipeline/team" variant="ghost">Equipo</ButtonLink>
             <ButtonLink href="/api/agency/export" variant="ghost" prefetch={false}>Exportar CSV</ButtonLink>

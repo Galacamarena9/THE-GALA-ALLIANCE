@@ -60,7 +60,9 @@ export function uncheckedWrites(src: string): number[] {
     let k = m.index! - 1;
     while (k >= 0 && /\s/.test(s[k])) k--;
     const prev = k >= 0 ? s[k] : ';';
-    if (!';{})'.includes(prev)) continue; // asignado, devuelto o pasado a must()/bestEffort()
+    // «else await x;» también empieza una sentencia (antes se escapaba: revisión funcional de diciembre de 2026).
+    const afterElse = /(?<![\w$])else$/.test(s.slice(Math.max(0, k - 4), k + 1));
+    if (!afterElse && !';{})'.includes(prev)) continue; // asignado, devuelto o pasado a must()/bestEffort()
     if (prev === ')') {
       // Solo «if (...) await x;» / «while (...) await x;»: el resto son llamadas cuyo valor se usa.
       let d = 0; let kk = k;
@@ -82,13 +84,27 @@ test('detector: encuentra la escritura descartada y respeta las comprobadas', ()
   const ok = `async function a() {\n  const { error } = await supabase.from('t').update({ a: 1 });\n  must(await supabase.rpc('f'), 'rpc.f');\n  bestEffort(await db.from('l').insert({}), 'l');\n  // await supabase.from('t').delete();\n  const s = 'await supabase.from(1).delete();';\n}`;
   assert.deepEqual(uncheckedWrites(ok), []);
   assert.deepEqual(uncheckedWrites(`if (x) await supabase.from('t').delete().eq('id', 1);`), [1]);
+  assert.deepEqual(uncheckedWrites(`if (x) must(a, 'a');\nelse await supabase.from('t').update({}).eq('id', 1);`), [2]);
+  assert.deepEqual(uncheckedWrites(`const elsewhere = 1;\nconst { error } = await supabase.from('t').update({});`), []);
 });
+
+/**
+ * Código de src/lib que no se revisa, con su motivo. logEvent: la medición nunca bloquea ni avisa, y la base de datos
+ * rechaza a propósito los eventos de visitantes sin sesión (log_event solo para authenticated).
+ */
+const LIB_EXEMPT = [join('src', 'lib', 'events.ts')];
 
 test('ninguna escritura del servidor descarta su error (usa must, bestEffort o { error })', () => {
   const offenders: string[] = [];
   for (const f of files(join(process.cwd(), 'src', 'app'))) {
     const src = readFileSync(f, 'utf8');
     if (!/['"]use server['"]/.test(src) && !f.includes(`${join('src', 'app', 'api')}`)) continue;
+    for (const line of uncheckedWrites(src)) offenders.push(`${f.slice(process.cwd().length + 1)}:${line}`);
+  }
+  // También el código de servidor de src/lib (correo de la lista de espera, sesión, Gala Match…).
+  for (const f of files(join(process.cwd(), 'src', 'lib'))) {
+    const src = readFileSync(f, 'utf8');
+    if (!/^import ['"]server-only['"]|['"]use server['"]/m.test(src) || LIB_EXEMPT.some((e) => f.endsWith(e))) continue;
     for (const line of uncheckedWrites(src)) offenders.push(`${f.slice(process.cwd().length + 1)}:${line}`);
   }
   assert.deepEqual(offenders, [], `Escrituras sin comprobar:\n${offenders.join('\n')}`);
@@ -103,4 +119,20 @@ test('must corta la acción con un error genérico; bestEffort solo registra', (
     assert.equal(logged.length, 2);
     assert.match(logged[1], /best-effort-failed\] log\.insert/);
   } finally { console.error = errOrig; }
+});
+
+test('saveGoals valida el presupuesto antes de escribir nada (no guarda a medias)', () => {
+  const src = readFileSync(join(process.cwd(), 'src', 'app', 'actions', 'passport.ts'), 'utf8');
+  const body = src.slice(src.indexOf('export async function saveGoals'), src.indexOf('\n}\n', src.indexOf('export async function saveGoals')));
+  const check = body.indexOf("safeParse(formData.get('annual_budget_usd')");
+  assert.ok(check > 0, 'no se encuentra la validación del presupuesto');
+  assert.ok(check < body.indexOf(".from('athlete_goals')"), 'el presupuesto se valida después de guardar los objetivos');
+});
+
+test('los avisos de las acciones no repiten el «✓» que ya pone ActionForm', () => {
+  const offenders: string[] = [];
+  for (const f of files(join(process.cwd(), 'src', 'app', 'actions'))) {
+    readFileSync(f, 'utf8').split('\n').forEach((l, i) => { if (/message:\s*[`'"]✓/.test(l)) offenders.push(`${f.slice(process.cwd().length + 1)}:${i + 1}`); });
+  }
+  assert.deepEqual(offenders, []);
 });

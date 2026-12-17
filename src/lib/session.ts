@@ -1,4 +1,5 @@
 import 'server-only';
+import { bestEffort } from '@/lib/supabase/must';
 import { cache } from 'react';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
@@ -31,7 +32,7 @@ export const getSession = cache(async (): Promise<SessionContext | null> => {
 
   // Recuperación (Prompt 9 §6): si falta el perfil, se crea la fila mínima. Idempotente y solo para auth.uid().
   // Sin perfil, onboardingCompleted queda en false y el usuario vuelve al onboarding.
-  if (!profile) await supabase.rpc('ensure_my_profile');
+  if (!profile) bestEffort(await supabase.rpc('ensure_my_profile'), 'rpc.ensure_my_profile');
 
   const age = priv?.date_of_birth ? ageOn(priv.date_of_birth) : null;
   return {

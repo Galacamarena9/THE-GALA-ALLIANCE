@@ -232,7 +232,7 @@ export async function applyToOpportunity(_prev: FormState, formData: FormData): 
   const orgType = (o?.organizations as unknown as { type: string } | null)?.type;
   if (o && ['academy', 'development_program'].includes(o.type as string)) await logEvent('academy_program_applied');
   const who = orgType === 'club' ? 'El club' : orgType === 'academy' ? 'La academia' : 'La universidad';
-  return localized({ ok: true, message: `✓ Candidatura enviada. ${who} podrá ver tu Passport y te avisaremos de cada cambio.` });
+  return localized({ ok: true, message: `Candidatura enviada. ${who} podrá ver tu Passport y te avisaremos de cada cambio.` });
 }
 
 export async function withdrawApplication(formData: FormData) {

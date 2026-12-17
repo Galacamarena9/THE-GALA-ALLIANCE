@@ -140,7 +140,8 @@ export async function respondOutreach(formData: FormData) {
   const supabase = await createClient();
   const { data: preview } = await supabase.rpc('outreach_preview', { p_token: p.data!.token });
   const org = ((preview as { organization_name: string }[] | null)?.[0])?.organization_name ?? null;
-  const { data: result } = await supabase.rpc('outreach_respond', { p_token: p.data!.token, p_answer: p.data!.answer });
+  // Una respuesta (o una baja) que no se guarda no puede parecer un enlace no válido.
+  const { data: result } = must(await supabase.rpc('outreach_respond', { p_token: p.data!.token, p_answer: p.data!.answer }), 'rpc.outreach_respond');
   const notify = outreachNotifyEmail();
   if (notify && org && (result === 'accepted' || result === 'declined' || result === 'unsubscribed')) {
     const line = result === 'accepted' ? `${org} quiere probar la plataforma. Escríbeles con el acceso de prueba.`

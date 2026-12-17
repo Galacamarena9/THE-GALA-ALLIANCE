@@ -1,4 +1,5 @@
 import 'server-only';
+import { bestEffort } from '@/lib/supabase/must';
 import { createClient } from '@/lib/supabase/server';
 import { loadPassport } from '@/lib/data/athlete';
 import { snapshotOf } from '@/lib/domain/gala-match/changes';
@@ -177,8 +178,8 @@ export async function stampMatchAtSave(athleteId: string, kind: 'institution' | 
     if (!loaded) return null;
     const one = await loadOneMatch(athleteId, loaded.ctx, kind, id);
     if (!one) return null;
-    await supabase.from('saved_items').update({ match_score_at_save: one.m.score, match_snapshot: snapshotOf(one.m) })
-      .eq('athlete_id', athleteId).eq('target_kind', kind).eq('target_id', id).is('match_snapshot', null).is('match_score_at_save', null);
+    bestEffort(await supabase.from('saved_items').update({ match_score_at_save: one.m.score, match_snapshot: snapshotOf(one.m) })
+      .eq('athlete_id', athleteId).eq('target_kind', kind).eq('target_id', id).is('match_snapshot', null).is('match_score_at_save', null), 'saved_items.match_snapshot');
     return one.m.score;
   } catch (e) {
     console.error('[gala-match] no se pudo congelar el encaje', e instanceof Error ? e.message : e);

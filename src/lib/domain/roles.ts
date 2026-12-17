@@ -23,7 +23,7 @@ export const ACTORS: {
     promise: 'Un solo Passport ante universidades, clubes y marcas verificados, juegues en la liga que juegues.',
     home: '/app/athlete',
     adultsOnly: false,
-    services: ['Passport: tu perfil en el escaparate', 'Encaje explicado con cada beca', 'Roadmap y plazos según tu año', 'Candidaturas con seguimiento', 'Ofertas de marcas (18+)', 'Sports CV en PDF'],
+    services: ['Passport: tu perfil en el escaparate', 'Encaje explicado con cada beca', 'Roadmap y plazos según tu año', 'Candidaturas con seguimiento', 'Ofertas de marcas (18+)', 'Sports CV en PDF (con Core)'],
   },
   {
     role: 'parent',
@@ -45,15 +45,15 @@ export const ACTORS: {
     promise: 'Publica becas, recibe candidatos compatibles y gestiona tus candidatos internacionales.',
     home: '/app/opportunities?view=mine',
     adultsOnly: true,
-    services: ['Perfil verificado en el directorio', 'Publicación de becas y plazas', 'Talento compatible por beca', 'Pipeline de recruiting con notas privadas', 'Equipo de coaches'],
+    services: ['Perfil público verificado de tu programa', 'Publicación de becas y plazas', 'Talento compatible por beca', 'Pipeline de recruiting con notas privadas', 'Equipo de coaches'],
   },
   {
     role: 'coach',
     slug: 'coaches',
-    intent: 'Soy coach o scout y busco talento',
+    intent: 'Soy coach o scout, o llevo un club o academia',
     label: 'Coach',
     plural: 'Coaches',
-    promise: 'Encuentra talento europeo con datos comparables y el origen de cada dato.',
+    promise: 'Encuentra talento europeo con datos comparables o, si eres un club, confirma los datos de tus jugadores.',
     home: '/app/recruit/discover',
     adultsOnly: true,
     services: ['Búsqueda avanzada por deporte, posición, año, nota…', 'Shortlists privadas con notas', 'Pipeline de tu universidad o club', 'Gala IA: búsqueda en lenguaje natural'],
@@ -75,7 +75,7 @@ export const ACTORS: {
     intent: 'Represento a una marca',
     label: 'Marca',
     plural: 'Marcas',
-    promise: 'Publica ofertas y ficha atletas mayores de edad para promocionar tu marca.',
+    promise: 'Publica colaboraciones para atletas mayores de edad, con entregables y condiciones claras.',
     home: '/app/campaigns?view=mine',
     adultsOnly: true,
     services: ['Ofertas de embajador, contenido, eventos…', 'Candidatos a cada oferta', 'Búsqueda de atletas 18+', 'Perfil de marca verificada'],
@@ -101,9 +101,9 @@ export const ACTOR_EN: Record<ActorRole, { intent: string; promise: string }> = 
   athlete: { intent: "I'm an athlete looking for a US scholarship", promise: 'One Passport for verified universities, clubs and brands, whatever league you play in.' },
   parent: { intent: "I'm supporting an athlete (family or legal guardian)", promise: 'The process, the deadlines and the real cost of each option, in one place.' },
   university: { intent: 'I run recruiting for a university or college', promise: 'Post scholarships, receive matching candidates and manage your international recruits.' },
-  coach: { intent: "I'm a coach or scout looking for talent", promise: 'Find European talent with comparable data and the source of every data point.' },
+  coach: { intent: 'I am a coach or scout, or I run a club or academy', promise: 'Find European talent with comparable data or, if you are a club, confirm your players’ data.' },
   agent: { intent: "I'm an agent or an agency", promise: 'Track every athlete with every university in one place, as a team and with their permission.' },
-  brand: { intent: 'I represent a brand', promise: 'Post offers and sign adult athletes to promote your brand.' },
+  brand: { intent: 'I represent a brand', promise: 'Post collaborations for adult athletes, with clear deliverables and terms.' },
 };
 
 export const TALENT_ROLES: AppRole[] = ['university', 'coach', 'agent', 'brand'];
