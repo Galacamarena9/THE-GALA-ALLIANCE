@@ -67,13 +67,20 @@ export function TodayBoard({ groups, today, limit = 5, className }: { groups: To
       </div>
 
       <nav aria-label="Secciones de hoy" className="flex gap-1.5 overflow-x-auto border-b border-line px-4 py-2.5 sm:px-5">
-        {groups.map((g) => (
-          <a key={g.id} href={`#hoy-${g.id}`} data-chip={g.id}
-            className={cx('inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-brass',
-              g.items.length ? 'bg-ink text-paper hover:text-brass' : 'bg-surface-2 text-muted')}>
-            {g.label}<span className="tabular-nums">{g.items.length}</span>
-          </a>
-        ))}
+        {groups.map((g) => {
+          const chip = 'inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold';
+          // Solo enlaza si su sección está en la página: las vacías no se pintan (salvo «Completado», siempre presente).
+          return g.items.length || g.id === 'done' ? (
+            <a key={g.id} href={`#hoy-${g.id}`} data-chip={g.id}
+              className={cx(chip, 'focus-visible:outline-2 focus-visible:outline-brass', g.items.length ? 'bg-ink text-paper hover:text-brass' : 'bg-surface-2 text-muted')}>
+              {g.label}<span className="tabular-nums">{g.items.length}</span>
+            </a>
+          ) : (
+            <span key={g.id} data-chip={g.id} className={cx(chip, 'bg-surface-2 text-muted')}>
+              {g.label}<span className="tabular-nums">0</span>
+            </span>
+          );
+        })}
       </nav>
 
       {pending === 0 && (

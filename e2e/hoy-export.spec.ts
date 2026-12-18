@@ -15,7 +15,7 @@ async function noSeriousA11y(page: Page) {
 test.describe('Hoy por secciones (desktop y móvil)', () => {
   test('seis secciones en orden, con contadores, y cada fila con todos sus datos y una sola acción', async ({ page }) => {
     await open(page, '/preview/agent-home');
-    const chips = page.getByRole('navigation', { name: 'Secciones de hoy' }).locator('a');
+    const chips = page.getByRole('navigation', { name: 'Secciones de hoy' }).locator('[data-chip]');
     await expect(chips).toHaveText([/^Urgente\d+$/, /^Vencido\d+$/, /^Para hoy\d+$/, /^Próximo\d+$/, /^Esperando a otros\d+$/, /^Completado recientemente\d+$/]);
     for (const id of ['urgent', 'overdue', 'today', 'upcoming', 'waiting']) {
       await expect(page.locator(`#hoy section[data-section="${id}"]`)).toBeVisible();
