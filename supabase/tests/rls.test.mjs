@@ -2193,6 +2193,12 @@ try {
     eq(await sees(), 1, 'acceso devuelto');
     eq((await revoke(u.uni)).rowCount, 1, 'la admin retira un acceso que dio el coach');
     eq(await sees(), 0);
+    const row = async () => (await db.query(`select granted_by, access_role, revoked_at from shortlist_access where shortlist_id = $1 and user_id = $2`, [sl7, u.coach2])).rows[0];
+    eq((await row()).granted_by, u.coach, 'revocar no cambia quién lo dio');
+    await as(u.uni, `update shortlist_access set revoked_at = now(), granted_by = $3, access_role = 'editor' where shortlist_id = $1 and user_id = $2`, [sl7, u.coach2, u.adult]);
+    eq((await row()).granted_by, u.coach, 'ni aunque se intente al revocar');
+    eq((await row()).access_role, 'viewer');
+    await expectError(() => as(u.uni, `insert into shortlist_access (shortlist_id, organization_id, user_id, access_role, granted_by, revoked_at) values ($1, $2, $3, 'viewer', $4, now())`, [sl7, uniId, u.coach, u.adult]), /invalid_shortlist_access/);
     await grant();
     const prev = (await db.query(`select member_role::text r from organization_members where organization_id = $1 and user_id = $2`, [uniId, u.coach2])).rows[0].r;
     await db.query(`update organization_members set member_role = 'admissions' where organization_id = $1 and user_id = $2`, [uniId, u.coach2]);
@@ -2200,11 +2206,12 @@ try {
       eq((await revoke(u.coach)).rowCount, 1, 'se retira aunque ya no tenga permiso de shortlists');
       eq(await sees(), 0);
       await expectError(grant, /not_an_authorized_member/);
-      await expectError(() => as(u.coach, `update shortlist_access set user_id = $3, revoked_at = now() where shortlist_id = $1 and user_id = $2`, [sl7, u.coach2, otherUni]), /not_an_authorized_member/);
+      await expectError(() => as(u.coach, `update shortlist_access set user_id = $3, revoked_at = now() where shortlist_id = $1 and user_id = $2`, [sl7, u.coach2, otherUni]), /invalid_shortlist_access/);
       eq((await revoke(u.adult)).rowCount, 0, 'quien no gestiona la lista no toca accesos');
     } finally {
       await db.query(`update organization_members set member_role = $3::text::org_member_role where organization_id = $1 and user_id = $2`, [uniId, u.coach2, prev]);
     }
+    eq(await sees(), 0, 'al recuperar el rol, el acceso retirado no vuelve');
   });
   await check('7B etiquetas, notas y asignaciones: internas, seguras y solo a miembros autorizados', async () => {
     const lab = (await as(u.coach, `insert into org_labels (organization_id, name, created_by) values ($1, 'Video pending', $2) returning id`, [uniId, u.coach])).rows[0].id;
