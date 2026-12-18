@@ -13,6 +13,10 @@ export type ExportSource = {
   select?: string;
   /** Filtro alternativo cuando la persona puede estar en dos columnas. */
   either?: [string, string];
+  /** Función que devuelve las filas propias cuando la RLS no deja leer la tabla (sin argumentos; usa auth.uid()). */
+  rpc?: string;
+  /** Columna única para leer por páginas en orden estable una sección larga (por defecto id). */
+  order?: string;
 };
 
 export const EXPORT_SOURCES: ExportSource[] = [
@@ -25,7 +29,8 @@ export const EXPORT_SOURCES: ExportSource[] = [
   { key: 'onboarding_checklist', table: 'onboarding_checklist_state' },
   { key: 'plans', table: 'entitlements' },
   { key: 'referral_code', table: 'referral_codes' },
-  { key: 'referred_by', table: 'referrals', column: 'referred_user', select: 'code, created_at' },
+  // referrals solo la lee la administración: la atribución propia (código y fecha) llega por función.
+  { key: 'referred_by', table: 'referrals', column: 'referred_user', select: 'code, created_at', rpc: 'my_referral_attribution' },
   { key: 'billing_account', table: 'billing_accounts', select: 'id, billing_email, country, tax_id, created_at' },
   { key: 'seats', table: 'seat_assignments' },
   { key: 'usage', table: 'usage_counters', column: 'subject_id' },
@@ -36,7 +41,8 @@ export const EXPORT_SOURCES: ExportSource[] = [
   { key: 'family_notes', table: 'family_notes', column: 'author_id' },
   { key: 'family_cost_scenarios', table: 'family_cost_scenarios', column: 'athlete_id' },
   { key: 'family_cost_settings', table: 'family_cost_settings', column: 'athlete_id' },
-  { key: 'consents', table: 'consents' },
+  // También los consentimientos que la persona dio como tutor de un menor (guardian_id).
+  { key: 'consents', table: 'consents', either: ['user_id', 'guardian_id'] },
   { key: 'data_requests', table: 'data_subject_requests' },
   // Passport
   { key: 'athlete_profile', table: 'athlete_profiles', select: 'user_id, headline, bio, sport_id, primary_position_id, secondary_position_id, graduation_year, city, open_to_opportunities, profile_visibility, academics_visibility, stats_visibility, sport_visibility, videos_visibility, goals_visibility, created_at, updated_at, username, nationality, photo_path' },

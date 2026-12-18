@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { EXPORT_SOURCES } from '@/lib/privacy/export-tables';
 import { auditExport } from '@/lib/data/export-audit';
 import { countExportRecords } from '@/lib/domain/export-policy';
+import { EXPORT_SECTION_ERROR, readAllRows } from '@/lib/privacy/export-read';
 
 /**
  * Derecho de acceso y portabilidad: descarga en JSON de todos los datos propios.
@@ -17,10 +18,16 @@ export async function GET() {
 
   const results = await Promise.all(
     EXPORT_SOURCES.map(async (s) => {
-      let q = supabase.from(s.table).select(s.select ?? '*');
-      q = s.either ? q.or(`${s.either[0]}.eq.${uid},${s.either[1]}.eq.${uid}`) : q.eq(s.column ?? 'user_id', uid);
-      const { data, error } = await q;
-      return [s.key, error ? { error: 'No se pudo leer esta sección; vuelve a intentarlo o pídela a privacidad.' } : data] as const;
+      if (s.rpc) {
+        const { data, error } = await supabase.rpc(s.rpc);
+        return [s.key, error ? { error: EXPORT_SECTION_ERROR } : (data ?? [])] as const;
+      }
+      const query = () => {
+        const q = supabase.from(s.table).select(s.select ?? '*', { count: 'exact' });
+        return s.either ? q.or(`${s.either[0]}.eq.${uid},${s.either[1]}.eq.${uid}`) : q.eq(s.column ?? 'user_id', uid);
+      };
+      // Sin cortes silenciosos: si la sección tiene más filas de las que da una consulta, se leen todas por páginas.
+      return [s.key, await readAllRows<unknown>(query, (from, to) => query().order(s.order ?? 'id').range(from, to))] as const;
     }),
   );
 

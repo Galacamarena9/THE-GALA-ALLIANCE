@@ -3721,6 +3721,13 @@ try {
     eq((await as(n1, `select referral_claim($1) ok`, [code])).rows[0].ok, false, 'una sola vez');
     eq((await as(inviter, `select my_referral_count() n`)).rows[0].n, 1);
     eq((await as(inviter, `select count(*)::int n from referrals`)).rows[0].n, 0, 'no ve quién');
+    // Descarga RGPD: la persona invitada recibe su propia atribución (código y fecha), y nadie más la ve.
+    const mine = (await as(n1, `select * from my_referral_attribution()`)).rows;
+    eq(mine.length, 1, 'la invitada ve su atribución');
+    eq(mine[0].code, code);
+    eq(Object.keys(mine[0]).sort().join(','), 'code,created_at', 'sin el id de quien invita');
+    eq((await as(inviter, `select count(*)::int n from my_referral_attribution()`)).rows[0].n, 0, 'quien invita no ve a nadie');
+    await expectError(() => as(null, `select * from my_referral_attribution()`));
     await db.query(`update profiles set created_at = now() - interval '30 days' where id = $1`, [u.adult]);
     eq((await as(u.adult, `select referral_claim($1) ok`, [code])).rows[0].ok, false, 'solo recién registrados');
   });
