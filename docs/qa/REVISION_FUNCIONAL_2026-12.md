@@ -3,7 +3,7 @@
 - **Fecha:** 13-12-2026. Segunda ronda, en la que se comprobó a mano todo lo que había quedado «sin verificar»: 15 a 18-12-2026.
 - **Quién:** sesión de QA de Claude Code, que trabajó con autonomía A3 y nunca en producción.
 - **Cómo:** pruebas automáticas en local y en CI, y lectura del código en `main`. Las cuentas de prueba fueron ficticias, con correos `@example.com`. No se tocó `thegalaalliance.com` ni se envió ningún correo.
-- **Regla:** nada se da por bueno sin evidencia. Cada corrección la revisó un agente independiente (distinto del que la escribió) antes de fusionarse, y tuvo CI en verde (`app`, `rls`, `e2e`). Esas revisiones quedaron en la sesión de QA, no como reviews de GitHub; su resumen está en la descripción de cada PR.
+- **Regla:** nada se da por bueno sin evidencia. Cada corrección la revisó un agente independiente (distinto del que la escribió) y tuvo CI en verde (`app`, `rls`, `e2e`) antes de fusionarse. Excepción: la revisión de #164 y #165 se cortó y se repitió después de fusionarlas; sus hallazgos se corrigieron en #168. Esas revisiones quedaron en la sesión de QA, no como reviews de GitHub; su resumen está en la descripción de cada PR.
 
 ## Resumen para Gala
 
@@ -12,12 +12,14 @@
 3. **El CSV de «Mis atletas» ya no revela datos sin el permiso del atleta.** Antes decía si el atleta tenía vídeo o estadísticas validadas sin preguntar. Corregido en [#158](https://github.com/Galacamarena9/THE-GALA-ALLIANCE/pull/158).
 4. **No se puede cobrar a un cliente sin activarle el plan.** Antes bastaba con poner la clave de Stripe para que la web ofreciera pagar, aunque el webhook que activa el plan no estuviera listo. Corregido en [#159](https://github.com/Galacamarena9/THE-GALA-ALLIANCE/pull/159).
 5. **Nueva función frente a la competencia: «Interés de los programas».** La agencia ve en una sola pantalla qué coaches han abierto el Passport que les envió y a quién toca escribir otra vez. Fusionada en [#160](https://github.com/Galacamarena9/THE-GALA-ALLIANCE/pull/160).
-6. **Lo que había quedado «sin verificar» ya está comprobado a mano, y casi todo era real.** Todo está corregido, con una prueba que falla con el código anterior:
+6. **Casi todo lo que había quedado «sin verificar» ya está comprobado a mano, y casi todo era real.** Lo comprobado está corregido, con pruebas nuevas:
    - guardados que fallaban sin avisar (#164);
    - calendario, CV y memo (#165 y #168);
    - servicios sin configurar (#167);
    - retirar el acceso a una shortlist (#171);
    - la descarga de los datos personales (#172).
+
+   Queda sin comprobar que lo guardado siga ahí al recargar la página, y hay un fallo menor sin corregir: si falla el primer mensaje de una agencia a un atleta, se pierde el texto. Los dos están en el apartado 9.
 7. **Para vender falta sobre todo configuración tuya (L5), no código:** claves en Cloudflare, el dominio de correo en Resend, Stripe en modo prueba y las URL de Supabase. La lista completa está en el apartado 7.
 
 ## 1. Conexiones
@@ -26,14 +28,14 @@ En la tabla, «Bloqueado (Gala)» significa que falta una clave o una configurac
 
 | Servicio | Variables | Si faltan | Estado | Evidencia | Próximo paso |
 |---|---|---|---|---|---|
-| Base de datos y cuentas (Supabase) | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | No funciona nada. Desde #167, `/api/health` lo dice con un 503 | **OK** en local y en CI | `/api/health` → `db: ok`. RLS: 530/530 y 531/531 en local con #171 y #172 | — |
+| Base de datos y cuentas (Supabase) | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | No funciona nada. Desde #167, `/api/health` lo dice con un 503 | **OK** en local y en CI | `/api/health` → `db: ok`. RLS: 532/532 en local con #171 y #172 juntas | — |
 | Clave secreta de Supabase | `SUPABASE_SECRET_KEY` | El webhook de Stripe responde 503. La lista de espera pública y la verificación del correo institucional no funcionan | **Bloqueado (Gala):** la clave anterior quedó expuesta | `src/lib/integrations.ts`; `docs/ops/SERVICIOS.md` | Rotarla y pegarla en Cloudflare |
 | Pagos (Stripe) | `STRIPE_SECRET_KEY`, `STRIPE_MODE`, `STRIPE_WEBHOOK_SECRET` | Los planes se solicitan en vez de pagarse | **Bloqueado (Gala).** Riesgo corregido en #159 | `integrations.test.ts` | Ver el apartado 7 |
 | Correo (Resend) | `RESEND_API_KEY`, `EMAIL_FROM` | No sale ningún correo, y la app lo dice | **Bloqueado (Gala):** el dominio no está verificado | `CLAUDE.md` | Añadir los DNS de Resend en Cloudflare y verificar |
 | Gala IA (Anthropic) | `ANTHROPIC_API_KEY` | Gala IA responde solo con datos, sin redactar. Desde #167, la búsqueda avisa sin gastar la cuota diaria del usuario | **Bloqueado (Gala)** | `integrations.ts`; `unconfigured.test.ts` | Pegar la clave |
 | Universidades de EE. UU. (College Scorecard) | `COLLEGE_SCORECARD_API_KEY` | No se pueden importar universidades desde el panel | **Bloqueado (Gala)** | `integrations.ts` | Pegar la clave |
 | Captcha (Turnstile) | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Sin freno a bots en registro y entrada | Opcional; sin configurar | `integrations.ts` | Activarlo antes de abrir el registro al público |
-| Sal de las IP (consentimientos y lista de espera) | `CONSENT_IP_SALT` | Antes se usaba `'tga'`, que está en el código público: una IP se podía recuperar probando todas. Desde #167 se deriva de `SUPABASE_SECRET_KEY`. Sin ninguna de las dos, no se guarda hash, o la lista de espera usa una sal del proceso y lo avisa en los logs | **Pendiente (Gala):** la clave de la que se deriva está expuesta | `consent-salt.ts`; `unconfigured.test.ts` | Pegar un `CONSENT_IP_SALT` propio, largo y aleatorio |
+| Sal de las IP (consentimientos y lista de espera) | `CONSENT_IP_SALT` | Antes se usaba `'tga'`, que está en el código público: una IP se podía recuperar probando todas. Desde #167 se deriva de `SUPABASE_SECRET_KEY`. Sin ninguna de las dos, los consentimientos no guardan el hash de la IP y la lista de espera usa una sal temporal del proceso, con aviso en los logs | **Pendiente (Gala):** la clave de la que se deriva está expuesta | `consent-salt.ts`; `unconfigured.test.ts` | Pegar un `CONSENT_IP_SALT` propio, largo y aleatorio |
 | Dirección pública | `NEXT_PUBLIC_SITE_URL` | Sin ella, los enlaces de los correos usan la dirección de la visita, y el sitemap y el canonical usan `http://localhost:3000` (`src/lib/env.ts`). Hoy vale la URL de workers.dev (`docs/ops/SERVICIOS.md`), así que sitemap, canonical y correos usan esa dirección | **Pendiente (Gala)** | El build local genera el sitemap y el canonical con la URL configurada | Poner `https://thegalaalliance.com` y volver a desplegar |
 
 ## 2. Guardado del progreso
@@ -53,9 +55,9 @@ En la tabla, «Bloqueado (Gala)» significa que falta una clave o una configurac
 | Confirmación y baja de la lista de espera, y respuesta a una difusión: un fallo de la base de datos se veía como «enlace no válido» | **Real, corregido** | #164 |
 | `saveGoals` escribía una parte antes de validar | **Real, corregido:** valida antes de escribir | #164 |
 | Doble «✓» en mensajes | **Real, corregido**, también en las pruebas de club («✓ ✓ Check-in») | #164 y #168 |
-| Retirar el acceso a una shortlist | **Real, venía de antes.** No se podía si la persona cambió a un rol sin shortlists (y seguía viendo la lista) ni si el acceso lo dio otra persona | #171, con migración y prueba de RLS |
+| Retirar el acceso a una shortlist | **Real, venía de antes.** No se podía si la persona cambió a un rol sin shortlists (no veía la lista, pero el acceso volvía al recuperar el rol) ni si el acceso lo dio otra persona | #171, con migración y prueba de RLS |
 | Compartir shortlist con admissions, compliance, staff o viewer | **Real:** el selector los ofrecía y la base de datos los rechaza. Ahora no se ofrecen | #168 |
-| Los formularios que redirigen tras guardar pierden lo escrito si falla la redirección | **No es real:** la redirección solo ocurre después de guardar bien | — |
+| Los formularios que redirigen tras guardar pierden lo escrito si falla la redirección | **Real en un caso, sin corregir.** Si falla el primer mensaje de una agencia a un atleta (`openAgencyThread`), la página vuelve con el aviso de error y el cuadro de texto vacío. En los demás formularios, la redirección solo ocurre después de guardar bien | Apartado 9 |
 | Sin pruebas de base de datos para la trayectoria, los logros ni el onboarding | **Sigue pendiente** | Apartado 9 |
 
 ## 3. Descargas y archivos
@@ -66,7 +68,7 @@ En la tabla, «Bloqueado (Gala)» significa que falta una clave o una configurac
 | CSV de «Mis atletas» y `allow_export` | **Corregido (#158):** el vídeo y las estadísticas validadas respetan el permiso de cada bloque | `crm-export.test.ts`; `EXP-5` | Ver la decisión 3 del apartado 8 |
 | Exportación RGPD (JSON) | **Corregido (#172).** Los tres huecos eran reales: (1) las secciones largas se cortaban sin aviso en el tope de filas de la API; ahora se leen enteras por páginas, ordenadas por la clave de cada tabla, o la sección dice que falló; (2) «quién te invitó» salía siempre vacía; ahora llega por una función propia, sin el id de quien invitó; (3) faltaban los consentimientos dados como tutor | `export-read.test.ts`; RLS P20 y la prueba de clave única por sección; `check:erd` (84 secciones) | — |
 | Archivos de Storage (enlaces firmados de 60 s, 300 s y 3600 s) | **OK:** aislamiento entre agencias probado | Pruebas `AISL-*` (slice 3) | — |
-| Calendario `.ics` del atleta, CV y memo para imprimir | **Corregido (#165 y #168).** El `.ics` ahora pliega las líneas, termina en CRLF, escapa «;», «,» y saltos de línea, ignora plazos sin fecha de día y avisa si falla la lectura (antes daba un calendario vacío). Con varios hijos, el CV y el memo ya no caen en el hijo equivocado | `downloads.test.ts`: la revisión independiente reintrodujo cada fallo antiguo y la prueba lo detectó | — |
+| Calendario `.ics` del atleta, CV y memo para imprimir | **Corregido (#165 y #168).** El `.ics` ahora pliega las líneas, termina en CRLF, escapa «;», «,» y saltos de línea, ignora plazos sin fecha de día y avisa si falla la lectura (antes daba un calendario vacío). Con varios hijos, el CV y el memo ya no caen en el hijo equivocado | `downloads.test.ts`. La prueba de #165 dejó pasar el «;» sin escapar; #168 la amplió, y su revisión comprobó que falla con el código anterior | — |
 
 ## 4. Pruebas ejecutadas
 
@@ -74,8 +76,8 @@ En la tabla, «Bloqueado (Gala)» significa que falta una clave o una configurac
 |---|---|
 | `npm run typecheck` | Sin errores |
 | `npm run lint` | 0 errores. Hay 5 avisos: 4 en la portada, que lleva otra sesión, y 1 en `waitlist.test.ts` |
-| `npm run test:unit` | 458/458 en `main` el 18-12-2026 |
-| `npm run test:rls` (Postgres 18 local; CI usa 17) | Todas en verde. Las pruebas nuevas de #171 y #172 fallan sin su migración y pasan con ella (531/531 y 530/530) |
+| `npm run test:unit` | 464/464 en `main` el 18-12-2026, con #172 |
+| `npm run test:rls` (Postgres 18 local; CI usa 17) | Todas en verde. Las pruebas nuevas de #171 y #172 fallan sin su cambio y pasan con él: 532/532 en local con las dos |
 | `npm run build && npm run check:perf` | JS 757/850 KB, chunk máximo 74/120 KB, CSS 23/45 KB |
 | e2e (Playwright, escritorio y móvil) | CI `e2e` en verde en cada PR fusionada. Las ejecuciones que cruzan las 00:00 UTC pueden fallar en las pantallas de ejemplo (apartado 9); se relanzan |
 
@@ -137,7 +139,7 @@ Los precios y las cifras de coaches que publican son afirmaciones de cada provee
 
 Por orden. Ninguno de estos pasos lo puede hacer Claude.
 
-1. **Rotar `SUPABASE_SECRET_KEY`** en Supabase (staging) y pegar la nueva en Cloudflare, en el worker `the-gala-alliance`. En el mismo panel, **pegar un `CONSENT_IP_SALT` propio** (largo y aleatorio): mientras falte, la sal de las IP se deriva de la clave expuesta.
+1. **Rotar `SUPABASE_SECRET_KEY`** en Supabase (staging) y pegar la nueva en Cloudflare, en el worker `the-gala-alliance`. En el mismo panel, **pegar un `CONSENT_IP_SALT` propio** (largo y aleatorio): mientras falte, la sal de las IP se deriva de `SUPABASE_SECRET_KEY`: hoy viene de la clave expuesta, y cambiaría cada vez que la rotes.
 2. **Poner `NEXT_PUBLIC_SITE_URL=https://thegalaalliance.com`** en las variables de build y de runtime, y volver a desplegar. Hasta entonces, Google y los correos ven la dirección workers.dev.
 3. **Resend:** añadir los registros DNS de `thegalaalliance.com` en Cloudflare, verificar el dominio, pegar `RESEND_API_KEY` en el panel de Cloudflare y poner `EMAIL_FROM="The Gala Alliance <contact@thegalaalliance.com>"`.
 4. **Supabase Auth:**
@@ -172,10 +174,11 @@ Las siete decisiones abiertas de `CLAUDE.md` siguen igual. Esta revisión añade
 
 ## 9. Pendiente y sin verificar
 
-Los puntos «sin verificar» de la primera ronda (apartados 1 a 3) están comprobados y corregidos. Queda esto:
+De los puntos «sin verificar» de la primera ronda (apartados 1 a 3), los comprobados están corregidos. Queda esto:
 
 - **Guardar, recargar y comprobar:** no hay prueba e2e que lo haga para el Passport, el onboarding o la agencia, ni pruebas de base de datos de la trayectoria y los logros.
-- **Un update que la RLS bloquea no da error,** así que `must()` no lo ve. Hoy no hay ningún caso conocido.
+- **Cambios rechazados en silencio:** si la base de datos rechaza un cambio por permisos sin dar error (pasa con algunas reglas de RLS), la app no se entera y no avisa. Hoy no hay ningún caso conocido.
+- **Primer mensaje de una agencia a un atleta:** si falla al guardarse, se pierde el texto escrito (`openAgencyThread`, en `src/app/actions/connect.ts`). Es una corrección pequeña para una PR propia.
 - **Pantallas de ejemplo y medianoche:** `src/lib/preview/fixtures.ts`, `pipeline.ts`, `command-center.ts`, `agent-home.ts` y `athlete-360.ts` fijan la hora al cargar. Una ejecución de e2e que cruza las 00:00 UTC puede fallar (phase9, athlete-360); se relanza. Arreglarlo bien es una PR propia.
 - **Pruebas de RLS inestables:** «SA-3 ingresos» y P11B (elige filas con `limit 1` sin orden) han fallado alguna vez y pasado al repetir. Conviene darles un orden fijo en una PR propia.
 - **Página de error solo en castellano** (`src/app/error.tsx`). Se ve también desde las páginas bilingües de la lista de espera.
