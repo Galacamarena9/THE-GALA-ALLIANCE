@@ -9,12 +9,21 @@
 -- Un acceso revocado no da nada: shortlist_role, can_see_shortlist y can_edit_shortlist exigen revoked_at is null.
 -- Dar o devolver un acceso sigue exigiendo un miembro con permiso de shortlists y queda a nombre de quien lo da.
 -- Al revocar no se puede cambiar nada más: persona, lista, rol, quién lo dio ni cuándo. Y un acceso nace activo.
+-- Si se borra la cuenta de quien dio el acceso, la FK (on delete set null) vacía granted_by y el trigger lo respeta,
+-- esté el acceso activo o retirado: el borrado de una cuenta nunca falla por esto.
 -- =============================================================================================================
 
 create or replace function public.guard_shortlist_access()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
   new.organization_id := (select organization_id from public.org_shortlists where id = new.shortlist_id);
+  -- Borrado de la cuenta de quien lo dio: la FK solo vacía granted_by. Nada más puede cambiar en la misma fila.
+  if tg_op = 'UPDATE' and new.granted_by is null and old.granted_by is not null
+     and not exists (select 1 from public.profiles p where p.id = old.granted_by)
+     and (new.shortlist_id, new.user_id, new.access_role, new.granted_at, new.revoked_at)
+         is not distinct from (old.shortlist_id, old.user_id, old.access_role, old.granted_at, old.revoked_at) then
+    return new;
+  end if;
   if tg_op = 'INSERT' and new.revoked_at is not null then
     raise exception 'invalid_shortlist_access' using errcode = 'P0001';
   end if;
