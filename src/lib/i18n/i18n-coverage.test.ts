@@ -29,7 +29,7 @@ const SCREENS = [
   'src/components/GuideView.tsx', 'src/components/NetCostCalculator.tsx', 'src/components/landing/OptionsQuiz.tsx',
   'src/components/trials/TrialPanel.tsx', 'src/components/trials/TrialsBoard.tsx', 'src/components/passport/PassportView.tsx',
   'src/components/ActionForm.tsx', 'src/components/RecommendationForm.tsx', 'src/components/AiSearchBar.tsx', 'src/components/PublicShell.tsx',
-  'src/app/page.tsx', 'src/components/MotionToggle.tsx',
+  'src/app/page.tsx', 'src/components/MotionToggle.tsx', 'src/app/roster',
   // Ronda 2 (dic-2026): plan, encaje, familia, pipeline, marcas y 404.
   'src/components/PlanUnlocks.tsx', 'src/components/MatchBreakdown.tsx', 'src/components/family/FamilyHome.tsx',
   'src/components/family/GuardianVerification.tsx', 'src/components/trials/FamilyTrialCenter.tsx', 'src/components/trials/ProgramPanel.tsx',

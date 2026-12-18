@@ -23,7 +23,7 @@ export const ACTORS: {
     promise: 'Un solo Passport ante universidades, clubes y marcas verificados, juegues en la liga que juegues.',
     home: '/app/athlete',
     adultsOnly: false,
-    services: ['Passport: tu perfil en el escaparate', 'Encaje explicado con cada beca', 'Roadmap y plazos según tu año', 'Candidaturas con seguimiento', 'Ofertas de marcas (18+)', 'Sports CV en PDF (con Core)'],
+    services: ['Passport: tu perfil en el escaparate', 'Encaje explicado con cada beca', 'Roadmap y plazos según tu año', 'Candidaturas con seguimiento', 'Ofertas de marcas (18+)', 'Sports CV en PDF'],
   },
   {
     role: 'parent',
@@ -53,7 +53,7 @@ export const ACTORS: {
     intent: 'Soy coach o scout, o llevo un club o academia',
     label: 'Coach',
     plural: 'Coaches',
-    promise: 'Encuentra talento europeo con datos comparables o, si eres un club, confirma los datos de tus jugadores.',
+    promise: 'Encuentra talento europeo con datos comparables o, si eres un club, confirma los datos de tus deportistas.',
     home: '/app/recruit/discover',
     adultsOnly: true,
     services: ['Búsqueda avanzada por deporte, posición, año, nota…', 'Shortlists privadas con notas', 'Pipeline de tu universidad o club', 'Gala IA: búsqueda en lenguaje natural'],
@@ -101,7 +101,7 @@ export const ACTOR_EN: Record<ActorRole, { intent: string; promise: string }> = 
   athlete: { intent: "I'm an athlete looking for a US scholarship", promise: 'One Passport for verified universities, clubs and brands, whatever league you play in.' },
   parent: { intent: "I'm supporting an athlete (family or legal guardian)", promise: 'The process, the deadlines and the real cost of each option, in one place.' },
   university: { intent: 'I run recruiting for a university or college', promise: 'Post scholarships, receive matching candidates and manage your international recruits.' },
-  coach: { intent: 'I am a coach or scout, or I run a club or academy', promise: 'Find European talent with comparable data or, if you are a club, confirm your players’ data.' },
+  coach: { intent: 'I am a coach or scout, or I run a club or academy', promise: 'Find European talent with comparable data or, if you are a club, confirm your athletes\' data.' },
   agent: { intent: "I'm an agent or an agency", promise: 'Track every athlete with every university in one place, as a team and with their permission.' },
   brand: { intent: 'I represent a brand', promise: 'Post collaborations for adult athletes, with clear deliverables and terms.' },
 };
