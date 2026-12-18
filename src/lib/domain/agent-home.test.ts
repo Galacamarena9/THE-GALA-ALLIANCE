@@ -278,3 +278,17 @@ test('Hoy: sin datos, seis secciones vacías; el texto del seguimiento nunca sal
   const payload = JSON.stringify(buildToday(todayInput(), NOW));
   for (const k of ['"body"', '"notes"', '"message"', '"email"', '"phone"']) assert.ok(!payload.includes(k), k);
 });
+
+test('«Lo que toca hoy»: el chip de una sección vacía no enlaza a un ancla que no existe', async () => {
+  const { todayChipHref } = await import('./agent-home.ts');
+  assert.equal(todayChipHref({ id: 'today', items: [] }), null);
+  assert.equal(todayChipHref({ id: 'overdue', items: [{} as never] }), '#hoy-overdue');
+  assert.equal(todayChipHref({ id: 'done', items: [] }), '#hoy-done', '«Completado» siempre se pinta');
+});
+
+test('pantallas de ejemplo: la hora no se fija al cargar el módulo (las pruebas no dependen de la medianoche)', async () => {
+  const { readFileSync } = await import('node:fs');
+  for (const f of ['src/lib/preview/agent-home.ts', 'src/lib/preview/athlete-360.ts']) {
+    assert.doesNotMatch(readFileSync(f, 'utf8'), /^const now = Date\.now\(\);/m, f);
+  }
+});

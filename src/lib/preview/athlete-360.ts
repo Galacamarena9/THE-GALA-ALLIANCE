@@ -12,8 +12,10 @@ import { a360Access, activityProjection, currentJourney, documentChecklist, evid
 import { previewAgentHomeInput } from './agent-home';
 import { previewCases, previewPortfolio } from './fixtures';
 
-const now = Date.now();
-const ago = (d: number) => new Date(now - d * 864e5).toISOString();
+// La hora se toma en cada llamada: con un reloj fijado al cargar el módulo, si el servidor arrancaba antes de
+// medianoche (UTC) las tareas «de hoy» pasaban a ser de ayer y las pruebas fallaban según la hora.
+const now = () => Date.now();
+const ago = (d: number) => new Date(now() - d * 864e5).toISOString();
 
 export type Preview360 = 'full' | 'empty' | 'viewer' | 'no-permissions';
 
@@ -30,11 +32,11 @@ export function previewAthlete360(variant: Preview360 = 'full'): Athlete360 {
 
   const allNotes = variant === 'empty' ? [] : [
     { id: 'n1', agency_id: current.agencyId, athlete_id: athleteId, author_id: 'me', kind: 'note' as const, body: 'Prefiere costa este de EE. UU.; la familia pide información de becas académicas.', due_date: null, done: false, done_at: null, created_at: ago(1), updated_at: ago(1) },
-    { id: 'n2', agency_id: current.agencyId, athlete_id: athleteId, author_id: 'u-ana', kind: 'follow_up' as const, body: 'Confirmar fechas de la visita', due_date: new Date(now + 5 * 864e5).toISOString().slice(0, 10), done: false, done_at: null, created_at: ago(3), updated_at: ago(3) },
+    { id: 'n2', agency_id: current.agencyId, athlete_id: athleteId, author_id: 'u-ana', kind: 'follow_up' as const, body: 'Confirmar fechas de la visita', due_date: new Date(now() + 5 * 864e5).toISOString().slice(0, 10), done: false, done_at: null, created_at: ago(3), updated_at: ago(3) },
   ];
   const notes = access.noteBodies ? allNotes : allNotes.map((n) => ({ ...n, body: '' }));
   const ws: Workspace = {
-    scope: { type: 'exclusive', startDate: ago(58).slice(0, 10), endDate: new Date(now + 300 * 864e5).toISOString().slice(0, 10), dbStatus: 'active', sports: [], territories: ['NORTH_AMERICA'], categories: ['university'], permissions, daysLeft: 300, myRole: repRole },
+    scope: { type: 'exclusive', startDate: ago(58).slice(0, 10), endDate: new Date(now() + 300 * 864e5).toISOString().slice(0, 10), dbStatus: 'active', sports: [], territories: ['NORTH_AMERICA'], categories: ['university'], permissions, daysLeft: 300, myRole: repRole },
     roster: previewPortfolio.entries.filter((e) => e.status === 'active').map((e) => ({ athleteId: e.athleteId, name: e.name })),
     current, history: [current], notes,
     authorName: new Map([['u-ana', 'Ana Gil']]),
@@ -66,7 +68,7 @@ export function previewAthlete360(variant: Preview360 = 'full'): Athlete360 {
     }),
     cases,
     offers: !access.offers ? null : variant === 'empty' ? [] : [
-      { key: 'ext:o1', id: 'o1', source: 'external', title: 'Lakeshore College', orgName: 'Lakeshore College', costUsd: 52000, aidUsd: 18000, netUsd: 34000, deadline: new Date(now + 2 * 864e5).toISOString().slice(0, 10), status: null, trust: null, flags: [{ code: 'external', severity: 'medium', text: 'Recibida fuera de la plataforma: comprueba que el email llega de un dominio .edu de la universidad.' }], missing: [], renewable: 'unknown' },
+      { key: 'ext:o1', id: 'o1', source: 'external', title: 'Lakeshore College', orgName: 'Lakeshore College', costUsd: 52000, aidUsd: 18000, netUsd: 34000, deadline: new Date(now() + 2 * 864e5).toISOString().slice(0, 10), status: null, trust: null, flags: [{ code: 'external', severity: 'medium', text: 'Recibida fuera de la plataforma: comprueba que el email llega de un dominio .edu de la universidad.' }], missing: [], renewable: 'unknown' },
     ],
     opportunities: me && variant !== 'empty' ? matchingOpportunities(input.opportunities, [me], new Date().toISOString().slice(0, 10)).map((x) => x.o) : [],
     documents: documentChecklist(DOC_CHECKLIST, docs, requests, access.documents, {
