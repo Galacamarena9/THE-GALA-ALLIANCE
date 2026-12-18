@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import { createClient as createSessionClient } from '@/lib/supabase/server';
 import { log } from '@/lib/observability/log';
 import { integrationFlags } from '@/lib/integrations';
+import { healthHttpStatus, type HealthDb } from '@/lib/observability/health';
 
 /**
  * Prompt 19 · Comprobación de salud para monitores externos (UptimeRobot, Better Stack…).
@@ -25,7 +26,7 @@ export async function GET(request: Request) {
   const started = Date.now();
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  let db: 'ok' | 'down' | 'not_configured' = 'not_configured';
+  let db: HealthDb = 'not_configured';
   if (url && key) {
     try {
       const supabase = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -33,7 +34,7 @@ export async function GET(request: Request) {
       db = error ? 'down' : 'ok';
     } catch { db = 'down'; }
   }
-  const status = db === 'down' ? 503 : 200;
+  const status = healthHttpStatus(db);
   const durationMs = Date.now() - started;
   if (status !== 200) log('error', 'health_degraded', { status, durationMs });
   const wantsDetail = new URL(request.url).searchParams.get('detalle') === '1';

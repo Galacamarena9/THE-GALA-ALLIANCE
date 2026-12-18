@@ -3,7 +3,8 @@
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
+import { consentIpSalt } from '@/lib/consent-salt';
 import { z } from 'zod';
 import type { FormState } from '@/app/actions/auth';
 import { createClient } from '@/lib/supabase/server';
@@ -13,14 +14,29 @@ import { requireAdmin } from '@/lib/admin-guard';
 import { CONSENT_COOKIE, CONSENT_VERSION } from '@/lib/consent';
 import { getT } from '@/lib/i18n/server-t';
 import { log } from '@/lib/observability/log';
+import { warnNotConfigured } from '@/lib/integrations';
 import { GUIDE_COOKIE, WAITLIST_CONSENT_VERSION, analyticsAllowed, isWaitlistToken, parseWaitlistForm } from '@/lib/domain/waitlist';
 import { sendWaitlistConfirmation } from '@/lib/waitlist/send';
+
+/**
+ * Sin CONSENT_IP_SALT ni SUPABASE_SECRET_KEY: una sal aleatoria de este proceso. Nada es reversible, pero el límite
+ * de 5 intentos por hora solo cuenta dentro de cada instancia, así que se avisa en los logs. Se crea al primer uso:
+ * Cloudflare Workers no permite generar números aleatorios al cargar el módulo, fuera de una petición.
+ */
+let ephemeralSalt: string | undefined;
+function fallbackSalt() {
+  if (!ephemeralSalt) {
+    ephemeralSalt = randomBytes(32).toString('hex');
+    warnNotConfigured('consent_ip_salt', 'waitlist');
+  }
+  return ephemeralSalt;
+}
 
 async function ipHash() {
   const h = await headers();
   const ip = h.get('cf-connecting-ip') ?? h.get('x-forwarded-for')?.split(',')[0]?.trim() ?? h.get('x-real-ip') ?? 'unknown';
   // Nunca se guarda la IP en claro: solo un hash con sal (el mismo esquema que el registro de cookies) durante 24 h.
-  const salt = process.env.CONSENT_IP_SALT ?? 'tga';
+  const salt = consentIpSalt() ?? fallbackSalt();
   return createHash('sha256').update(`${salt}:waitlist:${ip}`).digest('hex');
 }
 

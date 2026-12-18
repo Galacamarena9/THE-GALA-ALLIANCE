@@ -78,7 +78,7 @@ export async function respondTrial(input: { registration: string; action: 'confi
     registered: 'Inscripción enviada. El club confirmará la plaza.', pending: 'Hecho. Falta otro paso (coste o aprobación familiar).',
     withdrawn: 'Hecho. Se ha avisado al club.',
   };
-  return localized({ ok: true, message: p.data.action === 'guardian_approve' ? '✓ Participación aprobada. La inscripción continúa.' : msg[data as string] ?? 'Actualizado.' });
+  return localized({ ok: true, message: p.data.action === 'guardian_approve' ? 'Participación aprobada. La inscripción continúa.' : msg[data as string] ?? 'Actualizado.' });
 }
 
 /** Invitación del club: vista, interesado, rechazar (motivo opcional) o aprobación de la familia (crea la inscripción). */
@@ -95,7 +95,7 @@ export async function respondInvitation(input: { invitation: string; action: 'vi
   if (p.data.action === 'viewed') await logEvent('trial_invitation_opened');
   if (p.data.action === 'guardian_approve') await logEvent('trial_consent_approved');
   refresh(p.data.opportunity);
-  const msg = { viewed: 'Vista.', interested: 'Has indicado interés. El siguiente paso es inscribirte.', declined: 'Invitación rechazada. El club lo verá como «rechazada».', guardian_approve: '✓ Participación aprobada. La inscripción se ha enviado.' };
+  const msg = { viewed: 'Vista.', interested: 'Has indicado interés. El siguiente paso es inscribirte.', declined: 'Invitación rechazada. El club lo verá como «rechazada».', guardian_approve: 'Participación aprobada. La inscripción se ha enviado.' };
   return localized({ ok: true, message: msg[p.data.action] });
 }
 
@@ -159,7 +159,7 @@ export async function clubTrialAction(input: {
   refresh(p.data.opportunity);
   const msg: Record<string, string> = {
     confirm: 'Plaza confirmada.', waitlist: 'En lista de espera.', decline: 'No continúa. Se ha avisado al atleta.',
-    check_in: `✓ Check-in · ${new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`, attended: 'Asistencia registrada.', no_show: 'Ausencia registrada.', partial: 'Asistencia parcial registrada.',
+    check_in: `Check-in · ${new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`, attended: 'Asistencia registrada.', no_show: 'Ausencia registrada.', partial: 'Asistencia parcial registrada.',
     outcome: p.data.outcome === 'start_recruiting_process' ? 'Proceso de recruiting iniciado (sin crear ninguna oferta).' : 'Resultado guardado (interno).',
   };
   return localized({ ok: true, message: msg[p.data.action] });

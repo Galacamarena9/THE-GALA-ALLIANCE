@@ -8,6 +8,7 @@ import { PrintButton } from '@/components/autonomy';
 import { ContactRequestForm, RepresentationForm, ReportButton } from '@/components/forms';
 import { PassportView } from '@/components/passport/PassportView';
 import { createClient } from '@/lib/supabase/server';
+import { bestEffort } from '@/lib/supabase/must';
 import { getSession } from '@/lib/session';
 import { loadCatalog } from '@/lib/data/athlete';
 import { loadPassportView } from '@/lib/data/passport-view';
@@ -63,7 +64,7 @@ export async function AthletePassportPage({ id }: { id: string }) {
   const p = d.profile;
   const isOwner = session?.userId === id;
   // Visita real (la función ignora al propio atleta y a quien no puede ver el perfil).
-  if (!isOwner) await supabase.rpc('record_passport_view', { p_athlete: id });
+  if (!isOwner) bestEffort(await supabase.rpc('record_passport_view', { p_athlete: id }), 'rpc.record_passport_view');
 
   const { data: updates } = await supabase.from('athlete_updates').select('id, kind, body, link_url, created_at').eq('athlete_id', id).gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false }).limit(5);
   const orgs = session ? await myOrganizations(session.userId) : [];

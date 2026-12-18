@@ -3,6 +3,7 @@
 import { bestEffort } from '@/lib/supabase/must';
 import { headers } from 'next/headers';
 import { createHash } from 'node:crypto';
+import { consentIpSalt } from '@/lib/consent-salt';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
 import { isSupabaseConfigured } from '@/lib/env';
@@ -20,8 +21,9 @@ export async function logCookieConsent(input: z.infer<typeof schema>) {
   if (!parsed.success || !isSupabaseConfigured()) return;
   const h = await headers();
   const ip = h.get('x-forwarded-for')?.split(',')[0]?.trim() ?? '';
-  const salt = process.env.CONSENT_IP_SALT ?? 'tga';
-  const ipHash = ip ? createHash('sha256').update(`${salt}:${ip}`).digest('hex') : null;
+  // Sin sal secreta no se guarda hash: con una sal conocida, la IP se recuperaría probando todas.
+  const salt = consentIpSalt();
+  const ipHash = ip && salt ? createHash('sha256').update(`${salt}:${ip}`).digest('hex') : null;
 
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();

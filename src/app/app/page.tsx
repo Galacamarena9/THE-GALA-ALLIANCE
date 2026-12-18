@@ -221,7 +221,7 @@ export default async function HomePage() {
         </Card>
       </div>
 
-      {plan && plan === 'free' && <PlanUnlocks plan={plan} askFamily={paysThroughFamily(session)} />}
+      {plan && plan === 'free' && <PlanUnlocks plan={plan} askFamily={paysThroughFamily(session)} locale={tx.locale} />}
 
       <details className="rounded-[var(--radius-card)] border border-line bg-surface p-5">
         <summary className="cursor-pointer text-sm font-semibold text-paper">{tx('¿Algo que mejorar? Cuéntanoslo')}</summary>

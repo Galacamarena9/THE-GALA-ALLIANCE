@@ -213,6 +213,12 @@ export interface TodayItem extends Omit<AttentionItem, 'kind'> {
 
 export interface TodayGroup { id: TodaySection; label: string; hint: string; items: TodayItem[] }
 
+/**
+ * Destino del chip de una sección de «Lo que toca hoy». Las secciones vacías no se pintan (salvo «Completado», que
+ * siempre está), así que su chip no enlaza: antes llevaba a un #ancla inexistente y no hacía nada al pulsarlo.
+ */
+export const todayChipHref = (g: Pick<TodayGroup, 'id' | 'items'>): string | null => (g.id === 'done' || g.items.length ? `#hoy-${g.id}` : null);
+
 export const UPCOMING_DAYS = 14;
 export const DONE_DAYS = 7;
 /** Pasos en los que el proceso espera a la universidad o a la decisión del atleta. */
