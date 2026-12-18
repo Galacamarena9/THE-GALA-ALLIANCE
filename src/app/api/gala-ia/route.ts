@@ -42,6 +42,12 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) return NextResponse.json({ error: 'invalid_request' }, { status: 400 });
   if (parsed.data.messages.at(-1)?.role !== 'user') return NextResponse.json({ error: 'invalid_request' }, { status: 400 });
 
+  // Sin clave de Anthropic la búsqueda no puede funcionar: se avisa antes de gastar la cuota diaria del usuario.
+  if (parsed.data.mode === 'search' && !process.env.ANTHROPIC_API_KEY) {
+    warnNotConfigured('ai', '/api/gala-ia');
+    return NextResponse.json({ error: 'La búsqueda en lenguaje natural no está activada. Usa los filtros.' }, { status: 503 });
+  }
+
   const supabase = await createClient();
   // 16 · Interruptor de emergencia: Gala puede apagar la IA sin tumbar el resto de la plataforma.
   const { data: aiOn } = await supabase.rpc('flag_enabled', { p_key: 'gala_ai' });
@@ -54,10 +60,6 @@ export async function POST(request: NextRequest) {
   if (!allowed) return NextResponse.json({ error: 'Has llegado al límite de Gala IA (40 al día, 6 por minuto). Espera un momento.' }, { status: 429 });
 
   if (parsed.data.mode === 'search') {
-    if (!process.env.ANTHROPIC_API_KEY) {
-      warnNotConfigured('ai', '/api/gala-ia');
-      return NextResponse.json({ error: 'La búsqueda en lenguaje natural no está activada. Usa los filtros.' }, { status: 503 });
-    }
     const client = new Anthropic();
     const catalog = await loadCatalog();
     const positionCodes = catalog.positions.map((p) => `${p.sport_id}:${p.name_es}=${p.id}`).join(', ');

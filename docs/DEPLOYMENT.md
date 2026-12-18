@@ -23,7 +23,7 @@ El hosting real es **Cloudflare Workers** (worker `the-gala-alliance`, decisión
 | `NEXT_PUBLIC_SITE_URL` | Enlaces de invitación |
 | `ANTHROPIC_API_KEY` (y opcional `ANTHROPIC_MODEL`) | Gala IA |
 | `COLLEGE_SCORECARD_API_KEY` | Importar universidades (gratis en api.data.gov) |
-| `CONSENT_IP_SALT` | Hash de IP en el registro de cookies (valor aleatorio largo) |
+| `CONSENT_IP_SALT` | Hash de IP en el registro de cookies y en el límite de la lista de espera (valor aleatorio largo). Si falta, se deriva de `SUPABASE_SECRET_KEY` |
 | `STRIPE_SECRET_KEY` | Cobro automático de Core y Elite (Stripe Checkout). Sin ella, el botón de pago pasa a "Solicitar" |
 | `STRIPE_WEBHOOK_SECRET` | Firma del webhook `https://<tu-dominio>/api/stripe/webhook` (eventos `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`, `charge.refunded`, `charge.dispute.created` y `charge.dispute.closed`) |
 | `STRIPE_MODE` | `test` (por defecto, staging) o `live` (solo producción con KYC y textos legales aprobados). El webhook ignora eventos del otro modo |
