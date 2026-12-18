@@ -2185,6 +2185,49 @@ try {
     eq((await as(u.coach2, `select count(*)::int n from org_shortlists where id = $1`, [sl7])).rows[0].n, 0);
     eq((await as(otherUni, `select count(*)::int n from org_shortlist_members where shortlist_id = $1`, [sl7])).rows[0].n, 0, 'otra universidad');
   });
+  await check('7B shortlists: quien gestiona siempre puede retirar un acceso, aunque lo diera otra persona o la persona cambie de rol', async () => {
+    const sees = async () => (await as(u.coach2, `select count(*)::int n from org_shortlists where id = $1`, [sl7])).rows[0].n;
+    const grant = () => as(u.coach, `update shortlist_access set revoked_at = null, granted_by = $3 where shortlist_id = $1 and user_id = $2`, [sl7, u.coach2, u.coach]);
+    const revoke = (who) => as(who, `update shortlist_access set revoked_at = now() where shortlist_id = $1 and user_id = $2`, [sl7, u.coach2]);
+    await grant();
+    eq(await sees(), 1, 'acceso devuelto');
+    eq((await revoke(u.uni)).rowCount, 1, 'la admin retira un acceso que dio el coach');
+    eq(await sees(), 0);
+    const row = async () => (await db.query(`select granted_by, access_role, revoked_at from shortlist_access where shortlist_id = $1 and user_id = $2`, [sl7, u.coach2])).rows[0];
+    eq((await row()).granted_by, u.coach, 'revocar no cambia quién lo dio');
+    await as(u.uni, `update shortlist_access set revoked_at = now(), granted_by = $3, access_role = 'editor' where shortlist_id = $1 and user_id = $2`, [sl7, u.coach2, u.adult]);
+    eq((await row()).granted_by, u.coach, 'ni aunque se intente al revocar');
+    eq((await row()).access_role, 'viewer');
+    await expectError(() => as(u.uni, `insert into shortlist_access (shortlist_id, organization_id, user_id, access_role, granted_by, revoked_at) values ($1, $2, $3, 'viewer', $4, now())`, [sl7, uniId, u.coach, u.adult]), /invalid_shortlist_access/);
+    await grant();
+    const prev = (await db.query(`select member_role::text r from organization_members where organization_id = $1 and user_id = $2`, [uniId, u.coach2])).rows[0].r;
+    await db.query(`update organization_members set member_role = 'admissions' where organization_id = $1 and user_id = $2`, [uniId, u.coach2]);
+    try {
+      eq((await revoke(u.coach)).rowCount, 1, 'se retira aunque ya no tenga permiso de shortlists');
+      eq(await sees(), 0);
+      await expectError(grant, /not_an_authorized_member/);
+      await expectError(() => as(u.coach, `update shortlist_access set user_id = $3, revoked_at = now() where shortlist_id = $1 and user_id = $2`, [sl7, u.coach2, otherUni]), /invalid_shortlist_access/);
+      eq((await revoke(u.adult)).rowCount, 0, 'quien no gestiona la lista no toca accesos');
+    } finally {
+      await db.query(`update organization_members set member_role = $3::text::org_member_role where organization_id = $1 and user_id = $2`, [uniId, u.coach2, prev]);
+    }
+    eq(await sees(), 0, 'al recuperar el rol, el acceso retirado no vuelve');
+    // Borrar la cuenta de quien dio un acceso (RGPD) deja granted_by vacío, esté el acceso retirado o activo,
+    // aunque la persona ya no tenga permiso de shortlists.
+    const gone = randomUUID(); const m2 = randomUUID();
+    for (const [id, mail] of [[gone, 'gone-granter@test.dev'], [m2, 'sl-member2@test.dev']]) {
+      await db.query(`insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, $3)`, [id, mail, { display_name: mail }]);
+    }
+    await db.query(`insert into organization_members (organization_id, user_id, member_role) values ($1, $2, 'coach')`, [uniId, m2]);
+    await db.query(`insert into shortlist_access (shortlist_id, organization_id, user_id, access_role, granted_by) values ($1, $2, $3, 'viewer', $4), ($1, $2, $5, 'viewer', $4)`, [sl7, uniId, u.uni, gone, m2]);
+    await db.query(`update shortlist_access set revoked_at = now() where shortlist_id = $1 and user_id = $2`, [sl7, u.uni]);
+    await db.query(`update organization_members set member_role = 'admissions' where organization_id = $1 and user_id = $2`, [uniId, m2]);
+    await db.query(`delete from auth.users where id = $1`, [gone]);
+    const by = (await db.query(`select count(*)::int n from shortlist_access where shortlist_id = $1 and user_id in ($2, $3) and granted_by is null`, [sl7, u.uni, m2])).rows[0].n;
+    eq(by, 2, 'al borrar la cuenta de quien lo dio, sus accesos quedan sin autor');
+    await db.query(`delete from shortlist_access where shortlist_id = $1 and user_id in ($2, $3)`, [sl7, u.uni, m2]);
+    await db.query(`delete from auth.users where id = $1`, [m2]);
+  });
   await check('7B etiquetas, notas y asignaciones: internas, seguras y solo a miembros autorizados', async () => {
     const lab = (await as(u.coach, `insert into org_labels (organization_id, name, created_by) values ($1, 'Video pending', $2) returning id`, [uniId, u.coach])).rows[0].id;
     await as(u.coach, `insert into org_shortlist_member_labels (shortlist_id, athlete_id, label_id, added_by) values ($1, $2, $3, $4)`, [sl7, u.adult, lab, u.coach]);
@@ -2238,6 +2281,29 @@ try {
       }
     }
     if (fails.length) throw new Error([...new Set(fails)].join(' | '));
+  });
+  await check('RGPD exportación: cada sección larga se lee por páginas con una clave única, sin nulos y exportada', async () => {
+    const src = readFileSync(join(here, '..', '..', 'src/lib/privacy/export-tables.ts'), 'utf8');
+    const sources = [...src.matchAll(/\{ key: '([a-z_]+)', table: '([a-z_]+)'([^}]*)\}/g)]
+      .filter(([, , , rest]) => !/rpc: '/.test(rest))
+      .map(([, key, table, rest]) => ({
+        key, table,
+        order: rest.match(/order: \[([^\]]+)\]/)?.[1].match(/[a-z_]+/g) ?? ['id'],
+        select: (rest.match(/select: '([^']+)'/)?.[1] ?? '*').replace(/,\s*[a-z_]+\(\*\)/g, ''),
+      }));
+    if (sources.length < 50) throw new Error(`solo ${sources.length} secciones leídas del fichero`);
+    const fails = [];
+    for (const s of sources) {
+      const cols = (await db.query(`select column_name c, is_nullable n from information_schema.columns where table_schema = 'public' and table_name = $1 and column_name = any($2)`, [s.table, s.order])).rows;
+      const { ok, pk } = (await db.query(`select exists (select 1 from pg_index i where i.indrelid = ('public.' || $1)::regclass and i.indisunique and i.indpred is null and i.indexprs is null
+          and (select coalesce(array_agg(a.attname::text), '{}') from pg_attribute a where a.attrelid = i.indrelid and a.attnum = any(i.indkey::int2[])) <@ $2::text[]) ok,
+        (select string_agg(a.attname::text, ',') from pg_index i join pg_attribute a on a.attrelid = i.indrelid and a.attnum = any(i.indkey::int2[]) where i.indrelid = ('public.' || $1)::regclass and i.indisprimary) pk`, [s.table, s.order])).rows[0];
+      const selected = s.select.trim() === '*' ? null : s.select.split(',').map((c) => c.trim());
+      if (cols.length !== s.order.length || cols.some((c) => c.n !== 'NO') || !ok || (selected && s.order.some((c) => !selected.includes(c)))) {
+        fails.push(`${s.key} (${s.table}): orden [${s.order}] no vale; clave primaria [${pk ?? 'ninguna'}]`);
+      }
+    }
+    if (fails.length) throw new Error(fails.join(' | '));
   });
 
   // Debe ir la última: borra todas las cuentas y organizaciones de prueba.
@@ -3721,6 +3787,13 @@ try {
     eq((await as(n1, `select referral_claim($1) ok`, [code])).rows[0].ok, false, 'una sola vez');
     eq((await as(inviter, `select my_referral_count() n`)).rows[0].n, 1);
     eq((await as(inviter, `select count(*)::int n from referrals`)).rows[0].n, 0, 'no ve quién');
+    // Descarga RGPD: la persona invitada recibe su propia atribución (código y fecha), y nadie más la ve.
+    const mine = (await as(n1, `select * from my_referral_attribution()`)).rows;
+    eq(mine.length, 1, 'la invitada ve su atribución');
+    eq(mine[0].code, code);
+    eq(Object.keys(mine[0]).sort().join(','), 'code,created_at', 'sin el id de quien invita');
+    eq((await as(inviter, `select count(*)::int n from my_referral_attribution()`)).rows[0].n, 0, 'quien invita no ve a nadie');
+    await expectError(() => as(null, `select * from my_referral_attribution()`), /permission denied/);
     await db.query(`update profiles set created_at = now() - interval '30 days' where id = $1`, [u.adult]);
     eq((await as(u.adult, `select referral_claim($1) ok`, [code])).rows[0].ok, false, 'solo recién registrados');
   });
