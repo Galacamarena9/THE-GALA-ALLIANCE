@@ -11,13 +11,19 @@ import { moveCampaignApplication, setCampaignStatus } from '@/app/actions/market
 import { updateBrandPayment, withdrawBrandOffer } from '@/app/actions/brand-offers';
 import { BrandOfferForm, ReviewDeliverableForm } from '@/components/brand/OfferForms';
 import { DELIVERABLE_LABEL, DELIVERABLE_STATUS_LABEL, PAYMENT_LABEL, describeCompensation, exclusivitySummary, usageSummary, type OfferComponent } from '@/lib/domain/brand-offers';
+import { getT } from '@/lib/i18n/server-t';
 
-export const metadata: Metadata = { title: 'Oferta de marca' };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getT())('Oferta de marca') };
+}
 
 export default async function CampaignPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const session = await requireSession(['athlete', 'brand']);
+  const tx = await getT();
+  const en = tx.locale === 'en';
+  const $ = (n: number) => usd(n, tx.locale);
   const supabase = await createClient();
   const { data: c } = await supabase.from('brand_campaigns').select('*, organizations(id, name, website)').eq('id', id).maybeSingle();
   if (!c) notFound();
@@ -44,63 +50,67 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
 
   return (
     <>
-      <PageHeader kicker={`${CAMPAIGN_KIND_LABEL[c.kind]} · ${org?.name}`} title={c.title} description={org?.website ? <a href={org.website} target="_blank" rel="noopener noreferrer" className="text-brass hover:underline">Web oficial de la marca ↗</a> : undefined} />
+      <PageHeader kicker={`${CAMPAIGN_KIND_LABEL[c.kind] ? tx(CAMPAIGN_KIND_LABEL[c.kind]) : c.kind} · ${org?.name}`} title={c.title} description={org?.website ? <a href={org.website} target="_blank" rel="noopener noreferrer" className="text-brass hover:underline">{tx('Web oficial de la marca ↗')}</a> : undefined} />
       <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
         <Card>
           <p className="whitespace-pre-line leading-relaxed text-muted">{c.description}</p>
           <dl className="mt-6 grid gap-4 text-sm sm:grid-cols-2">
-            <div className="sm:col-span-2"><dt className="text-faint">Entregables</dt><dd className="whitespace-pre-line text-paper">{c.deliverables}</dd></div>
-            <div><dt className="text-faint">Compensación</dt><dd className="text-paper">{COMPENSATION_LABEL[c.compensation_kind]}{c.compensation_usd != null ? ` · ${usd(c.compensation_usd)}` : ''}</dd></div>
-            <div><dt className="text-faint">Territorio</dt><dd className="text-paper">{c.territory ?? 'No indicado'}</dd></div>
-            {c.product_description && <div><dt className="text-faint">Producto</dt><dd className="text-paper">{c.product_description}{c.product_value_usd != null ? ` · valor ${usd(c.product_value_usd)} (no es dinero)` : ''}</dd></div>}
-            <div><dt className="text-faint">Uso de la imagen</dt><dd className="text-paper">{c.usage_months != null ? usageSummary({ usage_months: c.usage_months, usage_channels: c.usage_channels ?? [], usage_territory: c.territory ?? 'WORLD', organic_use: true, paid_media: !!c.paid_media }) : 'No indicado: pregunta antes de aceptar'}</dd></div>
-            <div><dt className="text-faint">Exclusividad</dt><dd className="text-paper">{exclusivitySummary({ exclusivity_category: c.exclusivity_category ?? null, exclusivity_days: c.exclusivity_days ?? 0 })}</dd></div>
-            {c.usage_rights && <div className="sm:col-span-2"><dt className="text-faint">Otras condiciones de uso</dt><dd className="text-paper">{c.usage_rights}</dd></div>}
-            <div><dt className="text-faint">Plazo</dt><dd className="text-paper">{c.application_deadline ?? 'Abierto'}</dd></div>
+            <div className="sm:col-span-2"><dt className="text-faint">{tx('Entregables')}</dt><dd className="whitespace-pre-line text-paper">{c.deliverables}</dd></div>
+            <div><dt className="text-faint">{tx('Compensación')}</dt><dd className="text-paper">{COMPENSATION_LABEL[c.compensation_kind] ? tx(COMPENSATION_LABEL[c.compensation_kind]) : c.compensation_kind}{c.compensation_usd != null ? ` · ${$(c.compensation_usd)}` : ''}</dd></div>
+            <div><dt className="text-faint">{tx('Territorio')}</dt><dd className="text-paper">{c.territory ?? tx('No indicado')}</dd></div>
+            {c.product_description && <div><dt className="text-faint">{tx('Producto')}</dt><dd className="text-paper">{c.product_description}{c.product_value_usd != null ? (en ? ` · value ${$(c.product_value_usd)} (not money)` : ` · valor ${usd(c.product_value_usd)} (no es dinero)`) : ''}</dd></div>}
+            <div><dt className="text-faint">{tx('Uso de la imagen')}</dt><dd className="text-paper">{c.usage_months != null ? usageSummary({ usage_months: c.usage_months, usage_channels: c.usage_channels ?? [], usage_territory: c.territory ?? 'WORLD', organic_use: true, paid_media: !!c.paid_media }) : tx('No indicado: pregunta antes de aceptar')}</dd></div>
+            <div><dt className="text-faint">{tx('Exclusividad')}</dt><dd className="text-paper">{exclusivitySummary({ exclusivity_category: c.exclusivity_category ?? null, exclusivity_days: c.exclusivity_days ?? 0 })}</dd></div>
+            {c.usage_rights && <div className="sm:col-span-2"><dt className="text-faint">{tx('Otras condiciones de uso')}</dt><dd className="text-paper">{c.usage_rights}</dd></div>}
+            <div><dt className="text-faint">{tx('Plazo')}</dt><dd className="text-paper">{c.application_deadline ?? tx('Abierto')}</dd></div>
           </dl>
           <div className="mt-6 rounded-2xl border border-line bg-surface-2 p-4 text-sm leading-relaxed text-muted">
-            <p className="font-semibold text-paper">Cumplimiento NIL en EE. UU.</p>
+            <p className="font-semibold text-paper">{tx('Cumplimiento NIL en EE. UU.')}</p>
             <p className="mt-1">
-              {nilGoApplies(c.compensation_usd)
-                ? `Este acuerdo supera los ${NIL_GO_THRESHOLD_USD} $: si el atleta compite en NCAA División I, debe declararlo en NIL Go (College Sports Commission) en los 5 días hábiles siguientes a firmarlo.`
-                : `Si el acuerdo llega a ${NIL_GO_THRESHOLD_USD} $ o más (sumando pagos del mismo pagador) y el atleta compite en NCAA División I, debe declararlo en NIL Go en 5 días hábiles.`}{' '}
-              Los atletas internacionales con visado de estudiante tienen límites para cobrar en EE. UU.: consultadlo con un abogado de inmigración antes de firmar.
+              {en
+                ? (nilGoApplies(c.compensation_usd)
+                  ? `This deal is above $${NIL_GO_THRESHOLD_USD}: if the athlete competes in NCAA Division I, they must report it in NIL Go (College Sports Commission) within 5 business days of signing.`
+                  : `If the deal reaches $${NIL_GO_THRESHOLD_USD} or more (adding up payments from the same payer) and the athlete competes in NCAA Division I, they must report it in NIL Go within 5 business days.`)
+                : (nilGoApplies(c.compensation_usd)
+                  ? `Este acuerdo supera los ${NIL_GO_THRESHOLD_USD} $: si el atleta compite en NCAA División I, debe declararlo en NIL Go (College Sports Commission) en los 5 días hábiles siguientes a firmarlo.`
+                  : `Si el acuerdo llega a ${NIL_GO_THRESHOLD_USD} $ o más (sumando pagos del mismo pagador) y el atleta compite en NCAA División I, debe declararlo en NIL Go en 5 días hábiles.`)}{' '}
+              {tx('Los atletas internacionales con visado de estudiante tienen límites para cobrar en EE. UU.: consultadlo con un abogado de inmigración antes de firmar.')}
             </p>
           </div>
         </Card>
         <div className="space-y-5">
           {isMember ? (
             <Card>
-              <CardTitle kicker="Estado">{c.status}</CardTitle>
-              {c.review_note && <p className="mb-3 text-sm text-muted">Nota de revisión: {c.review_note}</p>}
+              <CardTitle kicker={tx('Estado')}>{c.status}</CardTitle>
+              {c.review_note && <p className="mb-3 text-sm text-muted">{tx('Nota de revisión:')} {c.review_note}</p>}
               <div className="flex gap-2">
-                {(c.status === 'draft' || c.status === 'rejected') && <form action={setCampaignStatus}><input type="hidden" name="id" value={c.id} /><input type="hidden" name="status" value="pending_review" /><button className={buttonClass('primary', 'sm')}>Enviar a revisión</button></form>}
-                {c.status === 'published' && <form action={setCampaignStatus}><input type="hidden" name="id" value={c.id} /><input type="hidden" name="status" value="closed" /><button className={buttonClass('secondary', 'sm')}>Cerrar oferta</button></form>}
+                {(c.status === 'draft' || c.status === 'rejected') && <form action={setCampaignStatus}><input type="hidden" name="id" value={c.id} /><input type="hidden" name="status" value="pending_review" /><button className={buttonClass('primary', 'sm')}>{tx('Enviar a revisión')}</button></form>}
+                {c.status === 'published' && <form action={setCampaignStatus}><input type="hidden" name="id" value={c.id} /><input type="hidden" name="status" value="closed" /><button className={buttonClass('secondary', 'sm')}>{tx('Cerrar oferta')}</button></form>}
               </div>
             </Card>
           ) : session.isMinor ? (
-            <Notice tone="neutral">Disponible a partir de los 18 años.</Notice>
+            <Notice tone="neutral">{tx('Disponible a partir de los 18 años.')}</Notice>
           ) : mine ? (
-            <Card><CardTitle kicker="Tu candidatura">{mine.status === 'selected' ? 'Seleccionado' : mine.status}</CardTitle>
-              <p className="text-sm text-muted">{mine.status === 'selected' ? 'La marca te ha seleccionado. Su oferta, con todas las condiciones, te llegará a «Mis colaboraciones».' : 'La marca te contactará por la plataforma si te selecciona.'}</p>
-              {mine.status === 'selected' && <Link href="/app/collaborations" className="mt-2 inline-block text-sm text-brass hover:underline">Ir a Mis colaboraciones →</Link>}
+            <Card><CardTitle kicker={tx('Tu candidatura')}>{mine.status === 'selected' ? tx('Seleccionado') : mine.status}</CardTitle>
+              <p className="text-sm text-muted">{mine.status === 'selected' ? tx('La marca te ha seleccionado. Su oferta, con todas las condiciones, te llegará a «Mis colaboraciones».') : tx('La marca te contactará por la plataforma si te selecciona.')}</p>
+              {mine.status === 'selected' && <Link href="/app/collaborations" className="mt-2 inline-block text-sm text-brass hover:underline">{tx('Ir a Mis colaboraciones →')}</Link>}
             </Card>
           ) : c.status === 'published' ? (
-            <Card><CardTitle kicker="Aplicar">¿Te interesa?</CardTitle><CampaignApplyForm campaignId={c.id} /></Card>
+            <Card><CardTitle kicker={tx('Aplicar')}>{tx('¿Te interesa?')}</CardTitle><CampaignApplyForm campaignId={c.id} /></Card>
           ) : null}
-          <div className="text-right"><ReportButton entityType="campaign" entityId={c.id} label="Denunciar esta oferta" /></div>
+          <div className="text-right"><ReportButton entityType="campaign" entityId={c.id} label={tx('Denunciar esta oferta')} /></div>
         </div>
       </div>
 
       {isMember && (
         <Card className="mt-5">
-          <CardTitle kicker="Candidatos">Atletas que han aplicado</CardTitle>
+          <CardTitle kicker={tx('Candidatos')}>{tx('Atletas que han aplicado')}</CardTitle>
           {apps?.length ? (
             <ul className="divide-y divide-line">
               {apps.map((a) => (
                 <li key={a.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                   <div className="min-w-0">
-                    <Link href={`/athletes/${a.athlete_id}`} className="text-paper hover:text-brass">{nameById.get(a.athlete_id)?.display_name ?? 'Atleta'}</Link>
+                    <Link href={`/athletes/${a.athlete_id}`} className="text-paper hover:text-brass">{nameById.get(a.athlete_id)?.display_name ?? tx('Atleta')}</Link>
                     {a.message && <p className="line-clamp-2 text-sm text-muted">“{a.message}”</p>}
                   </div>
                   <div className="flex items-center gap-2">
@@ -108,7 +118,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
                     {(['shortlisted', 'selected', 'declined'] as const).filter((s) => s !== a.status && a.status !== 'withdrawn').map((s) => (
                       <form key={s} action={moveCampaignApplication}>
                         <input type="hidden" name="id" value={a.id} /><input type="hidden" name="status" value={s} /><input type="hidden" name="campaign_id" value={c.id} />
-                        <button className={buttonClass('secondary', 'sm')}>{s === 'shortlisted' ? 'Preseleccionar' : s === 'selected' ? 'Seleccionar' : 'Descartar'}</button>
+                        <button className={buttonClass('secondary', 'sm')}>{s === 'shortlisted' ? tx('Preseleccionar') : s === 'selected' ? tx('Seleccionar') : tx('Descartar')}</button>
                       </form>
                     ))}
                   </div>
@@ -120,10 +130,10 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
                         {o && comp ? (
                           <>
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                              <p className="text-sm text-paper">Oferta v{o.version} · {comp.headline}</p>
-                              <Badge tone={o.status === 'accepted' ? 'ok' : o.status === 'sent' ? 'brass' : 'neutral'}>{o.status === 'sent' ? 'Esperando al atleta' : o.status === 'accepted' ? 'Aceptada' : o.status === 'declined' ? 'Rechazada' : o.status === 'expired' ? 'Caducada' : 'Retirada'}</Badge>
+                              <p className="text-sm text-paper">{tx('Oferta')} v{o.version} · {tx(comp.headline)}</p>
+                              <Badge tone={o.status === 'accepted' ? 'ok' : o.status === 'sent' ? 'brass' : 'neutral'}>{tx(o.status === 'sent' ? 'Esperando al atleta' : o.status === 'accepted' ? 'Aceptada' : o.status === 'declined' ? 'Rechazada' : o.status === 'expired' ? 'Caducada' : 'Retirada')}</Badge>
                             </div>
-                            {o.status === 'sent' && <form action={withdrawBrandOffer} className="mt-2"><input type="hidden" name="id" value={o.id} /><input type="hidden" name="campaign_id" value={c.id} /><button className="text-xs text-faint hover:text-danger">Retirar oferta</button></form>}
+                            {o.status === 'sent' && <form action={withdrawBrandOffer} className="mt-2"><input type="hidden" name="id" value={o.id} /><input type="hidden" name="campaign_id" value={c.id} /><button className="text-xs text-faint hover:text-danger">{tx('Retirar oferta')}</button></form>}
                             {o.status === 'accepted' && (
                               <>
                                 <ul className="mt-2 space-y-2">
@@ -131,25 +141,25 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
                                     const last = [...d.campaign_deliverable_submissions].sort((x, y) => y.version - x.version)[0];
                                     return (
                                       <li key={d.id} className="text-sm">
-                                        <span className="text-paper">{d.quantity} × {DELIVERABLE_LABEL[d.kind] ?? d.kind}</span> · <span className="text-muted">{DELIVERABLE_STATUS_LABEL[d.status]}</span>
-                                        {last && <> · <a href={last.url} target="_blank" rel="noopener noreferrer" className="text-brass hover:underline">versión {last.version}</a></>}
+                                        <span className="text-paper">{d.quantity} × {DELIVERABLE_LABEL[d.kind] ? tx(DELIVERABLE_LABEL[d.kind]) : d.kind}</span> · <span className="text-muted">{DELIVERABLE_STATUS_LABEL[d.status] ? tx(DELIVERABLE_STATUS_LABEL[d.status]) : d.status}</span>
+                                        {last && <> · <a href={last.url} target="_blank" rel="noopener noreferrer" className="text-brass hover:underline">{tx('versión')} {last.version}</a></>}
                                         {d.status === 'submitted' && <div className="mt-2"><ReviewDeliverableForm id={d.id} campaignId={c.id} /></div>}
                                       </li>
                                     );
                                   })}
                                 </ul>
-                                <p className="mt-2 text-xs text-muted">Pago: {PAYMENT_LABEL[o.payment_status]}</p>
+                                <p className="mt-2 text-xs text-muted">{tx('Pago:')} {PAYMENT_LABEL[o.payment_status] ? tx(PAYMENT_LABEL[o.payment_status]) : o.payment_status}</p>
                                 {(o.payment_status === 'pending' || o.payment_status === 'disputed') && (
                                   <form action={updateBrandPayment} className="mt-1"><input type="hidden" name="id" value={o.id} /><input type="hidden" name="status" value="paid_declared" /><input type="hidden" name="campaign_id" value={c.id} />
-                                    <button className={buttonClass('secondary', 'sm')}>Ya hemos pagado</button></form>
+                                    <button className={buttonClass('secondary', 'sm')}>{tx('Ya hemos pagado')}</button></form>
                                 )}
                               </>
                             )}
                           </>
-                        ) : <p className="text-sm text-muted">Seleccionado. Envía tu oferta con todas las condiciones explícitas.</p>}
+                        ) : <p className="text-sm text-muted">{tx('Seleccionado. Envía tu oferta con todas las condiciones explícitas.')}</p>}
                         {(!o || o.status !== 'accepted') && (
                           <details className="mt-2">
-                            <summary className="cursor-pointer text-sm font-medium text-brass">{o?.status === 'sent' ? 'Enviar una nueva versión' : 'Enviar oferta'}</summary>
+                            <summary className="cursor-pointer text-sm font-medium text-brass">{o?.status === 'sent' ? tx('Enviar una nueva versión') : tx('Enviar oferta')}</summary>
                             <div className="mt-3"><BrandOfferForm applicationId={a.id} campaignId={c.id} /></div>
                           </details>
                         )}
@@ -159,7 +169,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
                 </li>
               ))}
             </ul>
-          ) : <EmptyState title="Aún no hay candidatos" />}
+          ) : <EmptyState title={tx('Aún no hay candidatos')} />}
         </Card>
       )}
     </>

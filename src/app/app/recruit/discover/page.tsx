@@ -72,8 +72,8 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
     f.sport && { k: 'sport', label: catalog.sports.find((s) => s.id === f.sport)?.name_es ?? f.sport },
     f.position && { k: 'position', label: posName.get(f.position) ?? tx('Posición') },
     f.grad && { k: 'grad', label: `${tx('Promoción')} ${f.grad}` },
-    f.country && { k: 'country', label: COUNTRY_NAME[f.country] ?? f.country },
-    f.min_height && { k: 'h', label: `≥ ${formatHeight(f.min_height, tx.locale)}` },
+    f.country && { k: 'country', label: (tx.locale === 'en' ? new Intl.DisplayNames(['en'], { type: 'region' }).of(f.country) : COUNTRY_NAME[f.country]) ?? f.country },
+    f.min_height && { k: 'h', label: tx.locale === 'en' ? `${tx('Altura')} ≥ ${formatHeight(f.min_height, tx.locale)}` : `≥ ${formatHeight(f.min_height, tx.locale)}` },
     f.video && { k: 'video', label: tx('Con vídeo') },
     f.academics && { k: 'acad', label: tx('Académico documentado') },
     f.verified_stats && { k: 'vstats', label: tx('Estadísticas verificadas') },
@@ -109,7 +109,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
             )}
 
             <FiltersForm tx={tx} sp={sp} sports={catalog.sports.map((x) => ({ id: x.id, name: x.name_es }))} positions={positions.map((p) => ({ id: p.id, name: p.name_es }))}
-              sport={sport} hasNeed={!!need} isCollege={isCollege} count={chips.length}
+              sport={sport} hasNeed={!!need} isCollege={isCollege} count={chips.length} locale={tx.locale}
               clearHref={qs(Object.fromEntries(['sport', 'position', 'grad', 'country', 'h', 'video', 'acad', 'vstats', 'q', 'gpa', 'eng', 'etest', 'div', 'start', 'open', 'ncaa', 'sort'].map((k) => [k, undefined])))} />
 
             <div className="flex flex-wrap items-center gap-2" aria-live="polite">

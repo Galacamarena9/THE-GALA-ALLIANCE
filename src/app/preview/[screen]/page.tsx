@@ -198,7 +198,7 @@ export default async function PreviewPage({ params, searchParams }: { params: Pr
         })()}
         {(screen === 'guardian-verify' || screen === 'guardian-pending') && (
           <div className="mx-auto max-w-3xl">
-            <GuardianVerification linkId="00000000-0000-4000-8000-000000000001" athleteId="00000000-0000-4000-8000-000000000002" athleteName="Lucía (ficticia)" state={screen === 'guardian-verify' ? 'needs_attestation' : 'pending_review'} />
+            <GuardianVerification linkId="00000000-0000-4000-8000-000000000001" athleteId="00000000-0000-4000-8000-000000000002" athleteName={locale === 'en' ? 'Lucía (fictional)' : 'Lucía (ficticia)'} state={screen === 'guardian-verify' ? 'needs_attestation' : 'pending_review'} locale={locale} />
           </div>
         )}
         {screen === 'guardian-queue' && (
@@ -211,8 +211,8 @@ export default async function PreviewPage({ params, searchParams }: { params: Pr
           </div>
         )}
         {screen === 'recruit-discover' && (
-          <DiscoverFilters tx={tx} sp={{ sport: 'basketball' }} sports={[{ id: 'basketball', name: 'Baloncesto' }, { id: 'soccer', name: 'Fútbol' }]}
-            positions={[{ id: 1, name: 'Base' }, { id: 2, name: 'Escolta' }]} sport="basketball" hasNeed={false} isCollege count={0} clearHref="/preview/recruit-discover" action="/preview/recruit-discover" />
+          <DiscoverFilters tx={tx} sp={{ sport: 'basketball' }} sports={[{ id: 'basketball', name: tx('Baloncesto') }, { id: 'soccer', name: tx('Fútbol') }]}
+            positions={[{ id: 1, name: tx('Base') }, { id: 2, name: tx('Escolta') }]} sport="basketball" hasNeed={false} isCollege count={0} clearHref="/preview/recruit-discover" action="/preview/recruit-discover" locale={locale} />
         )}
         {screen === 'recruit-compare' && <CompareTable people={previewCompare} rows={compareRows(previewCompare, tx)} caption={tx('Comparación de atletas')} />}
         {screen === 'org-public' && <OrganizationPublicView org={previewOrg} opportunities={previewOrgOpps} tx={tx} locale={tx.locale} />}
@@ -282,7 +282,7 @@ export default async function PreviewPage({ params, searchParams }: { params: Pr
             />
             <ShortcutTiles items={ROLE_SHORTCUTS[screen === 'athlete-home' ? 'athlete' : 'coach']!} locale={locale} />
             {screen === 'athlete-home' && <div className="flex items-center gap-5 rounded-[var(--radius-card)] border border-line bg-surface p-6"><ProgressRing value={82} label="Passport listo" /><p className="font-display text-[28px] font-bold uppercase text-paper">En marcha</p></div>}
-            {screen === 'athlete-home' && <PlanUnlocks plan="family_core" />}
+            {screen === 'athlete-home' && <PlanUnlocks plan="family_core" locale={locale} />}
             {screen === 'coach-home' && (
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {([['Lucía Ferrer', 'basketball', 'ES', 'Base', 2027, 178], ['Marco Sanz', 'soccer', 'IT', 'Delantero', 2028, 183], ['Inés Costa', 'tennis', 'PT', 'Individual', 2027, 171]] as const).map(([n, sp, cc, pos, gy, h], i) => (
@@ -292,8 +292,8 @@ export default async function PreviewPage({ params, searchParams }: { params: Pr
             )}
           </div>
         )}
-        {screen === 'athlete-pipeline' && <PageHeader kicker="Recruiting" title="Mi pipeline" />}
-        {screen === 'athlete-pipeline' && <PipelineView rows={previewPipeline} f={{ view: 'board', sort: 'urgency' }} athlete="" params={{}} editable />}
+        {screen === 'athlete-pipeline' && <PageHeader kicker="Recruiting" title={tx('Mi pipeline')} />}
+        {screen === 'athlete-pipeline' && <PipelineView rows={previewPipeline} f={{ view: 'board', sort: 'urgency' }} athlete="" params={{}} editable locale={locale} />}
         {screen === 'command-center' && <AthleteCommandCenter d={previewCommandCenter} firstName="Lucía" isMinor={false} />}
         {screen === 'passport' && <PassportView d={demoPassport} mode="owner" locale={locale} />}
         {screen === 'galamatch' && (() => {
@@ -306,12 +306,12 @@ export default async function PreviewPage({ params, searchParams }: { params: Pr
         {screen === 'club-trials' && <div className="mx-auto max-w-xl"><PageHeader kicker="Recruiting" title="Trials" description={tx('Próximos trials, candidaturas por revisar y seguimiento después de cada prueba.')} /><TrialsBoard trials={previewTrials} locale={locale} /></div>}
         {screen === 'trial-club' && <div className="mx-auto max-w-xl space-y-4"><TrialPanel {...previewTrialPanel} locale={locale} me={null} asClub asFamily={false} preview={false} filterHref={(f) => `/preview/trial-club?pf=${f}`} /></div>}
         {screen === 'trial-athlete' && <div className="mx-auto max-w-xl space-y-4"><TrialPanel {...previewTrialPanel} locale={locale} me="00000000-0000-0000-0000-00000000a001" registrations={[]} applications={[]} asClub={false} asFamily={false} preview={false} /></div>}
-        {screen === 'program-athlete' && <div className="mx-auto max-w-xl space-y-4"><ProgramPanel {...previewProgram} me="00000000-0000-0000-0000-00000000a001" applications={[]} asClub={false} asFamily /></div>}
-        {screen === 'family-trials' && <div className="mx-auto max-w-xl"><FamilyTrialCenter items={previewFamilyTrials} /></div>}
-        {screen === 'family-welcome' && <FamilyOnboarding name={previewFamilyLinks[0].name} scopes={previewFamilyLinks[0].scopes} />}
+        {screen === 'program-athlete' && <div className="mx-auto max-w-xl space-y-4"><ProgramPanel {...previewProgram} me="00000000-0000-0000-0000-00000000a001" applications={[]} asClub={false} asFamily locale={locale} /></div>}
+        {screen === 'family-trials' && <div className="mx-auto max-w-xl"><FamilyTrialCenter items={previewFamilyTrials} locale={locale} /></div>}
+        {screen === 'family-welcome' && <FamilyOnboarding name={previewFamilyLinks[0].name} scopes={previewFamilyLinks[0].scopes} locale={locale} />}
         {screen === 'family-home' && (
-          <FamilyHome links={previewFamilyLinks} current={previewFamilyLinks[0]} home={previewFamilyChild} today={previewFamilyToday}
-            action={familyNextAction({ today: previewFamilyToday, approvals: previewFamilyChild.approvals, deadlines: previewFamilyChild.deadlines, offers: [], incompleteCosts: 1, missingDocuments: 2, hasAthlete: true })}
+          <FamilyHome links={previewFamilyLinks} current={previewFamilyLinks[0]} home={previewFamilyChild} today={previewFamilyToday} locale={locale}
+            action={familyNextAction({ today: previewFamilyToday, approvals: previewFamilyChild.approvals, deadlines: previewFamilyChild.deadlines, offers: [], incompleteCosts: 1, missingDocuments: 2, hasAthlete: true }, tx, locale)}
             switchHref={(id) => `/preview/family-home?child=${id}`} />
         )}
         {screen === 'family-costs' && <PageHeader kicker="Coste real" title="¿Cuánto nos costaría de verdad?" description="Coste publicado, ayuda confirmada y lo que todavía no se sabe, opción por opción. Preferimos decir «falta información» a darte una cifra falsa." />}
@@ -323,7 +323,7 @@ export default async function PreviewPage({ params, searchParams }: { params: Pr
         {screen === 'opportunity' && <PublicOpportunityView o={locale === 'en' ? demoPublicOppEn : demoPublicOpp} sport={tx('Baloncesto')} positions={[tx('Base'), tx('Escolta')]} locale={locale} />}
         {screen === 'match' && (
           <div className="grid gap-5 md:grid-cols-2">
-            {[demoFull, demoThin].map((m, i) => <section key={i} className="rounded-[var(--radius-card)] border border-line bg-surface p-6"><MatchBreakdown match={m} /></section>)}
+            {[demoFull, demoThin].map((m, i) => <section key={i} className="rounded-[var(--radius-card)] border border-line bg-surface p-6"><MatchBreakdown match={m} locale={locale} /></section>)}
           </div>
         )}
         {screen.startsWith('admin-global') && await (async () => {

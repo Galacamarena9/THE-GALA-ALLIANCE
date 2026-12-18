@@ -237,13 +237,14 @@ export default async function OpportunityPage({ params, searchParams }: { params
         <div className="space-y-5">
           {match && (
             <Card className="paper-grain">
-              <MatchBreakdown match={match} />
+              <MatchBreakdown match={match} locale={await getLocale()} />
               {isAthlete && <Link href={`/app/match/opportunity/${opp.id}`} className="mt-4 inline-flex text-sm font-semibold text-brass hover:underline">Ver el desglose completo de Gala Match →</Link>}
             </Card>
           )}
 
           {program && (
             <ProgramPanel
+              locale={await getLocale()}
               opportunityId={opp.id}
               details={(eventDetails as unknown as ProgramDetails) ?? null}
               core={{ start_at: oppCore.start_at, end_at: oppCore.end_at, timezone: oppCore.timezone, city: oppCore.city, region: oppCore.region, country: oppCore.country, venue_name: oppCore.venue_name, age_category: oppCore.age_category_code ?? oppCore.age_category_custom }}
