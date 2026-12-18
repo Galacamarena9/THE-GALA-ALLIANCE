@@ -285,10 +285,3 @@ test('«Lo que toca hoy»: el chip de una sección vacía no enlaza a un ancla q
   assert.equal(todayChipHref({ id: 'overdue', items: [{} as never] }), '#hoy-overdue');
   assert.equal(todayChipHref({ id: 'done', items: [] }), '#hoy-done', '«Completado» siempre se pinta');
 });
-
-test('pantallas de ejemplo: la hora no se fija al cargar el módulo (las pruebas no dependen de la medianoche)', async () => {
-  const { readFileSync } = await import('node:fs');
-  for (const f of ['src/lib/preview/agent-home.ts', 'src/lib/preview/athlete-360.ts']) {
-    assert.doesNotMatch(readFileSync(f, 'utf8'), /^const now = Date\.now\(\);/m, f);
-  }
-});

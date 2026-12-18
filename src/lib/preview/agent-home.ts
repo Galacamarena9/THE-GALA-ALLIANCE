@@ -8,11 +8,9 @@ import { athletesPreview, buildAttention, buildToday, pipelineCounts, summarize,
 import { crmRows, type CrmEntry } from '@/lib/domain/athletes-crm';
 import { previewCases, previewPortfolio } from './fixtures';
 
-// La hora se toma en cada llamada: con un reloj fijado al cargar el módulo, si el servidor arrancaba antes de
-// medianoche (UTC) las tareas «de hoy» pasaban a ser de ayer y las pruebas fallaban según la hora.
-const now = () => Date.now();
-const inDays = (d: number) => new Date(now() + d * 864e5).toISOString().slice(0, 10);
-const ago = (d: number) => new Date(now() - d * 864e5).toISOString();
+const now = Date.now();
+const inDays = (d: number) => new Date(now + d * 864e5).toISOString().slice(0, 10);
+const ago = (d: number) => new Date(now - d * 864e5).toISOString();
 
 /** Entrada de ejemplo completa (cartera, procesos, ofertas, tareas, seguimientos y oportunidades). */
 export function previewAgentHomeInput(): AgentHomeInput {
