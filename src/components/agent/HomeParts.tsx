@@ -3,7 +3,7 @@ import { ArrowRight, CalendarClock, CheckCircle2 } from 'lucide-react';
 import { cx } from '@/components/ui';
 import { AthleteAvatar } from '@/components/portfolio';
 import {
-  PRIORITY_LABEL, WAITING_LABEL, dueText, type AgentHomeSummary, type AthletePreviewRow, type DueState,
+  PRIORITY_LABEL, WAITING_LABEL, dueText, todayChipHref, type AgentHomeSummary, type AthletePreviewRow, type DueState,
   type TodayGroup, type TodayItem, type TodayPriority, type TodaySection,
 } from '@/lib/domain/agent-home';
 
@@ -67,13 +67,21 @@ export function TodayBoard({ groups, today, limit = 5, className }: { groups: To
       </div>
 
       <nav aria-label="Secciones de hoy" className="flex gap-1.5 overflow-x-auto border-b border-line px-4 py-2.5 sm:px-5">
-        {groups.map((g) => (
-          <a key={g.id} href={`#hoy-${g.id}`} data-chip={g.id}
-            className={cx('inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-brass',
-              g.items.length ? 'bg-ink text-paper hover:text-brass' : 'bg-surface-2 text-muted')}>
-            {g.label}<span className="tabular-nums">{g.items.length}</span>
-          </a>
-        ))}
+        {groups.map((g) => {
+          const href = todayChipHref(g);
+          const chip = 'inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold';
+          // Sin tareas en la sección no hay nada a lo que saltar: se muestra el recuento, sin enlace.
+          return href ? (
+            <a key={g.id} href={href} data-chip={g.id}
+              className={cx(chip, 'focus-visible:outline-2 focus-visible:outline-brass', g.items.length ? 'bg-ink text-paper hover:text-brass' : 'bg-surface-2 text-muted')}>
+              {g.label}<span className="tabular-nums">{g.items.length}</span>
+            </a>
+          ) : (
+            <span key={g.id} data-chip={g.id} className={cx(chip, 'bg-surface-2 text-muted')}>
+              {g.label}<span className="tabular-nums">{g.items.length}</span>
+            </span>
+          );
+        })}
       </nav>
 
       {pending === 0 && (
