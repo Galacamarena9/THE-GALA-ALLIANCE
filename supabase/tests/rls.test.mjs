@@ -2239,6 +2239,29 @@ try {
     }
     if (fails.length) throw new Error([...new Set(fails)].join(' | '));
   });
+  await check('RGPD exportación: cada sección larga se lee por páginas con una clave única, sin nulos y exportada', async () => {
+    const src = readFileSync(join(here, '..', '..', 'src/lib/privacy/export-tables.ts'), 'utf8');
+    const sources = [...src.matchAll(/\{ key: '([a-z_]+)', table: '([a-z_]+)'([^}]*)\}/g)]
+      .filter(([, , , rest]) => !/rpc: '/.test(rest))
+      .map(([, key, table, rest]) => ({
+        key, table,
+        order: rest.match(/order: \[([^\]]+)\]/)?.[1].match(/[a-z_]+/g) ?? ['id'],
+        select: (rest.match(/select: '([^']+)'/)?.[1] ?? '*').replace(/,\s*[a-z_]+\(\*\)/g, ''),
+      }));
+    if (sources.length < 50) throw new Error(`solo ${sources.length} secciones leídas del fichero`);
+    const fails = [];
+    for (const s of sources) {
+      const cols = (await db.query(`select column_name c, is_nullable n from information_schema.columns where table_schema = 'public' and table_name = $1 and column_name = any($2)`, [s.table, s.order])).rows;
+      const { ok, pk } = (await db.query(`select exists (select 1 from pg_index i where i.indrelid = ('public.' || $1)::regclass and i.indisunique and i.indpred is null and i.indexprs is null
+          and (select coalesce(array_agg(a.attname::text), '{}') from pg_attribute a where a.attrelid = i.indrelid and a.attnum = any(i.indkey::int2[])) <@ $2::text[]) ok,
+        (select string_agg(a.attname::text, ',') from pg_index i join pg_attribute a on a.attrelid = i.indrelid and a.attnum = any(i.indkey::int2[]) where i.indrelid = ('public.' || $1)::regclass and i.indisprimary) pk`, [s.table, s.order])).rows[0];
+      const selected = s.select.trim() === '*' ? null : s.select.split(',').map((c) => c.trim());
+      if (cols.length !== s.order.length || cols.some((c) => c.n !== 'NO') || !ok || (selected && s.order.some((c) => !selected.includes(c)))) {
+        fails.push(`${s.key} (${s.table}): orden [${s.order}] no vale; clave primaria [${pk ?? 'ninguna'}]`);
+      }
+    }
+    if (fails.length) throw new Error(fails.join(' | '));
+  });
 
   // Debe ir la última: borra todas las cuentas y organizaciones de prueba.
   // ---------------------------------------------------------------- 11D · Pentest de Clubs & Academies (ataques como regresión)
@@ -3727,7 +3750,7 @@ try {
     eq(mine[0].code, code);
     eq(Object.keys(mine[0]).sort().join(','), 'code,created_at', 'sin el id de quien invita');
     eq((await as(inviter, `select count(*)::int n from my_referral_attribution()`)).rows[0].n, 0, 'quien invita no ve a nadie');
-    await expectError(() => as(null, `select * from my_referral_attribution()`));
+    await expectError(() => as(null, `select * from my_referral_attribution()`), /permission denied/);
     await db.query(`update profiles set created_at = now() - interval '30 days' where id = $1`, [u.adult]);
     eq((await as(u.adult, `select referral_claim($1) ok`, [code])).rows[0].ok, false, 'solo recién registrados');
   });

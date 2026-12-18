@@ -3,7 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { EXPORT_SOURCES } from '@/lib/privacy/export-tables';
 import { auditExport } from '@/lib/data/export-audit';
 import { countExportRecords } from '@/lib/domain/export-policy';
-import { EXPORT_SECTION_ERROR, readAllRows } from '@/lib/privacy/export-read';
+import { EXPORT_MAX_PAGED_ROWS, EXPORT_SECTION_ERROR, readAllRows } from '@/lib/privacy/export-read';
 
 /**
  * Derecho de acceso y portabilidad: descarga en JSON de todos los datos propios.
@@ -16,6 +16,8 @@ export async function GET() {
   const uid = auth.user?.id;
   if (!uid) return NextResponse.json({ error: 'auth_required' }, { status: 401 });
 
+  // Tope de filas leídas por páginas en toda la descarga, para no pasar de la memoria del Worker.
+  const budget = { left: EXPORT_MAX_PAGED_ROWS };
   const results = await Promise.all(
     EXPORT_SOURCES.map(async (s) => {
       if (s.rpc) {
@@ -26,8 +28,12 @@ export async function GET() {
         const q = supabase.from(s.table).select(s.select ?? '*', { count: 'exact' });
         return s.either ? q.or(`${s.either[0]}.eq.${uid},${s.either[1]}.eq.${uid}`) : q.eq(s.column ?? 'user_id', uid);
       };
-      // Sin cortes silenciosos: si la sección tiene más filas de las que da una consulta, se leen todas por páginas.
-      return [s.key, await readAllRows<unknown>(query, (from, to) => query().order(s.order ?? 'id').range(from, to))] as const;
+      // Sin cortes silenciosos: si la sección tiene más filas de las que da una consulta, se leen todas por páginas,
+      // ordenadas por una clave única (comprobada en CI) que también quita las filas repetidas.
+      const order = s.order ?? ['id'];
+      const keyOf = (row: unknown) => JSON.stringify(order.map((c) => (row as Record<string, unknown>)[c]));
+      const page = (from: number, to: number) => order.reduce((q, c) => q.order(c), query()).range(from, to);
+      return [s.key, await readAllRows<unknown>(query, page, { keyOf, budget })] as const;
     }),
   );
 
