@@ -181,6 +181,7 @@ Los puntos «sin verificar» de la primera ronda (apartados 1 a 3) están compro
 - **Página de error solo en castellano** (`src/app/error.tsx`). Se ve también desde las páginas bilingües de la lista de espera.
 - **Enlaces antiguos:** cerrar una oportunidad desde una pestaña antigua lleva a la página de error. Un enlace antiguo de CV o memo de un padre lleva a `/app` sin mensaje.
 - **Lista de espera:** si falla la lectura del token, la página de confirmación dice «enlace no válido».
+- **Descarga de datos, caso raro:** si en una sección de más de 1.000 filas se borra una fila y se inserta otra mientras se lee, puede perderse una fila sin aviso. Leer cada página desde la última clave leída (keyset) lo quitaría.
 - **Shortlists:** no queda registrado quién retiró un acceso (no hay columna `revoked_by`). Añadirla es un cambio de esquema pequeño.
 - **Texto menor en /precios:** con el pago desactivado, el aviso dice «Envíanos la solicitud», pero a un visitante sin cuenta el botón le lleva al registro.
 - **e2e en móvil:** no se ejecutó en local, solo en CI.
