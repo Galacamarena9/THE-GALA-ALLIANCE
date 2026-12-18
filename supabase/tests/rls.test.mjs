@@ -2185,6 +2185,27 @@ try {
     eq((await as(u.coach2, `select count(*)::int n from org_shortlists where id = $1`, [sl7])).rows[0].n, 0);
     eq((await as(otherUni, `select count(*)::int n from org_shortlist_members where shortlist_id = $1`, [sl7])).rows[0].n, 0, 'otra universidad');
   });
+  await check('7B shortlists: quien gestiona siempre puede retirar un acceso, aunque lo diera otra persona o la persona cambie de rol', async () => {
+    const sees = async () => (await as(u.coach2, `select count(*)::int n from org_shortlists where id = $1`, [sl7])).rows[0].n;
+    const grant = () => as(u.coach, `update shortlist_access set revoked_at = null, granted_by = $3 where shortlist_id = $1 and user_id = $2`, [sl7, u.coach2, u.coach]);
+    const revoke = (who) => as(who, `update shortlist_access set revoked_at = now() where shortlist_id = $1 and user_id = $2`, [sl7, u.coach2]);
+    await grant();
+    eq(await sees(), 1, 'acceso devuelto');
+    eq((await revoke(u.uni)).rowCount, 1, 'la admin retira un acceso que dio el coach');
+    eq(await sees(), 0);
+    await grant();
+    const prev = (await db.query(`select member_role::text r from organization_members where organization_id = $1 and user_id = $2`, [uniId, u.coach2])).rows[0].r;
+    await db.query(`update organization_members set member_role = 'admissions' where organization_id = $1 and user_id = $2`, [uniId, u.coach2]);
+    try {
+      eq((await revoke(u.coach)).rowCount, 1, 'se retira aunque ya no tenga permiso de shortlists');
+      eq(await sees(), 0);
+      await expectError(grant, /not_an_authorized_member/);
+      await expectError(() => as(u.coach, `update shortlist_access set user_id = $3, revoked_at = now() where shortlist_id = $1 and user_id = $2`, [sl7, u.coach2, otherUni]), /not_an_authorized_member/);
+      eq((await revoke(u.adult)).rowCount, 0, 'quien no gestiona la lista no toca accesos');
+    } finally {
+      await db.query(`update organization_members set member_role = $3::text::org_member_role where organization_id = $1 and user_id = $2`, [uniId, u.coach2, prev]);
+    }
+  });
   await check('7B etiquetas, notas y asignaciones: internas, seguras y solo a miembros autorizados', async () => {
     const lab = (await as(u.coach, `insert into org_labels (organization_id, name, created_by) values ($1, 'Video pending', $2) returning id`, [uniId, u.coach])).rows[0].id;
     await as(u.coach, `insert into org_shortlist_member_labels (shortlist_id, athlete_id, label_id, added_by) values ($1, $2, $3, $4)`, [sl7, u.adult, lab, u.coach]);
