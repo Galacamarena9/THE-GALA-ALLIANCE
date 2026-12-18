@@ -6,7 +6,7 @@
  */
 export interface IcsDeadline { id: string; title: string; deadline: string; organization: string | null }
 
-export const icsEscape = (s: string) => s.replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+export const icsEscape = (s: string) => s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r\n|\r|\n/g, '\\n');
 
 const encoder = new TextEncoder();
 
@@ -30,7 +30,8 @@ const stamp = (now: Date) => now.toISOString().replace(/[-:]/g, '').replace(/\.\
 
 export function deadlinesCalendar(items: readonly IcsDeadline[], siteUrl: string, now: Date = new Date()): string {
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//The Gala Alliance//Plazos//ES', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:The Gala Alliance · Plazos'];
-  for (const o of items) {
+  // Solo plazos con fecha de día (una columna date también admite «infinity», que no es una fecha de calendario).
+  for (const o of items.filter((x) => /^\d{4}-\d{2}-\d{2}/.test(x.deadline))) {
     lines.push(
       'BEGIN:VEVENT',
       `UID:${o.id}@thegalaalliance`,

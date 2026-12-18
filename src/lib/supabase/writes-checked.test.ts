@@ -98,7 +98,8 @@ test('ninguna escritura del servidor descarta su error (usa must, bestEffort o {
   const offenders: string[] = [];
   for (const f of files(join(process.cwd(), 'src', 'app'))) {
     const src = readFileSync(f, 'utf8');
-    if (!/['"]use server['"]/.test(src) && !f.includes(`${join('src', 'app', 'api')}`)) continue;
+    // Todo lo que corre en el servidor: acciones, rutas y páginas (las de cliente no escriben con supabase del servidor).
+    if (/^['"]use client['"]/m.test(src)) continue;
     for (const line of uncheckedWrites(src)) offenders.push(`${f.slice(process.cwd().length + 1)}:${line}`);
   }
   // También el código de servidor de src/lib (correo de la lista de espera, sesión, Gala Match…).
@@ -132,7 +133,7 @@ test('saveGoals valida el presupuesto antes de escribir nada (no guarda a medias
 test('los avisos de las acciones no repiten el «✓» que ya pone ActionForm', () => {
   const offenders: string[] = [];
   for (const f of files(join(process.cwd(), 'src', 'app', 'actions'))) {
-    readFileSync(f, 'utf8').split('\n').forEach((l, i) => { if (/message:\s*[`'"]✓/.test(l)) offenders.push(`${f.slice(process.cwd().length + 1)}:${i + 1}`); });
+    readFileSync(f, 'utf8').split('\n').forEach((l, i) => { if (/[`'"]✓/.test(l)) offenders.push(`${f.slice(process.cwd().length + 1)}:${i + 1}`); });
   }
   assert.deepEqual(offenders, []);
 });

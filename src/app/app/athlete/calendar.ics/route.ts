@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { requestSiteUrl } from '@/lib/site-url';
 import { deadlinesCalendar, type IcsDeadline } from '@/lib/domain/ics';
+import { log } from '@/lib/observability/log';
 
 /** Exporta los plazos del atleta como calendario (.ics) para Google Calendar, Apple o Outlook. */
 export async function GET() {
@@ -15,7 +16,7 @@ export async function GET() {
     .neq('status', 'withdrawn');
   // Un fallo de lectura no puede entregar un calendario vacío como si no hubiera plazos.
   if (error) {
-    console.error(`[calendar.ics] applications: ${error.code ?? ''} ${error.message}`);
+    log('error', 'calendar_ics.read_failed', { code: error.code ?? 'unknown' });
     return new Response('No hemos podido preparar tu calendario. Inténtalo de nuevo en unos minutos.', { status: 500, headers: { 'Cache-Control': 'no-store' } });
   }
 

@@ -11,7 +11,7 @@ import { RecruitShell } from '@/components/recruit/RecruitShell';
 import { OrgNoteForm } from '@/components/recruit/RecruitForms';
 import { AssignSheet, PromoteSheet } from '@/components/recruit/ShortlistActions';
 import { shareShortlist, updateShortlistMember } from '@/app/actions/recruit';
-import { INTERNAL_STAGE_LABEL, type InternalStage } from '@/lib/domain/recruit';
+import { INTERNAL_STAGE_LABEL, canUseShortlists, type InternalStage } from '@/lib/domain/recruit';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getT())('Shortlist') };
@@ -133,7 +133,7 @@ export default async function ShortlistDetail({ params, searchParams }: { params
               <input type="hidden" name="list" value={id} />
               <label className="sr-only" htmlFor="sh-user">{tx('Persona')}</label>
               <select id="sh-user" name="user" required className="min-h-11 rounded-lg border border-line bg-ink/40 px-2 text-sm text-paper">
-                {members.filter((m) => m.id !== list.owner_id && !(access ?? []).some((a) => a.user_id === m.id)).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                {members.filter((m) => m.id !== list.owner_id && canUseShortlists(m.role) && !(access ?? []).some((a) => a.user_id === m.id)).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
               </select>
               <label className="sr-only" htmlFor="sh-role">{tx('Permiso')}</label>
               <select id="sh-role" name="role" className="min-h-11 rounded-lg border border-line bg-ink/40 px-2 text-sm text-paper"><option value="viewer">{tx('Solo lectura')}</option><option value="contributor">{tx('Colaborador')}</option><option value="editor">{tx('Editor')}</option></select>
