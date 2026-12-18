@@ -1,6 +1,6 @@
 # Revisión funcional y preparación para vender (diciembre de 2026)
 
-- **Fecha:** 13-12-2026. Segunda ronda, en la que se comprobó a mano todo lo que había quedado «sin verificar»: 15 a 18-12-2026.
+- **Fecha:** 13-12-2026. Segunda ronda, en la que se comprobó a mano casi todo lo que había quedado «sin verificar»: 15 a 18-12-2026.
 - **Quién:** sesión de QA de Claude Code, que trabajó con autonomía A3 y nunca en producción.
 - **Cómo:** pruebas automáticas en local y en CI, y lectura del código en `main`. Las cuentas de prueba fueron ficticias, con correos `@example.com`. No se tocó `thegalaalliance.com` ni se envió ningún correo.
 - **Regla:** nada se da por bueno sin evidencia. Cada corrección la revisó un agente independiente (distinto del que la escribió) y tuvo CI en verde (`app`, `rls`, `e2e`) antes de fusionarse. Excepción: la revisión de #164 y #165 se cortó y se repitió después de fusionarlas; sus hallazgos se corrigieron en #168. Esas revisiones quedaron en la sesión de QA, no como reviews de GitHub; su resumen está en la descripción de cada PR.
@@ -19,7 +19,7 @@
    - retirar el acceso a una shortlist (#171);
    - la descarga de los datos personales (#172).
 
-   Queda sin comprobar que lo guardado siga ahí al recargar la página, y hay un fallo menor sin corregir: si falla el primer mensaje de una agencia a un atleta, se pierde el texto. Los dos están en el apartado 9.
+   Queda sin comprobar que lo guardado siga ahí al recargar la página, y hay fallos menores sin corregir: en algunos formularios que redirigen (por ejemplo, el primer mensaje de una agencia a un atleta), si falla el guardado se pierde el texto escrito. Los dos están en el apartado 9.
 7. **Para vender falta sobre todo configuración tuya (L5), no código:** claves en Cloudflare, el dominio de correo en Resend, Stripe en modo prueba y las URL de Supabase. La lista completa está en el apartado 7.
 
 ## 1. Conexiones
@@ -57,7 +57,7 @@ En la tabla, «Bloqueado (Gala)» significa que falta una clave o una configurac
 | Doble «✓» en mensajes | **Real, corregido**, también en las pruebas de club («✓ ✓ Check-in») | #164 y #168 |
 | Retirar el acceso a una shortlist | **Real, venía de antes.** No se podía si la persona cambió a un rol sin shortlists (no veía la lista, pero el acceso volvía al recuperar el rol) ni si el acceso lo dio otra persona | #171, con migración y prueba de RLS |
 | Compartir shortlist con admissions, compliance, staff o viewer | **Real:** el selector los ofrecía y la base de datos los rechaza. Ahora no se ofrecen | #168 |
-| Los formularios que redirigen tras guardar pierden lo escrito si falla la redirección | **Real en un caso, sin corregir.** Si falla el primer mensaje de una agencia a un atleta (`openAgencyThread`), la página vuelve con el aviso de error y el cuadro de texto vacío. En los demás formularios, la redirección solo ocurre después de guardar bien | Apartado 9 |
+| Los formularios que redirigen tras guardar pierden lo escrito si falla la redirección | **Real, sin corregir, en al menos dos casos.** Si falla el primer mensaje de una agencia a un atleta (`openAgencyThread`) o la revisión de un tutor en Seguridad (`reviewGuardian`), la página vuelve con el aviso de error y sin el texto escrito. No se han revisado uno a uno los demás formularios que redirigen | Apartado 9 |
 | Sin pruebas de base de datos para la trayectoria, los logros ni el onboarding | **Sigue pendiente** | Apartado 9 |
 
 ## 3. Descargas y archivos
@@ -178,7 +178,7 @@ De los puntos «sin verificar» de la primera ronda (apartados 1 a 3), los compr
 
 - **Guardar, recargar y comprobar:** no hay prueba e2e que lo haga para el Passport, el onboarding o la agencia, ni pruebas de base de datos de la trayectoria y los logros.
 - **Cambios rechazados en silencio:** si la base de datos rechaza un cambio por permisos sin dar error (pasa con algunas reglas de RLS), la app no se entera y no avisa. Hoy no hay ningún caso conocido.
-- **Primer mensaje de una agencia a un atleta:** si falla al guardarse, se pierde el texto escrito (`openAgencyThread`, en `src/app/actions/connect.ts`). Es una corrección pequeña para una PR propia.
+- **Formularios que redirigen tras un error:** si falla el guardado, se pierde el texto escrito. Pasa al menos en el primer mensaje de una agencia a un atleta (`openAgencyThread`, en `src/app/actions/connect.ts`) y en el motivo de la revisión de un tutor (`reviewGuardian`, en `src/app/actions/guardian.ts`). Conviene revisar todos los formularios que redirigen y corregirlos en una PR propia.
 - **Pantallas de ejemplo y medianoche:** `src/lib/preview/fixtures.ts`, `pipeline.ts`, `command-center.ts`, `agent-home.ts` y `athlete-360.ts` fijan la hora al cargar. Una ejecución de e2e que cruza las 00:00 UTC puede fallar (phase9, athlete-360); se relanza. Arreglarlo bien es una PR propia.
 - **Pruebas de RLS inestables:** «SA-3 ingresos» y P11B (elige filas con `limit 1` sin orden) han fallado alguna vez y pasado al repetir. Conviene darles un orden fijo en una PR propia.
 - **Página de error solo en castellano** (`src/app/error.tsx`). Se ve también desde las páginas bilingües de la lista de espera.
