@@ -92,9 +92,9 @@ En la tabla, «Bloqueado (Gala)» significa que falta una clave o una configurac
 | [#165](https://github.com/Galacamarena9/THE-GALA-ALLIANCE/pull/165) | Calendario `.ics` conforme; CV y memo sin confundir de hijo | Fusionada. Igual que #164: hallazgos corregidos en #168 |
 | [#167](https://github.com/Galacamarena9/THE-GALA-ALLIANCE/pull/167) | Servicios sin configurar: fallan a la vista, sin gastar cuota ni usar una sal pública | Fusionada |
 | [#168](https://github.com/Galacamarena9/THE-GALA-ALLIANCE/pull/168) | Lo que encontró la revisión de #164 y #165: «;» sin escapar en el calendario (regresión de #165), doble ✓ y compartir shortlist | Fusionada |
-| [#170](https://github.com/Galacamarena9/THE-GALA-ALLIANCE/pull/170) | El chip de una sección vacía de «Lo que toca hoy» no enlaza a la nada | **Abierta** |
-| [#171](https://github.com/Galacamarena9/THE-GALA-ALLIANCE/pull/171) | Quien gestiona una shortlist siempre puede retirar un acceso. Incluye una migración de **staging** | **Abierta** |
-| [#172](https://github.com/Galacamarena9/THE-GALA-ALLIANCE/pull/172) | Descarga de mis datos completa. Incluye una migración de **staging** | **Abierta** |
+| [#170](https://github.com/Galacamarena9/THE-GALA-ALLIANCE/pull/170) | El chip de una sección vacía de «Lo que toca hoy» no enlaza a la nada | Fusionada |
+| [#171](https://github.com/Galacamarena9/THE-GALA-ALLIANCE/pull/171) | Quien gestiona una shortlist siempre puede retirar un acceso. Revocar solo cambia la fecha de retirada, y borrar la cuenta de quien dio un acceso no choca con el trigger (dos rondas de revisión). Incluye una migración de **staging** | **Abierta** |
+| [#172](https://github.com/Galacamarena9/THE-GALA-ALLIANCE/pull/172) | Descarga de mis datos completa: secciones largas leídas por páginas con la clave de cada tabla (29 no tienen `id`), sin filas repetidas si la tabla cambia al leer y con un tope de memoria para el Worker. Incluye una migración de **staging** | **Abierta** |
 
 El check «Workers Builds» de Cloudflare falla en todas las ramas que no son `main`, como está previsto, y no bloquea.
 
@@ -177,6 +177,7 @@ Los puntos «sin verificar» de la primera ronda (apartados 1 a 3) están compro
 - **Guardar, recargar y comprobar:** no hay prueba e2e que lo haga para el Passport, el onboarding o la agencia, ni pruebas de base de datos de la trayectoria y los logros.
 - **Un update que la RLS bloquea no da error,** así que `must()` no lo ve. Hoy no hay ningún caso conocido.
 - **Pantallas de ejemplo y medianoche:** `src/lib/preview/fixtures.ts`, `pipeline.ts`, `command-center.ts`, `agent-home.ts` y `athlete-360.ts` fijan la hora al cargar. Una ejecución de e2e que cruza las 00:00 UTC puede fallar (phase9, athlete-360); se relanza. Arreglarlo bien es una PR propia.
+- **Pruebas de RLS inestables:** «SA-3 ingresos» y P11B (elige filas con `limit 1` sin orden) han fallado alguna vez y pasado al repetir. Conviene darles un orden fijo en una PR propia.
 - **Página de error solo en castellano** (`src/app/error.tsx`). Se ve también desde las páginas bilingües de la lista de espera.
 - **Enlaces antiguos:** cerrar una oportunidad desde una pestaña antigua lleva a la página de error. Un enlace antiguo de CV o memo de un padre lleva a `/app` sin mensaje.
 - **Lista de espera:** si falla la lectura del token, la página de confirmación dice «enlace no válido».
