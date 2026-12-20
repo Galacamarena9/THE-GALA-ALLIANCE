@@ -18,16 +18,16 @@ export async function generateMetadata(): Promise<Metadata> {
  */
 const COMMITMENTS: { Icon: typeof Lock; title: string; how: string }[] = [
   { Icon: Lock, title: 'Menores privados por defecto', how: 'Nunca visibles para visitantes anónimos, marcas ni agentes. Lo garantiza la base de datos, no solo la interfaz.' },
-  { Icon: Users, title: 'La familia en el circuito', how: 'Con menores, solo contactan organizaciones verificadas, con aprobación de la familia, que puede leer el hilo. Sin emails ni teléfonos en los mensajes.' },
+  { Icon: Users, title: 'La familia en el circuito', how: 'Con menores, la familia aprueba cada contacto y puede leer el hilo. Universidades y clubes, además, tienen que estar revisados por una persona. Sin emails ni teléfonos en los mensajes.' },
   { Icon: Ban, title: 'Las marcas no acceden a menores', how: 'Las campañas solo se muestran a atletas mayores de edad y nunca son públicas.' },
-  { Icon: BadgeCheck, title: 'Organizaciones verificadas', how: 'Universidades, clubes, agencias y marcas se verifican con su dominio oficial antes de publicar o contactar.' },
+  { Icon: BadgeCheck, title: 'Organizaciones verificadas', how: 'Universidades, clubes, agencias y marcas se verifican antes de publicar o contactar: por el dominio oficial de su correo o revisando su documentación. Universidades y clubes solo ven perfiles de menores si una persona ha revisado su organización.' },
   { Icon: ShieldCheck, title: 'Sello de confianza en cada oportunidad', how: 'Cinco niveles y un detector de señales de alarma: pagos por adelantado, becas «garantizadas», prisas o cifras sin fuente.' },
-  { Icon: FileCheck2, title: 'Origen visible de cada dato', how: 'Cada dato del Passport indica si es declarado, documentado o confirmado por el club. Verificado no significa mejor: significa comprobado.' },
+  { Icon: FileCheck2, title: 'Origen visible de los datos clave', how: 'Las estadísticas, los logros y las notas indican si son declarados, documentados o confirmados por el club. Verificado no significa mejor: significa comprobado.' },
   { Icon: Scale, title: 'Matching explicado, no por popularidad', how: 'Cada encaje dice qué criterios cumples, cuáles no y qué datos faltan. Es compatibilidad, nunca probabilidad de beca.' },
   { Icon: Sparkles, title: 'Nadie paga por salir primero', how: 'Ningún plan compra posición ni «destacados». La visibilidad deportiva básica es gratis para siempre.' },
-  { Icon: Gavel, title: 'Normas NCAA integradas', how: 'Una universidad D-I o D-II no puede escribirte antes de la fecha de contacto que marca tu promoción y tu deporte.' },
+  { Icon: Gavel, title: 'Normas NCAA integradas', how: 'En la plataforma, una universidad NCAA D-I o D-II no puede iniciar el contacto antes de la fecha que marcan tu promoción y tu deporte. Usamos la fecha de la NCAA o una más tardía, nunca una anterior.' },
   { Icon: UserCheck, title: 'Ningún agente sin tu permiso', how: 'Un agente solo representa a un atleta que lo ha aceptado, y el atleta puede retirarlo.' },
-  { Icon: Eye, title: 'Denuncia y bloqueo efectivos', how: 'Puedes bloquear a cualquier usuario y denunciar perfiles u oportunidades; un equipo revisa cada denuncia.' },
+  { Icon: Eye, title: 'Denuncia y bloqueo efectivos', how: 'Puedes bloquear a cualquier usuario y denunciar perfiles u oportunidades; revisamos cada denuncia a mano.' },
   { Icon: Download, title: 'Tus datos, tus reglas', how: 'Visibilidad por bloque, descarga de tus datos y baja de la cuenta en autoservicio, con borrado programado.' },
 ];
 
@@ -57,7 +57,7 @@ export default async function SecurityPage() {
         <section aria-labelledby="compromisos-title" className="px-6 py-20">
           <div className="mx-auto max-w-6xl">
             <h2 id="compromisos-title" className="font-display text-4xl font-bold uppercase leading-none text-paper md:text-5xl">{tx('Lo que hacemos')}</h2>
-            <p className="mt-3 max-w-2xl text-muted">{tx('Cada compromiso está aplicado en la plataforma hoy. Si algo todavía no lo está, no aparece en esta lista.')}</p>
+            <p className="mt-3 max-w-2xl text-muted">{tx('Cada compromiso de esta lista funciona hoy en la plataforma; si algo todavía no funciona, no aparece aquí. Los textos legales siguen en borrador: lo explicamos más abajo.')}</p>
             <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {COMMITMENTS.map(({ Icon, title, how }) => (
                 <li key={title} className="rounded-[var(--radius-card)] border border-line bg-surface p-6">
