@@ -3,9 +3,9 @@ import type { Division } from '../types.ts';
 /**
  * Reglas NCAA que la plataforma aplica por diseño (espejo de public.ncaa_contact_opens_on).
  * D-I: primer contacto de reclutamiento el 15 de junio al acabar el 2.º curso de secundaria
- * (béisbol 1 de agosto, lacrosse 1 de septiembre). D-II: 15 de junio. D-III, NAIA y NJCAA: sin límite electrónico.
- * Sóftbol D-I: 13:00 hora central del 1 de septiembre de 11.º grado (NCAA, propuesta 2026-16, Bylaws 13.4.1.3 y
- * 13.1.3.1.3). Comparamos fechas, no horas: abrimos el 2 de septiembre para no adelantarnos nunca.
+ * (béisbol 1 de agosto; sóftbol 13:00 hora central del 1 de septiembre de 11.º grado, NCAA propuesta 2026-16,
+ * Bylaws 13.4.1.3 y 13.1.3.1.3, que abrimos el día 2 porque comparamos fechas UTC; lacrosse 1 de septiembre).
+ * D-II: 15 de junio. D-III, NAIA y NJCAA: sin límite electrónico.
  */
 export function ncaaContactOpensOn(gradYear: number | null, division: Division | null, sport: string | null): string | null {
   if (!gradYear || !division) return null;
