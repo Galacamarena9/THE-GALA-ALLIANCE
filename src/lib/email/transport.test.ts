@@ -69,3 +69,31 @@ test('plantillas · verificación: mismo texto, enlace escapado en el href y ent
   assert.ok(c.text.includes('caduca en 30 minutos'));
   assert.ok(!verificationEmail({ link: 'https://x/"><script>alert(1)</script>' }).html.includes('<script>'));
 });
+
+test('transporte · EMAIL_TRANSPORT en blanco o con espacios cuenta como no definida; no distingue mayúsculas', () => {
+  assert.equal(pickTransport({ EMAIL_TRANSPORT: '', NODE_ENV: 'production' }).name, 'resend');
+  assert.equal(pickTransport({ EMAIL_TRANSPORT: '   ', RESEND_API_KEY: 're_x' }).name, 'fake');
+  assert.equal(pickTransport({ EMAIL_TRANSPORT: ' FAKE ', NODE_ENV: 'production' }).name, 'fake');
+  assert.equal(pickTransport({ EMAIL_TRANSPORT: 'Resend' }).name, 'resend');
+});
+
+test('transporte · un valor no válido no rompe el envío: devuelve failed sin llamar a Resend', async () => {
+  assert.equal(await quiet(() => sendEmail(MSG, { EMAIL_TRANSPORT: 'smtp', NODE_ENV: 'production' }, never)), 'failed');
+});
+
+test('transporte · el falso no usa la red ni deja en el log destinatario, asunto o contenido', async () => {
+  const lines: string[] = [];
+  const keep = { log: console.log, info: console.info, warn: console.warn, error: console.error };
+  console.log = console.info = console.warn = console.error = (...a: unknown[]) => { lines.push(a.map(String).join(' ')); };
+  try {
+    const m = { ...MSG, subject: 'Asunto-privado-123', text: 'Texto-privado-456', html: '<p>Html-privado-789</p>' };
+    assert.equal(await pickTransport({ RESEND_API_KEY: 're_x' }, never).send(m), 'sent');
+  } finally {
+    Object.assign(console, keep);
+  }
+  const all = lines.join('\n');
+  assert.ok(all.includes('email.simulated'), 'deja constancia de la simulación');
+  for (const secret of ['persona@ejemplo.com', 'Asunto-privado-123', 'Texto-privado-456', 'Html-privado-789']) {
+    assert.ok(!all.includes(secret), `el log no debe incluir ${secret}`);
+  }
+});

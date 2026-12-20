@@ -42,13 +42,22 @@ export function fakeTransport(): EmailTransport & { readonly outbox: EmailMessag
 }
 
 export function pickTransport(env: Env = process.env, fetchImpl: typeof fetch = fetch): EmailTransport {
-  const explicit = env.EMAIL_TRANSPORT;
+  // Case and surrounding spaces don't matter; a blank value counts as unset.
+  const explicit = env.EMAIL_TRANSPORT?.trim().toLowerCase() || undefined;
   const name = explicit ?? (env.NODE_ENV === 'production' ? 'resend' : env.RESEND_API_KEY ? 'fake' : 'resend');
   if (name === 'resend') return resendTransport(env, fetchImpl);
   if (name === 'fake') return fakeTransport();
   throw new Error(`EMAIL_TRANSPORT is not valid: "${name}" (use resend or fake)`);
 }
 
-export function sendEmail(m: EmailMessage, env: Env = process.env, fetchImpl: typeof fetch = fetch): Promise<SendResult> {
-  return pickTransport(env, fetchImpl).send(m);
+export async function sendEmail(m: EmailMessage, env: Env = process.env, fetchImpl: typeof fetch = fetch): Promise<SendResult> {
+  let transport: EmailTransport;
+  try {
+    transport = pickTransport(env, fetchImpl);
+  } catch (e) {
+    // A bad EMAIL_TRANSPORT must not break the flow that sends (signup, waitlist, outreach): it fails like a provider error.
+    log('error', 'email.config_invalid', { feature: m.tag, reason: (e as Error).message });
+    return 'failed';
+  }
+  return transport.send(m);
 }
