@@ -171,7 +171,7 @@ export const EN: Record<string, string> = {
   "Matrícula y tasas obligatorias": "Tuition and mandatory fees",
   "Más de 50": "More than 50",
   "Más en la guía": "More in the guide",
-  "NCAA Division I: primer contacto de reclutamiento a partir del 15 de junio al acabar el 2.º curso de secundaria (en béisbol, el 1 de agosto; en lacrosse, el 1 de septiembre).": "NCAA Division I: first recruiting contact from June 15 after the sophomore year of high school (baseball, August 1; lacrosse, September 1).",
+  "NCAA Division I: primer contacto de reclutamiento a partir del 15 de junio al acabar el 2.º curso de secundaria (en béisbol, el 1 de agosto; en sóftbol, el 1 de septiembre al empezar el 3.º curso; en lacrosse, el 1 de septiembre).": "NCAA Division I: first recruiting contact from June 15 after the sophomore year of high school (baseball, August 1; softball, September 1 at the start of junior year; lacrosse, September 1).",
   "NCAA Division II: a partir del 15 de junio al acabar el 2.º curso de secundaria.": "NCAA Division II: from June 15 after the sophomore year of high school.",
   "NCAA Division III, NAIA y NJCAA: la plataforma no aplica límite al contacto electrónico.": "NCAA Division III, NAIA and NJCAA: the platform applies no limit to electronic contact.",
   "NCAA Eligibility Center (registro)": "NCAA Eligibility Center (registration)",
