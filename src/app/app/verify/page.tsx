@@ -21,7 +21,7 @@ export default async function VerifyPage() {
   const session = await requireSession();
   const supabase = await createClient();
   const [{ data: members }, { data: requests }, { data: emails }] = await Promise.all([
-    supabase.from('organization_members').select('organization_id, member_role, organizations(name, verification_status, verified_by)').eq('user_id', session.userId),
+    supabase.from('organization_members').select('organization_id, member_role, organizations(name, type, verification_status, verified_by)').eq('user_id', session.userId),
     supabase.from('verification_requests').select('id, organization_id, verification_type, status, decision_reason, created_at, organizations(name), org_programs(name)').eq('subject_user', session.userId).order('created_at', { ascending: false }).limit(20),
     supabase.from('email_verifications').select('id, email, result, verified_at, created_at').eq('user_id', session.userId).order('created_at', { ascending: false }).limit(5),
   ]);
@@ -40,8 +40,8 @@ export default async function VerifyPage() {
   const full = summaries.find(([, s]) => accessLevel(s).key === 'full');
   // Verificada solo por el dominio del correo: los menores esperan a la revisión de una persona (BD: is_reviewed_recruiter).
   const domainOnly = new Set((members ?? []).filter((m) => {
-    const o = m.organizations as unknown as { verification_status: string; verified_by: string | null } | null;
-    return o?.verification_status === 'verified' && !o.verified_by;
+    const o = m.organizations as unknown as { type: string; verification_status: string; verified_by: string | null } | null;
+    return !!o && ['university', 'college', 'club', 'academy'].includes(o.type) && o.verification_status === 'verified' && !o.verified_by;
   }).map((m) => m.organization_id as string));
 
   return (

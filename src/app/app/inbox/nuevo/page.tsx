@@ -30,7 +30,6 @@ export default async function NewAgencyThreadPage({ searchParams }: { searchPara
     abierta: tx('Ya hay una conversación abierta con este atleta: vuelve a la bandeja.'),
     verified_organization_required: tx('Tu agencia debe estar verificada para escribir a atletas.'),
     guardian_required: tx('Este atleta es menor y aún no tiene a su familia vinculada: no es posible escribirle todavía.'),
-    reviewed_organization_required: tx('Para escribir a menores revisamos tu agencia a mano: escríbenos a contact@thegalaalliance.com y lo hacemos.'),
     rate_limited: tx('Has alcanzado el límite diario. Inténtalo mañana.'),
     contact_data_not_allowed_with_minors: tx('Con menores no se pueden compartir emails, teléfonos ni redes sociales. Todo queda dentro de la plataforma.'),
     error: tx('No se ha podido abrir la conversación. Inténtalo de nuevo.'),

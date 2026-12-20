@@ -824,6 +824,15 @@ try {
       values ($1, $2, $3, 'Hola, nos interesa tu perfil para la temporada.') returning status`, [club, owner, u.minor])).rows[0].status;
     eq(req, 'pending_guardian', 'el contacto pasa por la familia:');
     await expectError(() => as(u.admin, `select admin_confirm_org_review($1)`, [club]), /not_pending_review/);
+    // Las agencias no cambian: con menores dependen de la representación aprobada por la familia, no de esta regla.
+    const agOwner = randomUUID();
+    await db.query(`insert into auth.users (id, email, raw_user_meta_data, email_confirmed_at) values ($1, 'agente@agenciadominio.es', '{}', now())`, [agOwner]);
+    await as(agOwner, `insert into user_roles (user_id, role) values ($1, 'agent')`, [agOwner]);
+    await as(agOwner, `insert into private_profile_data (user_id, date_of_birth) values ($1, $2)`, [agOwner, yearsAgo(40)]);
+    const ag = (await as(agOwner, `insert into organizations (name, type, created_by, website, verification_status) values ('Agencia Dominio', 'agency', $1, 'https://agenciadominio.es', 'submitted') returning id`, [agOwner])).rows[0].id;
+    eq((await st(ag)).v, 'verified', 'agencia por dominio:');
+    const agErr = await as(agOwner, `insert into contact_requests (organization_id, requested_by, athlete_id, message) values ($1, $2, $3, 'Hola, nos interesa tu perfil para la temporada.')`, [ag, agOwner, u.minor]).then(() => '', (e) => e.message);
+    if (agErr.includes('reviewed_organization_required')) throw new Error('la regla de menores no debe aplicarse a agencias');
   });
   await check('una oportunidad limpia de una organización verificada se publica sola; con alarmas espera', async () => {
     const clean = (await as(u.uni, `insert into opportunities (organization_id, created_by, type, title, description, sport_id, status)

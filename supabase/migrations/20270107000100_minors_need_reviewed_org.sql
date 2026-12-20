@@ -8,10 +8,12 @@
 -- en la lista de 21 proveedores (faltaban casi todos los europeos: web.de, libero.it, orange.fr…).
 --
 -- Ahora:
---   1. «Revisada por una persona» = verificada y con verified_by. El guardián guard_org_verification solo lo rellena
---      cuando verifica un admin; la verificación automática lo deja vacío y nadie más puede escribirlo.
---   2. Ver el perfil de un menor (can_view_athlete) y pedirle contacto (contact_requests) exige una organización
---      revisada. Para adultos no cambia nada: la verificación automática sigue valiendo.
+--   1. «Revisada por una persona» = verificada y con verified_by. Todo paso a 'verified' lo sobrescribe
+--      (guard_org_verification): la verificación automática lo deja vacío y la de un admin pone su id. Un no-admin no
+--      puede cambiarlo después (el guardián lo restaura) ni llegar a 'verified' con un valor propio.
+--   2. Ver el perfil de un menor (can_view_athlete) y pedirle contacto (contact_requests) exige, a universidades,
+--      colleges, clubes y academias, una organización revisada. Las agencias no cambian: solo escriben a menores que
+--      representan con aprobación de la familia (guard_agency_contact_authority). Para adultos no cambia nada.
 --   3. admin_confirm_org_review(): el admin confirma a mano una organización que se verificó sola.
 --   4. La lista de correos gratuitos añade los proveedores europeos más comunes. Es una mitigación: el control que
 --      protege a los menores es el punto 2, no la lista.
@@ -94,13 +96,16 @@ grant execute on function public.can_view_athlete(uuid, text) to authenticated;
 
 -- 2b. Pedir contacto a un menor exige organización revisada -----------------------------------------------------
 -- Disparador aparte, después de guard_contact_request (orden alfabético): una organización sin verificar sigue
--- recibiendo 'verified_organization_required'; solo la verificada por dominio recibe este error.
+-- recibiendo 'verified_organization_required'; solo la verificada por dominio recibe este error. Solo para los tipos
+-- que descubren talento (los mismos que is_reviewed_recruiter): las agencias ya dependen de la representación.
 create or replace function public.guard_contact_request_reviewed_org()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
   if public.is_minor(new.athlete_id) and not exists (
        select 1 from public.organizations o
-        where o.id = new.organization_id and o.verification_status = 'verified' and o.verified_by is not null) then
+        where o.id = new.organization_id
+          and (o.type not in ('university', 'college', 'club', 'academy')
+               or (o.verification_status = 'verified' and o.verified_by is not null))) then
     raise exception 'reviewed_organization_required' using errcode = 'P0001';
   end if;
   return new;

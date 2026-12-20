@@ -2726,7 +2726,6 @@ export const EN: Record<string, string> = {
   // — Menores: organización revisada por una persona (dic-2026) —
   "Tu organización se verificó por el dominio de tu correo. Para ver y contactar a menores la revisamos a mano: escríbenos a contact@thegalaalliance.com.": "Your organization was verified through your email domain. To see and contact minors, we review it by hand: email us at contact@thegalaalliance.com.",
   "Para ver y contactar a menores revisamos tu organización a mano: escríbenos a contact@thegalaalliance.com y lo hacemos.": "To see and contact minors, we review your organization by hand: email us at contact@thegalaalliance.com and we'll do it.",
-  "Para escribir a menores revisamos tu agencia a mano: escríbenos a contact@thegalaalliance.com y lo hacemos.": "To write to minors, we review your agency by hand: email us at contact@thegalaalliance.com and we'll do it.",
   // — Portada «Campaña» (rediseño dic-2026) —
   "Este enlace no funciona": "This link does not work",
   "Ir a la portada": "Go to the home page",
