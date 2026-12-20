@@ -70,7 +70,7 @@ export const VERTICALS: {
     name: 'Eventos',
     tag: 'Showcase Day',
     status: 'pilot',
-    text: 'Camps y showcases, y una jornada mensual en directo ante universidades y clubes verificados.',
+    text: 'Camps y showcases, y jornadas en directo ante universidades y clubes verificados.',
     items: ['Showcase Day', 'Camps', 'Showcases'],
     href: '/oportunidades?v=events',
   },

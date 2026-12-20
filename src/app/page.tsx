@@ -22,7 +22,7 @@ import { MotionToggle } from '@/components/MotionToggle';
 
 const ATHLETE_POINTS = [
   { title: 'Te ven quienes deciden', text: 'Universidades de EE. UU., clubes y agencias verificadas. Tú decides qué se ve de tu perfil y nadie puede pagar para salir por delante de ti.' },
-  { title: 'Solo te escriben organizaciones verificadas', text: 'Comprobamos su dominio oficial o su documentación antes de que puedan escribirte. Si eres menor, tu familia aprueba cada contacto.' },
+  { title: 'Solo te escriben organizaciones verificadas', text: 'Comprobamos su dominio oficial o su documentación antes de que puedan escribirte. Si eres menor, tu familia aprueba cada conversación antes de que empiece.' },
   { title: 'Tus datos, bajo tu control', text: 'Permisos con fecha de caducidad. Descarga y borrado cuando quieras.' },
   { title: 'Toda la información, a mano', text: 'El coste real de cada opción, la guía del proceso paso a paso y un test para ver qué te encaja.' },
 ];
