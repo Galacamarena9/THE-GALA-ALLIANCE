@@ -33,6 +33,7 @@ function friendly(msg: string) {
   if (msg.includes('last_admin')) return 'La organización necesita al menos un administrador.';
   if (msg.includes('rate_limited')) return 'Has alcanzado el límite diario de solicitudes.';
   if (msg.includes('ncaa_contact_window_closed')) return NCAA_CLOSED;
+  if (msg.includes('reviewed_organization_required')) return 'Para ver y contactar a menores revisamos tu organización a mano: escríbenos a contact@thegalaalliance.com y lo hacemos.';
   return 'No se ha podido completar. Inténtalo de nuevo.';
 }
 function refresh(...paths: string[]) { for (const p of ['/app/recruit', ...paths]) revalidatePath(p); }

@@ -834,6 +834,32 @@ try {
     const agErr = await as(agOwner, `insert into contact_requests (organization_id, requested_by, athlete_id, message) values ($1, $2, $3, 'Hola, nos interesa tu perfil para la temporada.')`, [ag, agOwner, u.minor]).then(() => '', (e) => e.message);
     if (agErr.includes('reviewed_organization_required')) throw new Error('la regla de menores no debe aplicarse a agencias');
   });
+  await check('ORG-REV-2 · estar en una organización revisada no permite actuar con menores en nombre de otra solo verificada por dominio', async () => {
+    const dual = randomUUID();
+    await db.query(`insert into auth.users (id, email, raw_user_meta_data, email_confirmed_at) values ($1, 'scout@dualclub.es', '{}', now())`, [dual]);
+    await as(dual, `insert into user_roles (user_id, role) values ($1, 'coach')`, [dual]);
+    await as(dual, `insert into private_profile_data (user_id, date_of_birth) values ($1, $2)`, [dual, yearsAgo(33)]);
+    const B = (await as(dual, `insert into organizations (name, type, created_by, website, verification_status) values ('Dual Club', 'club', $1, 'https://dualclub.es', 'submitted') returning id`, [dual])).rows[0].id;
+    eq((await db.query(`select verification_status::text v, verified_by from organizations where id = $1`, [B])).rows[0].verified_by, null, 'B solo por dominio:');
+    // Además es analista de una universidad revisada por el admin: como persona, ve al menor.
+    await db.query(`insert into organization_members (organization_id, user_id, member_role) values ($1, $2, 'analyst')`, [uniId, dual]);
+    eq((await as(dual, `select public.is_reviewed_recruiter() v`)).rows[0].v, true, 'revisado vía la universidad:');
+    eq(await countVisible(dual, u.minor), 1, 've al menor como persona:');
+    // Pero en nombre de B, no.
+    eq((await as(dual, `select public.can_discover_athlete($1, $2) v`, [B, u.minor])).rows[0].v, false, 'descubrir como B:');
+    const list = (await as(dual, `insert into org_shortlists (organization_id, name, visibility, owner_id) values ($1, 'Lista B', 'team', $2) returning id`, [B, dual])).rows[0].id;
+    await expectError(() => as(dual, `insert into org_shortlist_members (shortlist_id, organization_id, athlete_id) values ($1, $2, $3)`, [list, B, u.minor]), /reviewed_organization_required/);
+    await expectError(() => as(dual, `insert into info_requests (organization_id, athlete_id, requested_by, kind, message)
+      values ($1, $2, $3, 'transcript', 'Queremos tu expediente académico, por favor.')`, [B, u.minor, dual]), /reviewed_organization_required/);
+    await expectError(() => as(dual, `insert into contact_requests (organization_id, requested_by, athlete_id, message)
+      values ($1, $2, $3, 'Hola, nos interesa tu perfil para la temporada.')`, [B, dual, u.minor]), /reviewed_organization_required/);
+    // En nombre de la universidad revisada, sí.
+    const listU = (await as(dual, `insert into org_shortlists (organization_id, name, visibility, owner_id) values ($1, 'Lista U', 'private', $2) returning id`, [uniId, dual])).rows[0].id;
+    await as(dual, `insert into org_shortlist_members (shortlist_id, organization_id, athlete_id) values ($1, $2, $3)`, [listU, uniId, u.minor]);
+    // Limpieza: otras pruebas toman filas de listas al azar y no deben encontrar estas.
+    await db.query(`delete from org_shortlist_members where shortlist_id = any($1)`, [[list, listU]]);
+    await db.query(`delete from org_shortlists where id = any($1)`, [[list, listU]]);
+  });
   await check('una oportunidad limpia de una organización verificada se publica sola; con alarmas espera', async () => {
     const clean = (await as(u.uni, `insert into opportunities (organization_id, created_by, type, title, description, sport_id, status)
       values ($1, $2, 'athletic_scholarship', 'Beca baloncesto 2028', 'Beca parcial para base internacional con buen expediente.', 'basketball', 'pending_review') returning status`, [uniId, u.uni])).rows[0].status;
