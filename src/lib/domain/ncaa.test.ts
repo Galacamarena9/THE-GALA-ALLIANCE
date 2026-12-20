@@ -6,6 +6,9 @@ test('misma fecha que la base de datos: 15 de junio tras el 2.º curso', () => {
   assert.equal(ncaaContactOpensOn(2030, 'ncaa_d1', 'basketball'), '2028-06-15');
   assert.equal(ncaaContactOpensOn(2030, 'ncaa_d2', 'soccer'), '2028-06-15');
   assert.equal(ncaaContactOpensOn(2030, 'ncaa_d1', 'baseball'), '2028-08-01');
+  // Sóftbol D-I: 13:00 (hora central) del 1 de septiembre de 11.º grado; abrimos el día 2 para no adelantarnos.
+  assert.equal(ncaaContactOpensOn(2030, 'ncaa_d1', 'softball'), '2028-09-02');
+  assert.equal(ncaaContactOpensOn(2030, 'ncaa_d2', 'softball'), '2028-06-15');
   assert.equal(ncaaContactOpensOn(2030, 'ncaa_d1', 'lacrosse'), '2028-09-01');
   assert.equal(ncaaContactOpensOn(2030, 'ncaa_d3', 'basketball'), null);
   assert.equal(ncaaContactOpensOn(null, 'ncaa_d1', 'basketball'), null);
