@@ -2723,6 +2723,9 @@ export const EN: Record<string, string> = {
   "Busca atletas y añade a una shortlist a quienes quieras seguir.": "Search for athletes and add the ones you want to follow to a shortlist.",
   "Publica tu primera oportunidad": "Publish your first opportunity",
   "Beca, plaza o trial: los atletas que encajan se presentan.": "Scholarship, roster spot or trial: athletes who fit apply.",
+  // — Menores: organización revisada por una persona (dic-2026) —
+  "Tu organización se verificó por el dominio de tu correo. Para ver y contactar a menores la revisamos a mano: escríbenos a contact@thegalaalliance.com.": "Your organization was verified through your email domain. To see and contact minors, we review it by hand: email us at contact@thegalaalliance.com.",
+  "Para ver y contactar a menores revisamos tu organización a mano: escríbenos a contact@thegalaalliance.com y lo hacemos.": "To see and contact minors, we review your organization by hand: email us at contact@thegalaalliance.com and we'll do it.",
   // — Portada «Campaña» (rediseño dic-2026) —
   "Este enlace no funciona": "This link does not work",
   "Ir a la portada": "Go to the home page",
