@@ -21,7 +21,7 @@ export default async function VerifyPage() {
   const session = await requireSession();
   const supabase = await createClient();
   const [{ data: members }, { data: requests }, { data: emails }] = await Promise.all([
-    supabase.from('organization_members').select('organization_id, member_role, organizations(name, verification_status)').eq('user_id', session.userId),
+    supabase.from('organization_members').select('organization_id, member_role, organizations(name, verification_status, verified_by)').eq('user_id', session.userId),
     supabase.from('verification_requests').select('id, organization_id, verification_type, status, decision_reason, created_at, organizations(name), org_programs(name)').eq('subject_user', session.userId).order('created_at', { ascending: false }).limit(20),
     supabase.from('email_verifications').select('id, email, result, verified_at, created_at').eq('user_id', session.userId).order('created_at', { ascending: false }).limit(5),
   ]);
@@ -38,6 +38,11 @@ export default async function VerifyPage() {
     : { data: null };
   const agencyId = isAgent ? ((members ?? []).find((m) => m.organization_id)?.organization_id as string | undefined) ?? null : null;
   const full = summaries.find(([, s]) => accessLevel(s).key === 'full');
+  // Verificada solo por el dominio del correo: los menores esperan a la revisión de una persona (BD: is_reviewed_recruiter).
+  const domainOnly = new Set((members ?? []).filter((m) => {
+    const o = m.organizations as unknown as { verification_status: string; verified_by: string | null } | null;
+    return o?.verification_status === 'verified' && !o.verified_by;
+  }).map((m) => m.organization_id as string));
 
   return (
     <div className="mx-auto max-w-lg">
@@ -71,6 +76,7 @@ export default async function VerifyPage() {
                 <p className="text-xs text-faint">Acceso actual</p>
                 <p className="font-semibold text-paper">{access.label}</p>
                 <p className="mt-1 text-xs text-muted">{access.detail}</p>
+                {domainOnly.has(orgId) && <p className="mt-2 text-xs text-warn">Tu organización se verificó por el dominio de tu correo. Para ver y contactar a menores la revisamos a mano: escríbenos a contact@thegalaalliance.com.</p>}
               </div>
             </Card>
           );

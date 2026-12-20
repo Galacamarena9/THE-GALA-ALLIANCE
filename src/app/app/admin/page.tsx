@@ -13,7 +13,7 @@ import { ScorecardImportForm } from '@/components/forms';
 import { ScorecardBulkImport } from '@/components/ScorecardBulkImport';
 import { reviewClaim } from '@/app/actions/universities';
 import { expireOpportunitiesNow } from '@/app/actions/admin';
-import { resolveDataRequest, reviewCampaign, reviewOpportunity, reviewOrganization, verifyAthleteLink } from '@/app/actions/admin';
+import { confirmOrgReview, resolveDataRequest, reviewCampaign, reviewOpportunity, reviewOrganization, verifyAthleteLink } from '@/app/actions/admin';
 
 export const metadata: Metadata = { title: 'Revisión' };
 
@@ -27,7 +27,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   if (!session.roles.includes('admin')) redirect('/app');
   const supabase = await createClient();
 
-  const [orgs, opps, camps, dsr, links, insts, claims, quality, ai] = await Promise.all([
+  const [orgs, opps, camps, dsr, links, insts, claims, quality, ai, domainOnly] = await Promise.all([
     supabase.from('organizations').select('id, name, type, website, requester_email_domain, created_at').eq('verification_status', 'submitted').order('created_at'),
     supabase.from('opportunities').select('id, title, annual_cost_usd, aid_amount_usd, organizations(name, verification_status)').eq('status', 'pending_review').order('created_at'),
     supabase.from('brand_campaigns').select('id, title, compensation_kind, compensation_usd, organizations(name, verification_status)').eq('status', 'pending_review').order('created_at'),
@@ -37,6 +37,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     supabase.from('institution_claims').select('id, work_email, role_title, domain_matches, organization_id, created_at, institutions(id, name, website_url), organizations(name, verification_status)').eq('status', 'pending').order('created_at'),
     supabase.rpc('admin_institution_quality'),
     supabase.rpc('admin_ai_stats'),
+    // Verificadas solo por el dominio del correo: ven adultos, pero no menores hasta que una persona las revise.
+    supabase.from('organizations').select('id, name, type, website, requester_email_domain, verified_at').eq('verification_status', 'verified').is('verified_by', null).in('type', ['university', 'college', 'club', 'academy']).order('verified_at'),
   ]);
   const aiRow = (Array.isArray(ai.data) ? ai.data[0] : ai.data) as { requests: number; users: number; errors: number; fallbacks: number; guards: number; avg_latency_ms: number; p95_latency_ms: number; input_tokens: number; output_tokens: number; helpful: number; not_helpful: number; top_intents: Record<string, number> } | null;
 
@@ -64,6 +66,26 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <p className="mt-2 text-[11px] text-faint">Sin contenido de conversaciones: solo métricas técnicas (13 meses).</p>
           </Card>
         )}
+
+        <Card>
+          <CardTitle kicker="Organizaciones" action={queue(domainOnly.data?.length ?? 0)}>Verificadas solo por dominio</CardTitle>
+          <p className="text-xs text-muted">Se verificaron solas porque el correo coincide con su web. Ya ven atletas adultos; para ver y contactar a menores, una persona tiene que revisarlas. Comprueba la web y quién la creó antes de confirmar.</p>
+          <ul className="divide-y divide-line">
+            {(domainOnly.data ?? []).map((o) => (
+              <li key={o.id} className="py-3">
+                <p className="text-paper">{o.name} <span className="text-faint">· {ORG_TYPE_LABEL[o.type as OrgType]}</span></p>
+                <p className="text-xs text-muted">
+                  Web: {o.website ? <a href={o.website} target="_blank" rel="noopener noreferrer" className="text-brass">{domainOf(o.website)} ↗</a> : 'sin web'} · Email del solicitante: @{o.requester_email_domain ?? '—'}
+                </p>
+                <form action={confirmOrgReview} className="mt-2">
+                  <input type="hidden" name="id" value={o.id} />
+                  <button className={buttonClass('primary', 'sm')}>Confirmar revisión</button>
+                </form>
+              </li>
+            ))}
+            {!domainOnly.data?.length && <li className="py-3 text-sm text-muted">Ninguna pendiente.</li>}
+          </ul>
+        </Card>
 
         <Card>
           <CardTitle kicker="Organizaciones" action={queue(orgs.data?.length ?? 0)}>Verificación pendiente</CardTitle>

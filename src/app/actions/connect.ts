@@ -13,6 +13,7 @@ import { getT } from '@/lib/i18n/server-t';
 const ERRORS: Record<string, string> = {
   verified_organization_required: 'Tu organización debe estar verificada para contactar atletas.',
   guardian_required: 'Este atleta es menor y aún no tiene a su familia vinculada: no es posible contactarle todavía.',
+  reviewed_organization_required: 'Para ver y contactar a menores revisamos tu organización a mano: escríbenos a contact@thegalaalliance.com y lo hacemos.',
   rate_limited: 'Has alcanzado el límite diario. Inténtalo mañana.',
   contact_data_not_allowed_with_minors: 'Con menores no se pueden compartir emails, teléfonos ni redes sociales. Todo queda dentro de la plataforma.',
   conversation_not_open: 'La conversación aún no está abierta.',
