@@ -56,7 +56,8 @@ export async function sendEmail(m: EmailMessage, env: Env = process.env, fetchIm
     transport = pickTransport(env, fetchImpl);
   } catch (e) {
     // A bad EMAIL_TRANSPORT must not break the flow that sends (signup, waitlist, outreach): it fails like a provider error.
-    log('error', 'email.config_invalid', { feature: m.tag, reason: (e as Error).message });
+    // `message` is one of the fields the logger keeps (redacted); other keys are written as [omitted].
+    log('error', 'email.config_invalid', { feature: m.tag, message: (e as Error).message });
     return 'failed';
   }
   return transport.send(m);

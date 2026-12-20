@@ -77,19 +77,34 @@ test('transporte · EMAIL_TRANSPORT en blanco o con espacios cuenta como no defi
   assert.equal(pickTransport({ EMAIL_TRANSPORT: 'Resend' }).name, 'resend');
 });
 
-test('transporte · un valor no válido no rompe el envío: devuelve failed sin llamar a Resend', async () => {
-  assert.equal(await quiet(() => sendEmail(MSG, { EMAIL_TRANSPORT: 'smtp', NODE_ENV: 'production' }, never)), 'failed');
+test('transporte · un valor no válido no rompe el envío: devuelve failed sin llamar a Resend y deja el motivo en el log', async () => {
+  const lines: string[] = [];
+  const keep = { log: console.log, info: console.info, warn: console.warn, error: console.error };
+  console.log = console.info = console.warn = console.error = (...a: unknown[]) => { lines.push(a.map(String).join(' ')); };
+  try {
+    assert.equal(await sendEmail(MSG, { EMAIL_TRANSPORT: 'smtp', NODE_ENV: 'production' }, never), 'failed');
+  } finally {
+    Object.assign(console, keep);
+  }
+  const line = lines.find((l) => l.includes('email.config_invalid'));
+  assert.ok(line, 'registra email.config_invalid');
+  assert.match(line, /not valid/, 'el motivo llega al log');
+  assert.ok(!line.includes('persona@ejemplo.com'), 'sin destinatario');
 });
 
 test('transporte · el falso no usa la red ni deja en el log destinatario, asunto o contenido', async () => {
   const lines: string[] = [];
   const keep = { log: console.log, info: console.info, warn: console.warn, error: console.error };
+  const keepFetch = globalThis.fetch;
+  // Ni el fetch inyectado ni el global: cualquier llamada a la red hace fallar la prueba.
+  globalThis.fetch = never;
   console.log = console.info = console.warn = console.error = (...a: unknown[]) => { lines.push(a.map(String).join(' ')); };
   try {
     const m = { ...MSG, subject: 'Asunto-privado-123', text: 'Texto-privado-456', html: '<p>Html-privado-789</p>' };
     assert.equal(await pickTransport({ RESEND_API_KEY: 're_x' }, never).send(m), 'sent');
   } finally {
     Object.assign(console, keep);
+    globalThis.fetch = keepFetch;
   }
   const all = lines.join('\n');
   assert.ok(all.includes('email.simulated'), 'deja constancia de la simulación');
