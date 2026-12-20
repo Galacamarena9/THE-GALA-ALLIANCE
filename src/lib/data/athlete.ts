@@ -2,7 +2,7 @@ import 'server-only';
 import { ATHLETE_PROFILE_PUBLIC_COLUMNS, withBlockFields, type AthleteBlockFields } from '@/lib/athlete/profile-columns';
 import { createClient } from '@/lib/supabase/server';
 import type { AthleteAcademics, AthleteGoals, AthleteProfile, AthleteVideo, CareerEntry } from '@/lib/types';
-import { computeReadiness } from '@/lib/domain/readiness';
+import { computeReadiness, hasPassportPhoto } from '@/lib/domain/readiness';
 import { ageOn, ADULT_AGE } from '@/lib/domain/age';
 
 export interface StatRow {
@@ -63,9 +63,7 @@ export async function loadPassport(athleteId: string) {
     achievementsCount: achievements.length,
     hasFamilyLink: (linksRes.data ?? []).length > 0,
     isMinor: age == null ? true : age < ADULT_AGE,
-    // La foto del Passport se guarda en athlete_profiles.photo_path (PassportEditor → savePhotoPath); avatar_url
-    // de profiles no lo escribe ningún flujo, así que solo con él los 4 puntos de la foto eran inalcanzables.
-    hasAvatar: Boolean(profile?.photo_path || personRes.data?.avatar_url),
+    hasAvatar: hasPassportPhoto(profile, personRes.data),
     careerCount: career.length,
     videos,
     verifiedStatsCount: stats.filter((s) => s.source === 'club_verified').length,

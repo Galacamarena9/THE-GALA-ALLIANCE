@@ -57,6 +57,13 @@ export interface ReadinessItem {
 }
 
 const E = '/app/athlete/passport';
+
+/**
+ * ¿Tiene foto el Passport? La foto se sube en el Passport y se guarda en athlete_profiles.photo_path. profiles.avatar_url
+ * no lo escribe ningún flujo de la app (solo la API, a mano): se acepta como respaldo, igual que al mostrar la foto.
+ */
+export const hasPassportPhoto = (profile: { photo_path?: string | null } | null | undefined, person: { avatar_url?: string | null } | null | undefined) =>
+  Boolean(profile?.photo_path || person?.avatar_url);
 const raised = (s?: DataSource | null) => s === 'documented' || s === 'club_verified';
 
 export function computeReadiness(input: ReadinessInput) {
