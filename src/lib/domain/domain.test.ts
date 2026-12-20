@@ -93,6 +93,14 @@ test('readiness: perfil vacío propone la acción de más peso (Highlight Reel)'
   assert.equal(r.target, 9 + 6 + 6);
 });
 
+test('readiness: la foto del Passport suma sus 4 puntos y lleva a la sección donde se sube', () => {
+  const base = { profile: null, academics: null, statsCount: 0, languagesCount: 0, achievementsCount: 0, hasFamilyLink: false, isMinor: false };
+  const sin = computeReadiness(base).items.find((i) => i.key === 'photo')!;
+  assert.equal(sin.done, false);
+  assert.equal(sin.href, '/app/athlete/passport?s=identidad');
+  assert.equal(computeReadiness({ ...base, hasAvatar: true }).items.find((i) => i.key === 'photo')!.done, true);
+});
+
 test('readiness: las categorías suman exactamente sus máximos y la verificación solo cuenta si es real', () => {
   const base = { statsCount: 3, languagesCount: 1, achievementsCount: 1, hasFamilyLink: false, isMinor: false };
   const self = computeReadiness({ ...base, profile: null, academics: { gpa: 8.7, gpa_source: 'self_reported' } });

@@ -63,7 +63,9 @@ export async function loadPassport(athleteId: string) {
     achievementsCount: achievements.length,
     hasFamilyLink: (linksRes.data ?? []).length > 0,
     isMinor: age == null ? true : age < ADULT_AGE,
-    hasAvatar: Boolean(personRes.data?.avatar_url),
+    // La foto del Passport se guarda en athlete_profiles.photo_path (PassportEditor → savePhotoPath); avatar_url
+    // de profiles no lo escribe ningún flujo, así que solo con él los 4 puntos de la foto eran inalcanzables.
+    hasAvatar: Boolean(profile?.photo_path || personRes.data?.avatar_url),
     careerCount: career.length,
     videos,
     verifiedStatsCount: stats.filter((s) => s.source === 'club_verified').length,
