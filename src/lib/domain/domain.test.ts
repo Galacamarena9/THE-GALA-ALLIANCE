@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { checkAge, ageOn } from './age.ts';
 import { matchAthleteToOpportunity, toGpa4 } from './match.ts';
-import { computeReadiness, READINESS_CATEGORIES } from './readiness.ts';
+import { computeReadiness, hasPassportPhoto, READINESS_CATEGORIES } from './readiness.ts';
 import { stageFor, roadmapFor } from './roadmap.ts';
 import { computeNetCost } from './netCost.ts';
 import { institutionFit } from './institutionFit.ts';
@@ -91,6 +91,20 @@ test('readiness: perfil vacío propone la acción de más peso (Highlight Reel)'
   assert.equal(r.nextAction?.key, 'highlight');
   assert.equal(r.categories.reduce((s, c) => s + c.max, 0), 100);
   assert.equal(r.target, 9 + 6 + 6);
+});
+
+test('readiness: la foto del Passport suma sus 4 puntos y lleva a la sección donde se sube', () => {
+  const base = { profile: null, academics: null, statsCount: 0, languagesCount: 0, achievementsCount: 0, hasFamilyLink: false, isMinor: false };
+  const sin = computeReadiness(base).items.find((i) => i.key === 'photo')!;
+  assert.equal(sin.done, false);
+  assert.equal(sin.href, '/app/athlete/passport?s=identidad');
+  const con = computeReadiness({ ...base, hasAvatar: true });
+  assert.equal(con.items.find((i) => i.key === 'photo')!.done, true);
+  assert.equal(con.score - computeReadiness(base).score, 4);
+  // La foto vive en athlete_profiles.photo_path; profiles.avatar_url no lo escribe la app.
+  assert.equal(hasPassportPhoto({ photo_path: 'u1/foto.webp' }, { avatar_url: null }), true);
+  assert.equal(hasPassportPhoto({ photo_path: null }, { avatar_url: 'https://cdn.test/a.webp' }), true);
+  assert.equal(hasPassportPhoto({ photo_path: null }, null), false);
 });
 
 test('readiness: las categorías suman exactamente sus máximos y la verificación solo cuenta si es real', () => {

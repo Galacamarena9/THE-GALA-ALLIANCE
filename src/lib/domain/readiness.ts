@@ -57,6 +57,13 @@ export interface ReadinessItem {
 }
 
 const E = '/app/athlete/passport';
+
+/**
+ * ¿Tiene foto el Passport? La foto se sube en el Passport y se guarda en athlete_profiles.photo_path. profiles.avatar_url
+ * no lo escribe ningún flujo de la app (solo la API, a mano): se acepta como respaldo, igual que al mostrar la foto.
+ */
+export const hasPassportPhoto = (profile: { photo_path?: string | null } | null | undefined, person: { avatar_url?: string | null } | null | undefined) =>
+  Boolean(profile?.photo_path || person?.avatar_url);
 const raised = (s?: DataSource | null) => s === 'documented' || s === 'club_verified';
 
 export function computeReadiness(input: ReadinessInput) {
@@ -73,7 +80,7 @@ export function computeReadiness(input: ReadinessInput) {
   const raw: Omit<ReadinessItem, 'weight'>[] = [
     // Datos básicos (20)
     { key: 'sport', category: 'profile', label: 'Deporte y posición', done: Boolean(p?.sport_id && p?.primary_position_id), points: 5, action: 'Indica tu deporte y posición', href: `${E}?s=identidad` },
-    { key: 'photo', category: 'profile', label: 'Foto de perfil', done: Boolean(input.hasAvatar), points: 4, action: 'Añade una foto de perfil', href: '/app/settings#perfil' },
+    { key: 'photo', category: 'profile', label: 'Foto de perfil', done: Boolean(input.hasAvatar), points: 4, action: 'Añade una foto de perfil', href: `${E}?s=identidad` },
     { key: 'grad', category: 'profile', label: 'Año de graduación', done: Boolean(p?.graduation_year), points: 3, action: 'Añade tu año de graduación', href: `${E}?s=identidad` },
     { key: 'origin', category: 'profile', label: 'Ciudad y nacionalidad', done: Boolean(p?.city && p?.nationality), points: 3, action: 'Añade tu ciudad y nacionalidad', href: `${E}?s=identidad` },
     { key: 'headline', category: 'profile', label: 'Titular', done: Boolean(p?.headline && p.headline.length >= 20), points: 3, action: 'Escribe un titular que te presente en una línea', href: `${E}?s=identidad` },
