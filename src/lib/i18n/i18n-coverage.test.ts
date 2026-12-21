@@ -109,7 +109,8 @@ test('las etiquetas de dominio que se muestran con tx() tienen traducción', asy
     ['EDUCATION_SYSTEM_LABEL', passport.EDUCATION_SYSTEM_LABEL], ['SPORT_LEVEL_LABEL', passport.SPORT_LEVEL_LABEL], ['SCHOOL_SIZE_LABEL', passport.SCHOOL_SIZE_LABEL],
     ['CAMPUS_LABEL', passport.CAMPUS_LABEL], ['passport.SCHOLARSHIP_LABEL', passport.SCHOLARSHIP_LABEL], ['passport.VISIBILITY_LABEL', passport.VISIBILITY_LABEL],
     ['SORTS', talent.SORTS], ['SIDE_LABEL', talent.SIDE_LABEL], ['TRUST_LABEL', trust.TRUST_LABEL], ['TIER_LABEL', match.TIER_LABEL],
-    ['COST_LABELS', netCost.COST_LABELS], ['VERTICAL_STATUS_LABEL', brand.VERTICAL_STATUS_LABEL],
+    ['COST_LABELS', netCost.COST_LABELS], ['COST_SOURCE_LABELS', netCost.COST_SOURCE_LABELS], ['COST_SOURCE_SHORT', netCost.COST_SOURCE_SHORT],
+    ['DIVISION_LABEL', netCost.DIVISION_LABEL], ['OFFER_CHECK_TEXT', netCost.OFFER_CHECK_TEXT], ['VERTICAL_STATUS_LABEL', brand.VERTICAL_STATUS_LABEL],
   ];
   const missing = groups.flatMap(([name, o]) => values(o).filter((v) => !has(v)).map((v) => `${name}: ${v}`));
   for (const v of brand.VERTICALS) for (const s of [v.name, v.text]) if (!has(s)) missing.push(`VERTICALS: ${s}`);

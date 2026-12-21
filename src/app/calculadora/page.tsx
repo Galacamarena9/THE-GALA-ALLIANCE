@@ -16,12 +16,12 @@ export default async function PublicCalculator() {
   return (
     <I18nProvider locale={tx.locale}>
     <div lang={tx.locale}>
-      <PublicHeader locale={tx.locale} />
+      <div className="no-print"><PublicHeader locale={tx.locale} /></div>
       <main id="main-content" className="mx-auto max-w-6xl px-5 py-14 sm:px-8">
         <PageHeader kicker={tx('Calculadora · gratis, sin registro')} title={<>{tx('¿Cuánto vais a pagar')} <em>{tx('de verdad?')}</em></>} photo="/media/founder-entrance-sm.webp" />
         <NetCostCalculator />
       </main>
-      <PublicFooter locale={tx.locale} />
+      <div className="no-print"><PublicFooter locale={tx.locale} /></div>
     </div>
     </I18nProvider>
   );
