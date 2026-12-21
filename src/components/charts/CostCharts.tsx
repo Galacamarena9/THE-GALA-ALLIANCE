@@ -31,7 +31,7 @@ export function YearRangeChart({ rows, fmt, compact, names, ariaLabel }: {
   ariaLabel: string;
 }) {
   const [active, setActive] = useState<number | null>(null);
-  const W = 560, H = 220, L = 52, R = 12, T = 22, B = 28;
+  const W = 560, H = 220, L = 72, R = 12, T = 22, B = 28;
   const pw = W - L - R, ph = H - T - B;
   const max = niceMax(Math.max(1, ...rows.map((r) => r.high)));
   const y = (v: number) => T + ph - (Math.max(0, v) / max) * ph;
@@ -46,7 +46,7 @@ export function YearRangeChart({ rows, fmt, compact, names, ariaLabel }: {
         {ticks.map((t) => (
           <g key={t}>
             <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="var(--color-line)" strokeWidth={1} />
-            <text x={L - 8} y={y(t)} dy="0.32em" textAnchor="end" className="fill-faint text-[11px] tabular-nums">{compact(t)}</text>
+            <text x={L - 8} y={y(t)} dy="0.32em" textAnchor="end" className="fill-faint text-[12px] tabular-nums">{compact(t)}</text>
           </g>
         ))}
         {rows.map((r, i) => {

@@ -25,7 +25,7 @@ const newOffer = (n: number, label: string): Offer => ({
   division: null, academicYear: '', sourceUrl: '', sources: {},
 });
 
-function NumberInput({ value, onChange, label }: { value: number | null; onChange: (v: number | null) => void; label: string }) {
+function NumberInput({ value, onChange, label, fill = false }: { value: number | null; onChange: (v: number | null) => void; label: string; fill?: boolean }) {
   return (
     <input
       type="number"
@@ -35,7 +35,7 @@ function NumberInput({ value, onChange, label }: { value: number | null; onChang
       value={value ?? ''}
       placeholder="—"
       onChange={(e) => onChange(e.target.value === '' ? null : Math.max(0, Number(e.target.value)))}
-      className="w-28 shrink-0 rounded-lg border border-line-strong bg-ink px-3 py-1.5 text-right text-sm tabular-nums text-paper placeholder:text-faint hover:border-faint focus:border-brass focus:outline-none sm:w-32"
+      className={`${fill ? 'w-full min-w-0' : 'w-28 shrink-0 sm:w-32'} rounded-lg border border-line-strong bg-ink px-3 py-1.5 text-right text-sm tabular-nums text-paper placeholder:text-faint hover:border-faint focus:border-brass focus:outline-none`}
       aria-label={label}
     />
   );
@@ -86,7 +86,9 @@ export function NetCostCalculator() {
   const shown: Currency = currency !== 'USD' && !rates ? 'USD' : currency;
   const cv = (n: number) => fromUsd(n, shown, rates) ?? n;
   const money = (n: number) => new Intl.NumberFormat(intl, { style: 'currency', currency: shown, maximumFractionDigits: 0 }).format(cv(n));
-  const compact = (n: number) => new Intl.NumberFormat(intl, { style: 'currency', currency: shown, notation: 'compact', maximumFractionDigits: 1 }).format(cv(n));
+  // Los gráficos reciben importes ya convertidos: así sus marcas de eje son cifras redondas en la moneda que se ve.
+  const chartMoney = (n: number) => new Intl.NumberFormat(intl, { style: 'currency', currency: shown, maximumFractionDigits: 0 }).format(n);
+  const chartCompact = (n: number) => new Intl.NumberFormat(intl, { style: 'currency', currency: shown, notation: 'compact', maximumFractionDigits: 1 }).format(n);
 
   const idx = Math.min(active, offers.length - 1);
   const offer = offers[idx];
@@ -180,16 +182,16 @@ export function NetCostCalculator() {
 
           <CardTitle kicker={tx('Coste anual (USD)')}>{tx('Lo que cuesta')}</CardTitle>
           <p className="-mt-2 mb-3 text-xs text-faint">{tx('Indica de dónde sale cada importe: así se distingue lo publicado por la universidad de tu estimación.')}</p>
-          <div className="space-y-2">
+          <div className="@container space-y-2">
             {(Object.keys(COST_LABELS) as (keyof CostInputs)[]).map((k) => (
-              <div key={k} className="flex flex-wrap items-center justify-end gap-2 text-sm">
-                <span className="mr-auto text-muted">{tx(COST_LABELS[k])}</span>
-                <NumberInput label={tx(COST_LABELS[k])} value={offer.costs[k]} onChange={(v) => setCost(k, v)} />
+              <div key={k} className="grid grid-cols-2 items-center gap-x-2 gap-y-1 text-sm @sm:grid-cols-[minmax(0,1fr)_7rem_6.5rem]">
+                <span className="col-span-2 leading-tight text-muted @sm:col-span-1">{tx(COST_LABELS[k])}</span>
+                <NumberInput fill label={tx(COST_LABELS[k])} value={offer.costs[k]} onChange={(v) => setCost(k, v)} />
                 <select
                   value={offer.sources?.[k] ?? ''}
                   onChange={(e) => setSource(k, e.target.value as CostSource | '')}
                   aria-label={`${tx('Origen del importe')}: ${tx(COST_LABELS[k])}`}
-                  className="w-28 rounded-lg border border-line-strong bg-ink px-2 py-1.5 text-xs text-muted focus:border-brass focus:outline-none"
+                  className="w-full min-w-0 rounded-lg border border-line-strong bg-ink px-2 py-1.5 text-xs text-muted focus:border-brass focus:outline-none"
                 >
                   <option value="">{tx('Sin origen')}</option>
                   {COST_SOURCES.map((s) => <option key={s} value={s}>{tx(COST_SOURCE_SHORT[s])}</option>)}
@@ -260,9 +262,9 @@ export function NetCostCalculator() {
               <CardTitle kicker={tx('Año a año')}>{tx('Lo que paga la familia cada año')}</CardTitle>
               <p className="-mt-2 mb-3 text-xs text-faint">{tx('La barra va del escenario optimista al prudente; el punto es el esperado. Los costes suben cada año; las ayudas se mantienen.')}</p>
               <YearRangeChart
-                rows={r.rows.map((y) => ({ label: `${tx('Año')} ${y.year}`, low: y.optimistic, mid: y.expected, high: y.conservative }))}
-                fmt={money}
-                compact={compact}
+                rows={r.rows.map((y) => ({ label: `${tx('Año')} ${y.year}`, low: cv(y.optimistic), mid: cv(y.expected), high: cv(y.conservative) }))}
+                fmt={chartMoney}
+                compact={chartCompact}
                 names={{ low: tx('Optimista'), mid: tx('Esperado'), high: tx('Prudente') }}
                 ariaLabel={tx('Lo que paga la familia cada año, del escenario optimista al prudente, con el esperado marcado.')}
               />
@@ -321,9 +323,9 @@ export function NetCostCalculator() {
           <CardTitle kicker={tx('Comparador')}>{tx('Tus opciones lado a lado')}</CardTitle>
           <p className="-mt-2 mb-4 text-xs text-faint">{tx('Lo que paga la familia en toda la carrera. La barra va del escenario optimista al prudente; el punto y la cifra son el esperado.')}</p>
           <OptionRangeBars
-            rows={offers.map((o, i) => ({ label: o.name, low: results[i].optimistic.total, mid: results[i].expected.total, high: results[i].conservative.total }))}
-            fmt={money}
-            compact={compact}
+            rows={offers.map((o, i) => ({ label: o.name, low: cv(results[i].optimistic.total), mid: cv(results[i].expected.total), high: cv(results[i].conservative.total) }))}
+            fmt={chartMoney}
+            compact={chartCompact}
             ariaLabel={tx('Comparación del total que paga la familia en cada opción')}
           />
           <div className="mt-5 overflow-x-auto">
