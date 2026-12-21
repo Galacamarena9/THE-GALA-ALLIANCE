@@ -3,7 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import { planByCode } from '@/content/plans';
 import { log } from '@/lib/observability/log';
 import { stripeRequest, verifyStripeSignature } from '@/lib/billing/stripe';
-import { warnNotConfigured } from '@/lib/integrations';
+import { stripeSecretKey, warnNotConfigured } from '@/lib/integrations';
 
 /**
  * Webhook de Stripe: concede el plan automáticamente al confirmarse el pago y lo retira si se reembolsa.
@@ -97,9 +97,8 @@ export async function POST(req: Request) {
     const c = event.data.object as { refunded?: boolean; metadata?: Record<string, string>; payment_intent?: string };
     if (!c.refunded || !c.payment_intent) return Response.json({ ignored: true });
     // Buscamos la sesión de pago asociada para retirar el plan concedido con esa referencia.
-    const key = process.env.STRIPE_SECRET_KEY;
+    const key = stripeSecretKey('/api/stripe/webhook');
     if (!key) {
-      warnNotConfigured('stripe', '/api/stripe/webhook');
       return new Response('stripe key missing', { status: 503 }); // Stripe reintentará cuando esté la clave.
     }
     const list = await stripeRequest<{ data?: { id: string }[] }>(`/checkout/sessions?payment_intent=${encodeURIComponent(c.payment_intent)}&limit=1`, key);
