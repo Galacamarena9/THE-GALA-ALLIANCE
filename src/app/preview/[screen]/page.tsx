@@ -217,7 +217,7 @@ export default async function PreviewPage({ params, searchParams }: { params: Pr
         {screen === 'recruit-compare' && <CompareTable people={previewCompare} rows={compareRows(previewCompare, tx)} caption={tx('Comparación de atletas')} />}
         {screen === 'org-public' && <OrganizationPublicView org={previewOrg} opportunities={previewOrgOpps} tx={tx} locale={tx.locale} />}
         {(screen === 'onboarding-agency' || screen === 'onboarding-agency-done' || screen === 'onboarding-agency-hidden') && (
-          <AgentHomeView displayName="Carlos Ruiz" data={previewAgentHome(screen === 'onboarding-agency-done' ? 'full' : 'empty')}
+          <AgentHomeView displayName="Carlos Ruiz" tx={tx} data={previewAgentHome(screen === 'onboarding-agency-done' ? 'full' : 'empty')}
             startHere={<StartHere view={previewAgencyChecklist(screen === 'onboarding-agency-done' ? 'done' : screen === 'onboarding-agency-hidden' ? 'hidden' : 'half')} tx={tx} />} />
         )}
         {(screen === 'onboarding-coach' || screen === 'onboarding-coach-done') && (
@@ -269,7 +269,7 @@ export default async function PreviewPage({ params, searchParams }: { params: Pr
         {(screen === 'pipeline' || screen === 'pipeline-table') && (
           <PipelineBoard cases={previewCases} view={screen === 'pipeline' ? 'board' : 'table'} sportName={new Map(previewSports.map((s) => [s.id, s.name_es]))} actions={previewPipelineActions()} canMove={new Set(previewCases.map((c) => c.agencyId))} />
         )}
-        {screen.startsWith('agent-home') && <AgentHomeView displayName="Carlos Ruiz" data={previewAgentHome(({ 'agent-home': 'full', 'agent-home-empty': 'empty', 'agent-home-partial': 'partial', 'agent-home-no-agency': 'no_agency', 'agent-home-error': 'error' } as const)[screen as 'agent-home'])} />}
+        {screen.startsWith('agent-home') && <AgentHomeView displayName="Carlos Ruiz" tx={tx} data={previewAgentHome(({ 'agent-home': 'full', 'agent-home-empty': 'empty', 'agent-home-partial': 'partial', 'agent-home-no-agency': 'no_agency', 'agent-home-error': 'error' } as const)[screen as 'agent-home'])} />}
         {(screen === 'athlete-home' || screen === 'coach-home') && (
           <div className="space-y-6">
             <RoleHero

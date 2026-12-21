@@ -34,12 +34,32 @@ test.describe('Inicio del agente', () => {
     }
   });
 
-  test('el resumen cuadra con la lista: «Necesitan atención» = elementos accionables', async ({ page }) => {
+  test('el marcador cuadra con la lista: «Necesitan atención» = elementos accionables', async ({ page }) => {
     await open(page, '/preview/agent-home');
     const actionable = await page.locator('#hoy li[data-attention="true"]').count();
-    const shown = await page.getByRole('region', { name: 'Resumen' }).getByRole('link', { name: /Necesitan atención/ }).locator('span').nth(1).innerText();
-    expect(Number(shown)).toBe(actionable);
+    const hero = page.getByTestId('hero-attention');
+    await expect(hero).toHaveAttribute('href', '#hoy');
+    expect(Number(await hero.locator('[data-value]').innerText())).toBe(actionable);
+    await expect(page.getByRole('region', { name: 'Resumen' }).getByRole('link')).toHaveCount(4);
     await expect(page.getByRole('region', { name: 'Procesos por fase' }).locator('ol > li')).toHaveCount(5);
+  });
+
+  test('centro de mando: alertas con icono y nivel en texto, radar con el porqué y agenda de 14 días', async ({ page }) => {
+    await open(page, '/preview/agent-home');
+    const alerts = page.getByRole('region', { name: 'Alertas' });
+    await expect(alerts.locator('li[data-level]').first()).toBeVisible();
+    for (const level of await alerts.locator('li[data-level]').evaluateAll((els) => els.map((e) => e.textContent ?? ''))) {
+      expect(level).toMatch(/^(Urgente|Atención|Aviso)/);
+    }
+    const radar = page.getByRole('region', { name: 'Radar de oportunidades' });
+    await expect(radar.locator('li[data-radar]').first()).toContainText('Encaja por');
+    for (const href of await radar.locator('li[data-radar] a').evaluateAll((els) => els.map((e) => e.getAttribute('href')))) expect(href).toMatch(/^\/app\/opportunities\//);
+    const agenda = page.getByRole('region', { name: 'Próximos 14 días' });
+    await expect(agenda.locator('li[data-agenda]').first()).toBeVisible();
+    // La gráfica de fases tiene nombre accesible y ningún hijo enfocable.
+    const bar = page.getByRole('region', { name: 'Procesos por fase' }).getByRole('img');
+    await expect(bar).toHaveAttribute('aria-label', /^Procesos por fase: Introducción \d+/);
+    await expect(bar.locator('a, button, [tabindex]')).toHaveCount(0);
   });
 
   test('acción común en ≤ 2 clics: abrir un atleta desde Mis atletas', async ({ page }) => {

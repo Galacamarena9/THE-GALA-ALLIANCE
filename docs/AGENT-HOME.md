@@ -6,21 +6,38 @@ Pantalla de más valor comercial: abre con lo que el agente tiene que hacer **ho
 
 Estructura en escritorio, tablet y móvil:
 
+Centro de mando (dic-2026):
+
 | Bloque | Escritorio (≥1024) | Tablet (768) | Móvil (360) |
 |---|---|---|---|
-| Cabecera: fecha · agencia ✓, «Hola, X», «Buscar talento» | arriba | arriba | arriba |
-| Resumen (5 cifras) | debajo de la cabecera | debajo de la cabecera | **al final** |
-| Hoy necesita tu atención | columna izquierda | ancho completo | 1.º |
-| Mis atletas | columna izquierda, debajo | ancho completo (filas compactas) | 2.º |
-| Mensajes | columna derecha | ancho completo | 3.º |
-| Pipeline (6 fases) | columna derecha | ancho completo | 4.º |
+| Cabecera verde: «Centro de mando», «Hola, X», fecha · agencia verificada, atajos (Buscar talento, Abrir procesos, Invitar atletas) y **marcador** «Necesitan atención» (enlace a #hoy) | arriba | arriba | arriba |
+| Resumen (4 cifras: atletas representados, procesos activos, esperando a la familia, plazos en 14 días) | debajo de la cabecera | debajo de la cabecera | **al final** |
+| Lo que toca hoy | columna izquierda | ancho completo | 1.º |
+| Alertas | columna derecha | ancho completo | 2.º |
+| Mis atletas | columna izquierda | ancho completo (filas compactas) | 3.º |
+| Radar de oportunidades | columna izquierda | ancho completo | 4.º |
+| Próximos 14 días | columna derecha | ancho completo | 5.º |
+| Mensajes | columna derecha | ancho completo | 6.º |
+| Procesos por fase (5 fases) | columna derecha | ancho completo | 7.º |
 
 Código:
 - `src/app/app/AgentHome.tsx` (`AgentHome` con Suspense y `AgentHomeView`);
-- `src/components/agent/HomeParts.tsx`;
+- `src/components/agent/CommandCenter.tsx` (cabecera, cifras, alertas, fases, radar y agenda);
+- `src/components/agent/HomeParts.tsx` («Lo que toca hoy», Mis atletas y esqueleto);
+- `src/lib/domain/command-center.ts` (lógica pura, con `command-center.test.ts`);
 - capturas en `docs/agent-home/`.
 
-A 1280×720, contando la cabecera de 64 px de la app, se ven el resumen y las 5 primeras acciones con su botón (prueba e2e).
+A 1280×720, contando la cabecera de 64 px de la app, se ve el botón de la acción más urgente sin desplazarse (prueba e2e).
+
+**De dónde sale cada cifra del centro de mando** (`buildCommandCenter()`; nada inventado, sin tendencias sin fechas):
+- Marcador «Necesitan atención» = `summary.needAttention` (elementos de rango 1–4; la e2e lo compara con la lista).
+- Atletas representados = representaciones activas distintas; «+N en los últimos 30 días» solo si hay fecha de aceptación (`respondedAt`).
+- Procesos activos = procesos sin comprometer ni cerrar; «+N» solo con `recruiting_cases.created_at` de los últimos 30 días.
+- Esperando a la familia = atletas con la representación en `pending_guardian` (mismo dato que ya salía en «Esperando a otros»).
+- Plazos en 14 días = elementos de la agenda: ofertas pendientes, fin de representación, próximas acciones, tareas, seguimientos (sin su texto) y cierre de oportunidades que encajan.
+- Procesos por fase = `pipelineCounts()` sobre `CASE_PHASES`; barra fina con rampa ordinal de un solo tono (`--color-phase-1…5`, validada por tema) y la lista con cifra y % como alternativa en texto.
+- Radar = oportunidades publicadas por organizaciones verificadas que encajan por deporte y promoción con atletas activos; el porqué (deporte, promoción, división y tipo de la propia oportunidad) va en chips.
+- Alertas = representación suspendida o que vence (≤ 7 días urgente, ≤ 30 atención), procesos parados ≥ 14 días, representaciones que esperan a la familia o a Gala, y ventana de contacto NCAA (D-I/D-II, `ncaaContactOpensOn`) que se abre en ≤ 60 días. Siempre icono + nivel en texto.
 
 ## B. Prioridades de «Necesita atención»
 
@@ -57,6 +74,7 @@ athletes: [{ id, name, meta, status, nextAction, nextDue, processes, lastActivit
 pipeline: [{ id, label, count }]   // Descubrimiento, Introducción, Evaluación, Visita, Oferta, Colocado
 partial: ('ofertas' | 'tareas' | 'oportunidades' | 'procesos')[]
 pendingProposals: number
+command: { kpis, agenda, radar: { items, total }, alerts }   // centro de mando (ver §A)
 ```
 
 - **Fuentes:** todas con la sesión del agente, así que la RLS limita cada una a su agencia y a sus permisos de representación.
@@ -84,10 +102,10 @@ pendingProposals: number
 
 ## D. Componentes compartidos
 
+En `src/components/agent/CommandCenter.tsx`: `CommandHeader`, `KpiRow`, `AlertsPanel`, `PhasePanel`, `OpportunityRadar`, `AgendaPanel`.
+
 En `src/components/agent/HomeParts.tsx`:
-- `SummaryStrip`;
-- `AttentionList` / `AttentionRow`, con barra de estado, contexto, plazo y un solo botón;
-- `PipelineStrip`;
+- `TodayBoard` («Lo que toca hoy»), con barra de estado, contexto, plazo y un solo botón por fila;
 - `AthletesPreview` (tabla accesible; la fila entera abre la ficha);
 - `AgentHomeSkeleton`;
 - `tracked()`.

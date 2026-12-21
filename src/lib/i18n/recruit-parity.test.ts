@@ -84,6 +84,8 @@ test('QA agente: plan, cartera, bandeja, tablero y facturación tienen sus texto
     'src/components/agency/PlanBanner.tsx', 'src/components/agent/ImportFirst.tsx', 'src/components/agency/PhaseMoveButtons.tsx',
     'src/app/app/portfolio/PortfolioImport.tsx', 'src/app/app/billing/page.tsx', 'src/app/app/pipeline/page.tsx',
     'src/app/app/inbox/nuevo/page.tsx', 'src/components/inbox/AgentInbox.tsx', 'src/app/app/portfolio/[athleteId]/Athlete360View.tsx',
+    // Centro de mando agencia (dic-2026).
+    'src/app/app/AgentHome.tsx', 'src/components/agent/CommandCenter.tsx',
   ];
   const missing: string[] = [];
   for (const f of agentFiles) {
@@ -102,4 +104,11 @@ test('QA agente: plan, cartera, bandeja, tablero y facturación tienen sus texto
   assert.equal(en('Conversación con Ana y su familia'), 'Conversation with Ana and their family');
   assert.equal(en('3 conversaciones esperan tu respuesta'), '3 conversations are waiting for your reply');
   assert.equal(es('Atletas: 25 de 25'), 'Atletas: 25 de 25');
+  // Centro de mando: alertas y plazos con cifras.
+  assert.equal(en('3 procesos llevan 14 días o más sin moverse'), "3 processes haven't moved in 14 days or more");
+  assert.equal(en('2 representaciones esperan la aprobación de la familia'), "2 representations are waiting for the family's approval");
+  assert.equal(en('Gala revisa 2 representaciones por un posible solape'), 'Gala is reviewing 2 representations for a possible overlap');
+  assert.equal(en('La representación vence en 1 día'), 'The representation ends in 1 day');
+  assert.equal(en('La representación vence en 12 días'), 'The representation ends in 12 days');
+  assert.equal(en('Cierra en 9 días'), 'Closes in 9 days');
 });

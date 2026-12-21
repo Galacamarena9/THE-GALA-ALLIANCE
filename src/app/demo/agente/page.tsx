@@ -44,7 +44,7 @@ export default async function AgentDemoPage() {
           <p className="text-xs text-faint">En la demo los botones no abren nada: es una vista de ejemplo.</p>
           {/* `inert`: ni ratón, ni teclado, ni lector de pantalla llegan a los enlaces de la app (antes solo pointer-events-none). */}
           <div inert className="select-none space-y-12" aria-describedby="demo-nota">
-          <AgentHomeView displayName="Carlos Ruiz" data={previewAgentHome('full')} />
+          <AgentHomeView displayName="Carlos Ruiz" tx={tx} data={previewAgentHome('full')} />
           <section aria-labelledby="demo-procesos">
             <p className="eyebrow text-gold">Procesos</p>
             <h2 id="demo-procesos" className="mt-2 text-3xl text-paper">Cada atleta con cada universidad, en <em>5 fases</em></h2>

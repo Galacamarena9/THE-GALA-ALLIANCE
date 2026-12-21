@@ -3,7 +3,7 @@ import { ArrowRight, CalendarClock, CheckCircle2 } from 'lucide-react';
 import { cx } from '@/components/ui';
 import { AthleteAvatar } from '@/components/portfolio';
 import {
-  PRIORITY_LABEL, WAITING_LABEL, dueText, todayChipHref, type AgentHomeSummary, type AthletePreviewRow, type DueState,
+  PRIORITY_LABEL, WAITING_LABEL, dueText, todayChipHref, type AthletePreviewRow, type DueState,
   type TodayGroup, type TodayItem, type TodayPriority, type TodaySection,
 } from '@/lib/domain/agent-home';
 
@@ -12,29 +12,6 @@ export const tracked = (kind: string, href: string) => `/app/go?k=${encodeURICom
 
 const BAR: Record<DueState, string> = { overdue: 'bg-danger', today: 'bg-danger', soon: 'bg-warn', upcoming: 'bg-line-strong', new: 'bg-brass' };
 const DUE_TONE: Record<DueState, string> = { overdue: 'text-danger', today: 'text-danger', soon: 'text-warn', upcoming: 'text-muted', new: 'text-brass' };
-
-/** Resumen: cinco cifras con contexto; cada una lleva a donde se resuelve. */
-/** `deadlinesHref`: «#hoy» solo cuando el tablero «Lo que toca hoy» está en la página; si no, a Procesos. */
-export function SummaryStrip({ s, className, deadlinesHref = '#hoy' }: { s: AgentHomeSummary; className?: string; deadlinesHref?: string }) {
-  const items: { label: string; value: number; note: string; href: string; alert?: boolean }[] = [
-    { label: 'Atletas', value: s.athletes, note: 'representados', href: '/app/portfolio' },
-    { label: 'Necesitan atención', value: s.needAttention, note: 'acciones pendientes', href: '/app/portfolio?view=attention', alert: s.needAttention > 0 },
-    { label: 'Oportunidades', value: s.activeOpportunities, note: 'abiertas que encajan', href: '/app/opportunities' },
-    { label: 'Ofertas', value: s.offers, note: 'vivas', href: '/app/portfolio?view=offers' },
-    { label: 'Plazos hoy', value: s.deadlinesToday, note: s.deadlinesToday ? 'vencen hoy' : 'ninguno hoy', href: deadlinesHref, alert: s.deadlinesToday > 0 },
-  ];
-  return (
-    <section aria-label="Resumen" className={cx('grid grid-cols-2 gap-3 sm:grid-cols-5', className)}>
-      {items.map((i, n) => (
-        <Link key={i.label} href={i.href} className={cx('group min-w-0 rounded-[18px] px-5 py-5 shadow-[0_10px_28px_-18px_rgb(15_26_20/0.35)] transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass', i.alert ? 'night-scope bg-night' : 'bg-surface ring-1 ring-line/60', n === 4 && 'col-span-2 sm:col-span-1')}>
-          <span className="flex flex-wrap items-center gap-x-2 break-words text-[11px] font-bold uppercase tracking-[0.12em] text-muted"><i aria-hidden className="not-italic tabular-nums text-brass">{String(n + 1).padStart(2, '0')}</i>{i.label}</span>
-          <span className={cx('mt-3 block font-display text-[48px] leading-none tabular-nums transition-colors', i.alert ? 'text-lime' : 'text-paper group-hover:text-brass')}>{i.value}</span>
-          <span className="mt-1 block break-words text-xs text-faint">{i.note}</span>
-        </Link>
-      ))}
-    </section>
-  );
-}
 
 const PRIORITY_TONE: Record<TodayPriority, string> = { high: 'bg-danger/10 text-danger', medium: 'bg-warn/15 text-paper', low: 'bg-surface-2 text-muted' };
 const SECTION_BAR: Record<TodaySection, string> = { urgent: 'bg-danger', overdue: 'bg-danger', today: 'bg-warn', upcoming: 'bg-line-strong', waiting: 'bg-brass', done: 'bg-ok' };
@@ -162,31 +139,6 @@ function TodayRow({ i, today, lead }: { i: TodayItem; today: string; lead: boole
   );
 }
 
-/** Pipeline en las 5 fases visibles (CASE_PHASES); cada fase lleva al tablero de procesos. */
-export function PipelineStrip({ stages, className }: { stages: { id: string; label: string; count: number }[]; className?: string }) {
-  const max = Math.max(1, ...stages.map((s) => s.count));
-  const total = stages.reduce((n, s) => n + s.count, 0);
-  return (
-    <section aria-labelledby="pipe-h" className={cx('rounded-[var(--radius-card)] border border-line bg-surface', className)}>
-      <div className="flex items-center justify-between border-b border-line px-4 py-3 sm:px-5">
-        <h2 id="pipe-h" className="font-display text-xl text-paper">Procesos <em>por fase</em> <span className="text-sm font-normal text-muted">· {total} {total === 1 ? 'proceso' : 'procesos'}</span></h2>
-        <Link href="/app/pipeline" className="text-sm font-semibold text-brass hover:underline">Tablero</Link>
-      </div>
-      <ol className="space-y-1 p-3">
-        {stages.map((s) => (
-          <li key={s.id}>
-            <Link href="/app/pipeline" className="grid grid-cols-[110px_1fr_28px] items-center gap-3 rounded-lg px-2 py-1.5 text-sm hover:bg-ink focus-visible:outline-2 focus-visible:outline-brass">
-              <span className="truncate text-muted">{s.label}</span>
-              <span className="h-2 overflow-hidden rounded-full bg-surface-2" aria-hidden><span className="block h-full rounded-full bg-brass" style={{ width: `${(s.count / max) * 100}%` }} /></span>
-              <span className="text-right font-semibold tabular-nums text-paper">{s.count}</span>
-            </Link>
-          </li>
-        ))}
-      </ol>
-    </section>
-  );
-}
-
 const rel = (iso: string | null, today: string) => {
   if (!iso) return '—';
   const n = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${iso.slice(0, 10)}T00:00:00Z`)) / 864e5);
@@ -246,11 +198,11 @@ export function AgentHomeSkeleton() {
   return (
     <div className="space-y-5" aria-busy="true" aria-live="polite">
       <span className="sr-only">Cargando tu inicio…</span>
-      <div className={cx(bar, 'h-10 w-72')} />
-      <div className={cx(bar, 'h-[84px]')} />
-      <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
+      <div className="h-[196px] animate-pulse rounded-[24px] bg-night/80" />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[0, 1, 2, 3].map((n) => <div key={n} className={cx(bar, 'h-[104px]')} />)}</div>
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(300px,360px)]">
         <div className="space-y-2 rounded-[var(--radius-card)] border border-line bg-surface p-4">{[0, 1, 2, 3].map((n) => <div key={n} className={cx(bar, 'h-14')} />)}</div>
-        <div className={cx(bar, 'h-64')} />
+        <div className="space-y-5"><div className={cx(bar, 'h-40')} /><div className={cx(bar, 'h-56')} /></div>
       </div>
     </div>
   );

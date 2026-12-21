@@ -1,20 +1,24 @@
 import { Suspense, type ReactNode } from 'react';
 import Link from 'next/link';
-import { MessageSquare, RotateCw, Search } from 'lucide-react';
+import { MessageSquare, RotateCw, Search, SquareKanban, UserPlus } from 'lucide-react';
 import type { SessionContext } from '@/lib/session';
 import { loadAgentHome, type AgentHomeData } from '@/lib/data/agent-home';
 import { EmptyState, Notice, buttonClass, cx } from '@/components/ui';
-import { AgentHomeSkeleton, AthletesPreview, PipelineStrip, SummaryStrip, TodayBoard } from '@/components/agent/HomeParts';
+import { AgentHomeSkeleton, AthletesPreview, TodayBoard } from '@/components/agent/HomeParts';
+import { AgendaPanel, AlertsPanel, CommandHeader, KpiRow, OpportunityRadar, PhasePanel } from '@/components/agent/CommandCenter';
 import { logEvent } from '@/lib/events';
 import { PlanBanner } from '@/components/agency/PlanBanner';
 import { ImportFirst } from '@/components/agent/ImportFirst';
 import { loadAgencyChecklist } from '@/lib/data/onboarding-checklist';
 import { StartHere } from '@/components/onboarding/StartHere';
 import { getT } from '@/lib/i18n/server-t';
+import { dateLocale, makeT, type T } from '@/lib/i18n/t';
+import type { Locale } from '@/lib/i18n/locale';
 
 /**
- * Inicio del agente «Hoy» (reforma 180°): lo que toca hoy → mis atletas → procesos por fase.
- * Todo sale de `loadAgentHome` (proyección segura con la sesión del agente; ver docs/AGENT-HOME.md).
+ * Inicio del agente = centro de mando de la agencia (dic-2026): marcador de lo que necesita atención, cuatro cifras,
+ * «Lo que toca hoy», alertas, procesos por fase, radar de oportunidades, agenda de 14 días y Mis atletas.
+ * Todo sale de `loadAgentHome` (proyección segura con la sesión del agente y su RLS; ver docs/AGENT-HOME.md).
  */
 export function AgentHome({ session }: { session: SessionContext }) {
   return (
@@ -27,22 +31,30 @@ export function AgentHome({ session }: { session: SessionContext }) {
 async function AgentHomeLoader({ session }: { session: SessionContext }) {
   const [data, checklist, tx] = await Promise.all([loadAgentHome(session.userId), loadAgencyChecklist(session.userId), getT()]);
   void logEvent('agent_home_viewed', { attention: data.attention.length, partial: data.partial.length > 0, state: data.state }, `agent_home:${new Date().toISOString().slice(0, 13)}`);
-  return <AgentHomeView displayName={session.displayName} data={data} startHere={checklist ? <StartHere view={checklist} tx={tx} /> : null} />;
+  return <AgentHomeView displayName={session.displayName} data={data} tx={tx} startHere={checklist ? <StartHere view={checklist} tx={tx} /> : null} />;
 }
 
-/** `startHere`: lista «Empieza aquí» (primeros pasos con datos reales); va justo debajo de la cabecera hasta completarla. */
-export function AgentHomeView({ displayName, data, today = new Date().toISOString().slice(0, 10), startHere }: { displayName: string; data: AgentHomeData; today?: string; startHere?: ReactNode }) {
-  const first = displayName.split(' ')[0] || 'agente';
-  const date = new Date(`${today}T12:00:00Z`).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+const ES = Object.assign(makeT('es'), { locale: 'es' as Locale });
+
+/**
+ * `startHere`: lista «Empieza aquí» (primeros pasos con datos reales); va justo debajo de la cabecera hasta completarla.
+ * `tx`: traductor de la petición (castellano si no llega).
+ */
+export function AgentHomeView({ displayName, data, today = new Date().toISOString().slice(0, 10), startHere, tx = ES }: {
+  displayName: string; data: AgentHomeData; today?: string; startHere?: ReactNode; tx?: T & { locale?: Locale };
+}) {
+  const first = displayName.split(' ')[0] || tx('agente');
+  const loc = dateLocale(tx.locale ?? 'es');
+  const date = new Date(`${today}T12:00:00Z`).toLocaleDateString(loc, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 
   if (data.state === 'error') {
     return (
       <div className="space-y-5">
-        <Header first={first} date={date} />
+        <CommandHeader first={first} date={date} tx={tx} />
         <div role="alert" className="rounded-[var(--radius-card)] border border-danger/30 bg-danger/5 p-6">
-          <p className="font-semibold text-paper">No hemos podido cargar tu inicio.</p>
-          <p className="mt-1 text-sm text-muted">Tus datos están a salvo. Vuelve a intentarlo en unos segundos; si sigue fallando, escríbenos desde Ayuda.</p>
-          <Link href="/app" className={cx(buttonClass('secondary', 'sm'), 'mt-4')}><RotateCw className="h-4 w-4" aria-hidden /> Reintentar</Link>
+          <p className="font-semibold text-paper">{tx('No hemos podido cargar tu inicio.')}</p>
+          <p className="mt-1 text-sm text-muted">{tx('Tus datos están a salvo. Vuelve a intentarlo en unos segundos; si sigue fallando, escríbenos desde Ayuda.')}</p>
+          <Link href="/app" className={cx(buttonClass('secondary', 'sm'), 'mt-4')}><RotateCw className="h-4 w-4" aria-hidden /> {tx('Reintentar')}</Link>
         </div>
       </div>
     );
@@ -51,60 +63,58 @@ export function AgentHomeView({ displayName, data, today = new Date().toISOStrin
   if (data.state === 'no_agency') {
     return (
       <div className="space-y-5">
-        <Header first={first} date={date} />
-        <EmptyState title="Aún no tienes agencia" action={<Link href="/app/organization" className={buttonClass('primary')}>Registrar mi agencia</Link>}>
-          Para ver atletas, procesos y ofertas necesitas una agencia verificada. Los datos de cada atleta solo se ven con su permiso.
+        <CommandHeader first={first} date={date} tx={tx} />
+        <EmptyState title={tx('Aún no tienes agencia')} action={<Link href="/app/organization" className={buttonClass('primary')}>{tx('Registrar mi agencia')}</Link>}>
+          {tx('Para ver atletas, procesos y ofertas necesitas una agencia verificada. Los datos de cada atleta solo se ven con su permiso.')}
         </EmptyState>
       </div>
     );
   }
 
   const noAthletes = data.summary.athletes === 0;
+  const actions = (
+    <>
+      <Link href="/app/discover" className={buttonClass('primary')}><Search className="h-4 w-4" aria-hidden /> {tx('Buscar talento')}</Link>
+      <Link href="/app/pipeline" className={buttonClass('secondary')}><SquareKanban className="h-4 w-4" aria-hidden /> {tx('Abrir procesos')}</Link>
+      <Link href="/app/invitar" className={buttonClass('secondary')}><UserPlus className="h-4 w-4" aria-hidden /> {tx('Invitar atletas')}</Link>
+    </>
+  );
   return (
     <div className="flex flex-col gap-5">
-      <Header first={first} date={date} agency={data.agency} />
+      <CommandHeader first={first} date={date} agency={data.agency} attention={noAthletes ? null : data.summary.needAttention} actions={actions} tx={tx} />
       {startHere}
 
       {!data.agency?.verified && (
-        <Notice>Tu agencia está pendiente de verificación: los atletas verán tus propuestas cuando Gala la verifique. <Link href="/app/organization" className="font-semibold underline">Ver estado</Link></Notice>
+        <Notice>{tx('Tu agencia está pendiente de verificación: los atletas verán tus propuestas cuando Gala la verifique.')} <Link href="/app/organization" className="font-semibold underline">{tx('Ver estado')}</Link></Notice>
       )}
       <PlanBanner status={data.plan} />
       {data.partial.length > 0 && (
         <Notice tone="warn">No hemos podido cargar {data.partial.join(', ')}. El resto está al día; vuelve a cargar en un momento.</Notice>
       )}
 
-      {/* Escritorio: resumen arriba. Móvil: Hoy → Mis atletas → Mensajes → Pipeline, y el resumen al final. */}
-      <SummaryStrip s={data.summary} className="order-last sm:order-none" deadlinesHref={noAthletes ? '/app/pipeline' : '#hoy'} />
+      {/* Escritorio: cifras arriba. Móvil: Hoy → Alertas → Mis atletas → Radar → Agenda → Mensajes → Fases, y las cifras al final. */}
+      <KpiRow k={data.command.kpis} deadlinesHref={noAthletes ? '/app/pipeline' : '#agenda'} className="order-last sm:order-none" tx={tx} />
 
       {noAthletes ? (
         <ImportFirst pendingProposals={data.pendingProposals} />
       ) : (
-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
-          <TodayBoard groups={data.today} today={today} className="lg:col-start-1 lg:row-start-1" />
-          <AthletesPreview rows={data.athletes} total={data.summary.athletes} today={today} className="lg:col-start-1 lg:row-start-2" />
-          <div className="flex flex-col gap-5 lg:col-start-2 lg:row-span-2 lg:row-start-1">
-            <Link href="/app/inbox" className="flex items-center gap-3 rounded-[var(--radius-card)] border border-line bg-surface px-4 py-3 text-sm font-semibold text-paper hover:border-brass/50 focus-visible:outline-2 focus-visible:outline-brass">
-              <MessageSquare className="h-5 w-5 text-brass" aria-hidden /> Mensajes
-              <span className="ml-auto text-xs font-normal text-muted">Abrir bandeja</span>
+        <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(300px,360px)] lg:items-start">
+          <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-5">
+            <TodayBoard groups={data.today} today={today} className="order-1 lg:order-none" />
+            <OpportunityRadar radar={data.command.radar} failed={data.partial.includes('oportunidades')} today={today} className="order-4 lg:order-none" tx={tx} />
+            <AthletesPreview rows={data.athletes} total={data.summary.athletes} today={today} className="order-3 lg:order-none" />
+          </div>
+          <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-5">
+            <AlertsPanel alerts={data.command.alerts} locale={loc} className="order-2 lg:order-none" tx={tx} />
+            <PhasePanel stages={data.pipeline} className="order-7 lg:order-none" tx={tx} />
+            <AgendaPanel items={data.command.agenda} today={today} locale={loc} className="order-5 lg:order-none" tx={tx} />
+            <Link href="/app/inbox" className="order-6 flex items-center gap-3 rounded-[var(--radius-card)] border border-line bg-surface px-4 py-3 text-sm font-semibold text-paper hover:border-brass/50 focus-visible:outline-2 focus-visible:outline-brass lg:order-none">
+              <MessageSquare className="h-5 w-5 text-brass" aria-hidden /> {tx('Mensajes')}
+              <span className="ml-auto text-xs font-normal text-muted">{tx('Abrir bandeja')}</span>
             </Link>
-            <PipelineStrip stages={data.pipeline} />
           </div>
         </div>
       )}
     </div>
-  );
-}
-
-function Header({ first, date, agency }: { first: string; date: string; agency?: AgentHomeData['agency'] }) {
-  return (
-    <header className="stadium page-enter flex flex-wrap items-end justify-between gap-4 px-5 py-6 sm:px-10 sm:py-10" style={{ ['--stadium-photo' as string]: 'url(/media/agent-workspace-sm.webp)' }}>
-      <div className="min-w-0">
-        <p className="stadium-tag">Agencia · Hoy</p>
-        <h1 className="mt-3 font-display text-[2.3rem] leading-[0.95] text-white sm:mt-4 sm:text-6xl">Hola, <em>{first}</em>.</h1>
-        <p className="mt-3 hidden text-lg text-muted sm:block">Tus atletas, sus procesos y lo que hay que mover hoy. Nada más.</p>
-        <p className="mt-2 text-xs text-faint sm:mt-1"><span className="inline-block first-letter:uppercase">{date}</span>{agency ? ` · ${agency.name}${agency.verified ? ' ✓' : ''}` : ''}</p>
-      </div>
-      <Link href="/app/discover" className={buttonClass('primary')}><Search className="h-4 w-4" aria-hidden /> Buscar talento</Link>
-    </header>
   );
 }

@@ -39,14 +39,16 @@ export interface AttentionItem {
   cta: { label: string; href: string };
 }
 
-export interface HomeAthlete { id: string; name: string; sportId: string | null; sportName: string | null; positionName: string | null; graduationYear: number | null; status: 'active' | 'requested' | 'other'; lastActivityAt: string | null }
+/** `activeSince`: cuándo aceptó la representación activa (para «+N en 30 días»; sin dato no se cuenta). */
+export interface HomeAthlete { id: string; name: string; sportId: string | null; sportName: string | null; positionName: string | null; graduationYear: number | null; status: 'active' | 'requested' | 'other'; lastActivityAt: string | null; activeSince?: string | null }
 export interface HomeOffer { id: string; athleteId: string; university: string; aidUsd: number | null; deadline: string | null; /** pending | accepted | declined | expired (sin dato = pendiente). */ status?: string }
-export interface HomeCase { id: string; athleteId: string; institution: string; stage: string; nextAction: string | null; nextActionDue: string | null; updatedAt: string; owner?: string | null }
+export interface HomeCase { id: string; athleteId: string; institution: string; stage: string; nextAction: string | null; nextActionDue: string | null; updatedAt: string; owner?: string | null; createdAt?: string | null }
 export interface HomeTask { id: string; caseId: string; title: string; dueDate: string | null; assignee?: string | null; done?: boolean; doneAt?: string | null }
 export interface HomeFollowUp { id: string; athleteId: string; dueDate: string | null; owner?: string | null; doneAt?: string | null }
 /** `waitingOn`: la representación espera a la familia (aprobación de tutor) o a Gala (revisión); null si le toca a la agencia. */
 export interface HomeRepAlert { athleteId: string; text: string; daysLeft: number | null; severe: boolean; waitingOn?: 'family' | 'gala' | null }
-export interface HomeOpportunity { id: string; title: string; organization: string; sportId: string | null; graduationYears: number[]; deadline: string | null; createdAt: string }
+/** `division` y `type` son datos de la propia oportunidad (no del atleta): explican por qué encaja. */
+export interface HomeOpportunity { id: string; title: string; organization: string; sportId: string | null; graduationYears: number[]; deadline: string | null; createdAt: string; division?: string | null; type?: string | null }
 
 export interface AgentHomeInput {
   athletes: HomeAthlete[];

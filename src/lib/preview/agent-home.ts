@@ -3,8 +3,9 @@
  * (buildAttention, summarize…) sobre la cartera y los procesos de ejemplo.
  */
 import type { AgentHomeData } from '@/lib/data/agent-home';
-import { representationAlerts } from '@/lib/domain/portfolio';
+import { representationAlerts, type PortfolioEntry } from '@/lib/domain/portfolio';
 import { athletesPreview, buildAttention, buildToday, pipelineCounts, summarize, type AgentHomeInput } from '@/lib/domain/agent-home';
+import { buildCommandCenter } from '@/lib/domain/command-center';
 import { crmRows, type CrmEntry } from '@/lib/domain/athletes-crm';
 import { previewCases, previewPortfolio } from './fixtures';
 
@@ -19,7 +20,7 @@ export function previewAgentHomeInput(): AgentHomeInput {
 
 export function previewAgentHome(variant: 'full' | 'empty' | 'partial' | 'no_agency' | 'error' = 'full'): AgentHomeData {
   const entries = variant === 'empty' ? [] : previewPortfolio.entries;
-  const input = buildInput(entries, variant === 'empty');
+  const input = variant === 'empty' ? buildInput(entries, true) : withCommandExtras(buildInput(entries, false));
   const athletes = input.athletes;
   const attention = buildAttention(input);
   return {
@@ -27,6 +28,32 @@ export function previewAgentHome(variant: 'full' | 'empty' | 'partial' | 'no_age
     agency: { name: 'Norte Sports Management', verified: true },
     summary: summarize(input, attention), attention, today: buildToday(input, new Date(), attention), athletes: athletesPreview(input, attention), pipeline: pipelineCounts(input.cases),
     partial: variant === 'partial' ? ['ofertas'] : [], pendingProposals: athletes.filter((a) => a.status === 'requested').length,
+    command: buildCommandCenter(input),
+  };
+}
+
+/** Del estado de la base de datos a «quién tiene que moverse», igual que el cargador real. */
+const repAlertsOf = (entries: PortfolioEntry[]) => representationAlerts(entries).map((r) => {
+  const st = entries.find((e) => e.repId === r.repId)?.dbStatus;
+  return { athleteId: r.athleteId, text: r.text, daysLeft: r.daysLeft, severe: r.tone === 'danger', waitingOn: st === 'pending_guardian' ? 'family' as const : st === 'pending_review' ? 'gala' as const : null };
+});
+
+/**
+ * Solo el Inicio de ejemplo (ficticio): una representación que vence en 12 días, una propuesta que espera a la familia
+ * y dos oportunidades más, para que el centro de mando enseñe cada pieza. No toca la entrada que usan otras pantallas.
+ */
+function withCommandExtras(input: AgentHomeInput): AgentHomeInput {
+  const marked = previewPortfolio.entries
+    .filter((e) => e.athleteId === 'a1' || e.athleteId === 'a4')
+    .map((e): PortfolioEntry => (e.athleteId === 'a1' ? { ...e, dbStatus: 'active', endDate: inDays(12) } : { ...e, dbStatus: 'pending_guardian' }));
+  return {
+    ...input,
+    repAlerts: [...input.repAlerts, ...repAlertsOf(marked)],
+    opportunities: [
+      ...input.opportunities,
+      { id: 'op2', title: 'Prueba de fútbol femenino (ejemplo)', organization: 'College de ejemplo', sportId: 'football', graduationYears: [2026], deadline: inDays(9), createdAt: ago(12), division: 'ncaa_d2', type: 'tryout' },
+      { id: 'op3', title: 'Showcase de baloncesto (ejemplo)', organization: 'Academia de ejemplo', sportId: 'basketball', graduationYears: [], deadline: null, createdAt: ago(20), division: null, type: 'camp_showcase' },
+    ],
   };
 }
 
@@ -34,8 +61,9 @@ function buildInput(entries: typeof previewPortfolio.entries, empty: boolean): A
   const athletes = entries.map((e) => ({
     id: e.athleteId, name: e.name, sportId: e.sportId, sportName: e.sportName, positionName: e.positionName, graduationYear: e.graduationYear,
     status: (e.status === 'active' ? 'active' : e.status === 'requested' ? 'requested' : 'other') as 'active' | 'requested' | 'other', lastActivityAt: e.lastNoteAt ?? e.respondedAt,
+    activeSince: e.status === 'active' ? e.respondedAt : null,
   }));
-  const cases = (empty ? [] : previewCases).map((c) => ({ id: c.id, athleteId: c.athleteId, institution: c.institutionName, stage: c.stage, nextAction: c.nextAction, nextActionDue: c.nextActionDue, updatedAt: c.updatedAt, owner: c.ownerName }));
+  const cases = (empty ? [] : previewCases).map((c) => ({ id: c.id, athleteId: c.athleteId, institution: c.institutionName, stage: c.stage, nextAction: c.nextAction, nextActionDue: c.nextActionDue, updatedAt: c.updatedAt, owner: c.ownerName, createdAt: c.createdAt }));
   // Mismos procesos, oferta y tarea que el tablero (src/lib/preview/pipeline.ts): la demo cuenta una sola historia.
   return empty ? { athletes, offers: [], cases: [], tasks: [], followUps: [], repAlerts: [], opportunities: [] } : {
     athletes, cases,
@@ -52,9 +80,9 @@ function buildInput(entries: typeof previewPortfolio.entries, empty: boolean): A
       { id: 'f1', athleteId: 'a3', dueDate: inDays(-1), owner: 'Carlos Ruiz' },
       { id: 'f2', athleteId: 'a2', dueDate: inDays(6), owner: 'Ana Gil' },
     ],
-    repAlerts: representationAlerts(entries).map((r) => ({ athleteId: r.athleteId, text: r.text, daysLeft: r.daysLeft, severe: r.tone === 'danger' })),
+    repAlerts: repAlertsOf(entries),
     coachOutreach: [{ id: 'm1', caseId: 'c1', sentAt: ago(2) }],
-    opportunities: [{ id: 'op1', title: 'Beca parcial de baloncesto masculino (ejemplo)', organization: 'Universidad de ejemplo', sportId: 'basketball', graduationYears: [2027], deadline: inDays(40), createdAt: ago(2) }],
+    opportunities: [{ id: 'op1', title: 'Beca parcial de baloncesto masculino (ejemplo)', organization: 'Universidad de ejemplo', sportId: 'basketball', graduationYears: [2027], deadline: inDays(40), createdAt: ago(2), division: 'ncaa_d1', type: 'athletic_scholarship' }],
   };
 }
 
