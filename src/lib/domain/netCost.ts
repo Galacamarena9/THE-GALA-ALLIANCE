@@ -101,6 +101,17 @@ export function computeNetCost(o: Offer) {
 }
 export type NetCostResult = ReturnType<typeof computeNetCost>;
 
+/**
+ * Índices de las opciones «más económicas» del comparador. Solo compiten las completas (con coste y sin partidas
+ * que falten: una opción incompleta parecería barata solo por faltarle datos) y hace falta al menos dos.
+ */
+export function cheapestComplete(results: NetCostResult[]): number[] {
+  const complete = results.map((r, i) => ({ r, i })).filter(({ r }) => r.gross > 0 && r.unknownCosts.length === 0);
+  if (complete.length < 2) return [];
+  const min = Math.min(...complete.map(({ r }) => r.expected.total));
+  return complete.filter(({ r }) => r.expected.total === min).map(({ i }) => i);
+}
+
 /** Quién paga el primer año en el escenario esperado. Las partes suman el coste bruto (las ayudas no pasan del coste). */
 export function firstYearSplit(o: Offer) {
   const gross = sum(Object.values(o.costs));

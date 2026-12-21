@@ -2533,6 +2533,7 @@ export const EN: Record<string, string> = {
   "Las ayudas superan el coste introducido: revisa los importes o añade las partidas que faltan.": "The aid is higher than the cost entered: check the amounts or add the missing items.",
   "Toda la ayuda es estimada: hasta que llegue por escrito, cuenta con el escenario prudente.": "All the aid is estimated: until it arrives in writing, plan on the cautious scenario.",
   "Más de la mitad del coste es estimación propia: pide a la universidad su coste oficial de asistencia (cost of attendance).": "More than half of the cost is your own estimate: ask the university for its official cost of attendance.",
+  "Solo puede ser «la más económica» una opción con todas las partidas: si faltan costes, el total real será mayor.": "Only an option with every cost line can be \"the cheapest\": if costs are missing, the real total will be higher.",
   "Test de opciones: ¿tengo opciones de beca en EE. UU.?": "Options quiz: do I have a shot at a US scholarship?",
   "Cuatro preguntas para ver dónde encajarías (NCAA, NAIA, JUCO), qué te haría subir de nivel y tu roadmap. Gratis y sin registro.": "Four questions to see where you'd fit (NCAA, NAIA, JUCO), what would take you up a level and your roadmap. Free, no sign-up.",
   "Cuatro preguntas. Te decimos dónde encajarías, qué te haría subir de nivel y por dónde empezar. No guardamos tus respuestas.": "Four questions. We tell you where you'd fit, what would take you up a level and where to start. We don't store your answers.",

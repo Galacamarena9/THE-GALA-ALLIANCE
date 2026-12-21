@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   COST_LABELS, COST_SOURCES, COST_SOURCE_LABELS, COST_SOURCE_SHORT, DIVISIONS, DIVISION_LABEL, OFFER_CHECK_TEXT,
-  computeNetCost, firstYearSplit, offerChecks, parseStoredOffers, safeHttpUrl, sourceCoverage,
+  cheapestComplete, computeNetCost, firstYearSplit, offerChecks, parseStoredOffers, safeHttpUrl, sourceCoverage,
   type AidInputs, type CostInputs, type CostSource, type Division, type Offer,
 } from '@/lib/domain/netCost';
 import { CURRENCIES, fromUsd, isFxRates, type Currency, type FxRates } from '@/lib/domain/fx';
@@ -34,7 +34,7 @@ function NumberInput({ value, onChange, label, fill = false }: { value: number |
       inputMode="numeric"
       value={value ?? ''}
       placeholder="—"
-      onChange={(e) => onChange(e.target.value === '' ? null : Math.max(0, Number(e.target.value)))}
+      onChange={(e) => onChange(e.target.value === '' ? null : Math.min(10_000_000, Math.max(0, Number(e.target.value))))}
       className={`${fill ? 'w-full min-w-0' : 'w-28 shrink-0 sm:w-32'} rounded-lg border border-line-strong bg-ink px-3 py-1.5 text-right text-sm tabular-nums text-paper placeholder:text-faint hover:border-faint focus:border-brass focus:outline-none`}
       aria-label={label}
     />
@@ -109,7 +109,8 @@ export function NetCostCalculator() {
   const setAid = (k: keyof AidInputs, v: number | null) => update({ aid: { ...offer.aid, [k]: v } });
   const removeActive = () => { setOffers((os) => os.filter((_, i) => i !== idx)); setActive(Math.max(0, idx - 1)); };
   const yearsText = tx(`${offer.years} años`);
-  const cheapest = Math.min(...results.map((x) => x.expected.total));
+  const cheapest = new Set(cheapestComplete(results));
+  const someIncomplete = results.some((x) => x.gross > 0 && x.unknownCosts.length > 0);
 
   return (
     <div className="space-y-5">
@@ -141,7 +142,7 @@ export function NetCostCalculator() {
       {/* Solo en el informe impreso: título y datos de cada opción. */}
       <div className="hidden print:block">
         <h2 className="text-2xl font-bold">{tx('Informe del simulador financiero')}</h2>
-        <p className="mt-1 text-sm">{new Date().toLocaleDateString(intl)} · {tx('Importes introducidos en dólares; resultados en')} {shown}.</p>
+        <p className="mt-1 text-sm" suppressHydrationWarning>{new Date().toLocaleDateString(intl)} · {tx('Importes introducidos en dólares; resultados en')} {shown}.</p>
         {offers.map((o) => (
           <table key={o.id} className="mt-4 w-full text-xs">
             <caption className="text-left text-sm font-semibold">{o.name}{o.division ? ` · ${tx(DIVISION_LABEL[o.division])}` : ''}{o.academicYear ? ` · ${o.academicYear}` : ''}</caption>
@@ -215,7 +216,7 @@ export function NetCostCalculator() {
             ))}
           </div>
           <div className="mt-6 grid grid-cols-2 gap-3">
-            <label className="text-sm"><span className="text-muted">{tx('Años')}</span><input type="number" min={1} max={5} value={offer.years} onChange={(e) => update({ years: Math.min(5, Math.max(1, Number(e.target.value) || 4)) })} className={inputClass} /></label>
+            <label className="text-sm"><span className="text-muted">{tx('Años')}</span><input type="number" min={1} max={5} value={offer.years} onChange={(e) => { if (e.target.value !== '') update({ years: Math.min(5, Math.max(1, Math.round(Number(e.target.value)) || 1)) }); }} className={inputClass} /></label>
             <label className="text-sm"><span className="text-muted">{tx('Subida anual de costes %')}</span><input type="number" min={0} max={15} step={0.5} value={offer.annualIncreasePct} onChange={(e) => update({ annualIncreasePct: Math.min(15, Math.max(0, Number(e.target.value) || 0)) })} className={inputClass} /></label>
           </div>
           {offers.length > 1 && <button type="button" onClick={removeActive} className="mt-5 text-xs text-faint underline-offset-2 hover:text-danger hover:underline">{tx('Quitar esta opción')}</button>}
@@ -333,7 +334,7 @@ export function NetCostCalculator() {
               <thead className="text-left text-xs text-faint"><tr><th className="font-normal">{tx('Opción')}</th><th className="font-normal">{tx('Tipo')}</th><th className="text-right font-normal">{tx('Bruto')}</th><th className="text-right font-normal">{tx('Familia/año')}</th><th className="text-right font-normal">{tx('Total esperado')}</th><th className="text-right font-normal">{tx('Total prudente')}</th><th className="text-right font-normal">{tx('Documentado')}</th></tr></thead>
               <tbody className="divide-y divide-line">
                 {offers.map((o, i) => {
-                  const best = results[i].gross > 0 && results[i].expected.total === cheapest;
+                  const best = cheapest.has(i);
                   return (
                     <tr key={o.id}>
                       <td className="py-2 text-paper">{o.name}{best && <span className="ml-2 rounded-full bg-ok/15 px-2 py-0.5 text-xs text-ok">{tx('la más económica')}</span>}</td>
@@ -349,6 +350,7 @@ export function NetCostCalculator() {
               </tbody>
             </table>
           </div>
+          {someIncomplete && <p className="mt-3 text-xs text-faint">{tx('Solo puede ser «la más económica» una opción con todas las partidas: si faltan costes, el total real será mayor.')}</p>}
         </Card>
       )}
 

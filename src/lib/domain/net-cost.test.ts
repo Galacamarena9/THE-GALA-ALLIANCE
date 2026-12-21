@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { computeNetCost, firstYearSplit, offerChecks, parseStoredOffers, projectYears, safeHttpUrl, sourceCoverage, type Offer } from './netCost.ts';
+import { cheapestComplete, computeNetCost, firstYearSplit, offerChecks, parseStoredOffers, projectYears, safeHttpUrl, sourceCoverage, type Offer } from './netCost.ts';
 import { fromUsd, isFxRates, parseEcbDaily } from './fx.ts';
 
 const base = (patch: Partial<Offer> = {}): Offer => ({
@@ -83,6 +83,18 @@ test('simulador: lo guardado en el navegador se valida y se limpia antes de usar
   assert.equal(o.costs.housing, null);
   assert.equal(o.aid.estimated, 1000);
   assert.equal(parseStoredOffers(JSON.stringify(Array.from({ length: 9 }, () => ({ name: 'x' }))))!.length, 5);
+});
+
+test('comparador: «la más económica» solo entre opciones completas, y con al menos dos', () => {
+  const full = (tuition: number): Offer => ({ id: String(tuition), name: 'x', years: 4, annualIncreasePct: 0, aid: { athleticConfirmed: null, academicConfirmed: null, otherConfirmed: null, estimated: null },
+    costs: { tuition, fees: 0, housing: 0, meals: 0, insurance: 0, books: 0, travel: 0, visa: 0, other: 0 } });
+  const empty: Offer = { ...full(0), id: 'e', costs: { tuition: null, fees: null, housing: null, meals: null, insurance: null, books: null, travel: null, visa: null, other: null } };
+  const partial: Offer = { ...full(1000), id: 'p', costs: { ...full(1000).costs, housing: null } };
+  const r = (os: Offer[]) => cheapestComplete(os.map(computeNetCost));
+  assert.deepEqual(r([full(30000), empty]), [], 'una opción vacía no gana ni impide el distintivo: aquí solo hay una completa');
+  assert.deepEqual(r([full(30000), full(20000), empty]), [1]);
+  assert.deepEqual(r([full(30000), full(20000), partial]), [1], 'la incompleta no gana aunque parezca más barata');
+  assert.deepEqual(r([full(20000), full(20000)]), [0, 1], 'empate: las dos');
 });
 
 test('tipo de cambio del BCE: se lee del XML oficial y nunca se inventa', () => {

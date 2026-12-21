@@ -67,14 +67,9 @@ export function YearRangeChart({ rows, fmt, compact, names, ariaLabel }: {
                 width={band}
                 height={ph}
                 fill="transparent"
-                tabIndex={0}
-                role="button"
-                aria-label={`${r.label}: ${names.mid} ${fmt(r.mid)} · ${names.high} ${fmt(r.high)} · ${names.low} ${fmt(r.low)}`}
                 onPointerEnter={() => setActive(i)}
                 onPointerLeave={() => setActive(null)}
-                onFocus={() => setActive(i)}
-                onBlur={() => setActive(null)}
-                className="cursor-default outline-none"
+                className="cursor-default"
               />
             </g>
           );
@@ -84,7 +79,7 @@ export function YearRangeChart({ rows, fmt, compact, names, ariaLabel }: {
         <div
           className="pointer-events-none absolute top-1 z-10 min-w-40 -translate-x-1/2 rounded-lg border border-line-strong bg-surface px-3 py-2 text-xs shadow-lg"
           style={{ left: `${((L + band * active + band / 2) / W) * 100}%` }}
-          role="status"
+          aria-hidden
         >
           <p className="mb-1 text-faint">{cur.label}</p>
           {([[cur.mid, names.mid], [cur.high, names.high], [cur.low, names.low]] as const).map(([v, n]) => (
@@ -111,13 +106,9 @@ export function SplitBar({ parts, fmt, ariaLabel }: { parts: SplitPart[]; fmt: F
         {shown.map((p) => (
           <div
             key={p.key}
-            tabIndex={0}
-            aria-label={`${p.name}: ${fmt(p.value)} (${share(p.value)} %)`}
             onPointerEnter={() => setHover(p.key)}
             onPointerLeave={() => setHover(null)}
-            onFocus={() => setHover(p.key)}
-            onBlur={() => setHover(null)}
-            className={cx('flex items-center overflow-visible rounded px-2 text-[11px] font-semibold text-white outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-paper', hover && hover !== p.key && 'opacity-60')}
+            className={cx('flex items-center overflow-visible rounded px-2 text-[11px] font-semibold text-[#0b0d12] transition-opacity', hover && hover !== p.key && 'opacity-60')}
             style={{ width: `${(p.value / total) * 100}%`, background: p.color }}
           >
             {share(p.value) >= 12 && <span className="tabular-nums">{share(p.value)} %</span>}
@@ -129,7 +120,7 @@ export function SplitBar({ parts, fmt, ariaLabel }: { parts: SplitPart[]; fmt: F
           <li key={p.key} className={cx('flex items-center gap-2 rounded-md px-1.5 py-1', hover === p.key && 'bg-surface-2')}>
             <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: p.color }} />
             <span className="text-muted">{p.name}</span>
-            <span className="ml-auto font-medium tabular-nums text-paper">{fmt(p.value)}</span>
+            <span className="ml-auto font-medium tabular-nums text-paper">{fmt(p.value)} <span className="font-normal text-faint">· {share(p.value)} %</span></span>
           </li>
         ))}
       </ul>
