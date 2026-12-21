@@ -43,12 +43,15 @@ returns boolean language sql stable security definer set search_path = public as
 $$;
 revoke all on function public.org_may_act_on_minor(uuid, uuid) from public, anon, authenticated;
 
--- Para la RLS (se evalúa con los permisos de quien consulta). Solo dice "no" sobre atletas que esa persona ya ve.
+-- Para la RLS (se evalúa con los permisos de quien consulta, así que necesita EXECUTE). Solo dice "no" a quien es
+-- miembro de esa organización y ya ve al atleta: a cualquier otro le responde "sí" y no le revela nada (ni si el
+-- atleta es menor ni si esa agencia lo representa); a esos ya los frena org_can_scope en la misma política.
 create or replace function public.org_may_handle_athlete(p_org uuid, p_athlete uuid)
 returns boolean language sql stable security definer set search_path = public as $$
-  select not public.is_minor(p_athlete)
-      or public.org_may_act_on_minor(p_org, p_athlete)
-      or not public.can_view_athlete(p_athlete, 'profile');
+  select not public.can_view_athlete(p_athlete, 'profile')
+      or not exists (select 1 from public.organization_members m where m.organization_id = p_org and m.user_id = auth.uid())
+      or not public.is_minor(p_athlete)
+      or public.org_may_act_on_minor(p_org, p_athlete);
 $$;
 revoke all on function public.org_may_handle_athlete(uuid, uuid) from public, anon;
 grant execute on function public.org_may_handle_athlete(uuid, uuid) to authenticated;
