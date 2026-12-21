@@ -69,6 +69,12 @@
   --color-c-steel: #62675f;
   --color-c-ash: #a7aca6;
 
+  /* Gráficos (simulador financiero): 3 series categóricas validadas (CVD y contraste) en claro sobre #ffffff.
+     Identidad fija: 1 = lo que paga la familia, 2 = ayuda confirmada, 3 = ayuda estimada. Nunca para texto. */
+  --color-series-1: #257de0;
+  --color-series-2: #f47230;
+  --color-series-3: #00b894;
+
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
   --font-serif: "Fraunces Variable", Georgia, serif;
   --font-display: "Archivo Variable", "Arial Black", "Impact", sans-serif;
@@ -126,6 +132,10 @@ html[data-theme="dark"] {
   --color-night: #07080b;
   --color-night-2: #151821;
   --color-lime: #e6cf8f;
+  /* Series de gráficos validadas sobre la tarjeta oscura #13161d. */
+  --color-series-1: #338ced;
+  --color-series-2: #e76624;
+  --color-series-3: #00a888;
 }
 
 /* Alto contraste (accesibilidad, WCAG AAA en texto principal). */
@@ -145,6 +155,9 @@ html[data-theme="contrast"] {
   --color-ok: #7dffb0;
   --color-warn: #ffd34d;
   --color-danger: #ff9a8c;
+  --color-series-1: #338ced;
+  --color-series-2: #e76624;
+  --color-series-3: #00a888;
 }
 
 body {
