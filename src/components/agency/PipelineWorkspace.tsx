@@ -105,7 +105,8 @@ export function PipelineWorkspace({ cards, closed, initialView, initialOwner = '
       } catch {
         // Sin permiso o error: la acción redirige con el aviso de la página y la tarjeta vuelve sola a su fase.
         setError(tx('No se ha podido mover el proceso: sigue en su fase anterior.'));
-        setFocusReq(null);
+        // La tarjeta se vuelve a montar en su columna de antes: el foco va con ella.
+        setFocusReq({ id: c.id, phase: c.phaseId });
       }
     });
   }
@@ -344,8 +345,8 @@ function CaseCard({ c, mode, tx, pending, dragging, phaseLabel, onMove, onDragSt
 
   return (
     <li data-testid="case-card" data-state={c.state} draggable={canMove && opts.length > 0} onDragStart={onDragStart} onDragEnd={onDragEnd}
-      aria-busy={pending || undefined}
-      className={cx('group rounded-xl border bg-surface p-3.5 shadow-[0_1px_2px_rgb(15_26_20/0.05)] transition hover:shadow-md',
+      aria-busy={pending || undefined} onKeyDown={open ? onKey : undefined}
+      className={cx('group relative rounded-xl border bg-surface p-3.5 shadow-[0_1px_2px_rgb(15_26_20/0.05)] transition hover:shadow-md',
         c.state === 'blocked' || late ? 'border-danger/40' : 'border-line hover:border-brass/50', dragging && 'opacity-50', canMove && 'cursor-grab active:cursor-grabbing',
         pending && 'animate-pulse')}>
       <div className="flex items-start gap-3">
@@ -410,7 +411,7 @@ function CaseCard({ c, mode, tx, pending, dragging, phaseLabel, onMove, onDragSt
         )}
       </div>
       {opts.length > 0 && (
-        <div id={`${uid}-move`} hidden={!open} onKeyDown={onKey} className="mt-2 rounded-xl bg-surface-2 p-2">
+        <div id={`${uid}-move`} hidden={!open} className="mt-2 rounded-xl bg-surface-2 p-2">
           <p className="px-1 pb-1 text-[11px] font-bold uppercase tracking-[0.1em] text-muted">{tx('Mover a la fase')}</p>
           <ul className="grid gap-0.5">
             {opts.map((o) => (

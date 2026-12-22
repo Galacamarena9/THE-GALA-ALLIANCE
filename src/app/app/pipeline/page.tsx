@@ -68,7 +68,7 @@ export default async function PipelinePage({ searchParams }: { searchParams: SP 
       />
 
       {one(sp.movido) && (
-        <div className="mb-4"><Notice tone="danger">{one(sp.movido) === 'sin_permiso' ? tx('No se ha movido: tu rol en la agencia no permite cambiar la fase de este proceso.') : tx('No se ha podido mover el proceso. Inténtalo de nuevo; si se repite, ábrelo y cambia la fase desde su ficha.')}</Notice></div>
+        <div className="mb-4"><Notice tone="danger">{one(sp.movido) === 'sin_permiso' ? tx('No se ha movido: el proceso ya está comprometido o tu rol en la agencia no permite cambiar su fase.') : tx('No se ha podido mover el proceso. Inténtalo de nuevo; si se repite, ábrelo y cambia la fase desde su ficha.')}</Notice></div>
       )}
 
       <details id="nuevo-proceso" className="mb-6 scroll-mt-24 rounded-[var(--radius-card)] border border-line bg-surface p-5" open={!data.cases.length}>

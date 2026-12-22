@@ -557,7 +557,7 @@ export const EN: Record<string, string> = {
   "Sin cargo hasta que acabe tu prueba (queda 1 día).": "No charge until your trial ends (1 day left).",
   "Solicitar alta": "Request activation",
   "El pago online aún no está activo. Envíanos la solicitud y te escribimos para dar de alta el plan; no se cobra nada sin tu confirmación.": "Online payment isn't live yet. Send us the request and we'll write to you to activate the plan; nothing is charged without your confirmation.",
-  "No se ha movido: tu rol en la agencia no permite cambiar la fase de este proceso.": "Not moved: your role in the agency doesn't allow changing this process's stage.",
+  "No se ha movido: el proceso ya está comprometido o tu rol en la agencia no permite cambiar su fase.": "Not moved: the process is already committed, or your role in the agency doesn't allow changing its stage.",
   "No se ha podido mover el proceso. Inténtalo de nuevo; si se repite, ábrelo y cambia la fase desde su ficha.": "The process couldn't be moved. Try again; if it happens again, open it and change the stage from its page.",
   "tu atleta": "your athlete",
   "Este atleta no te ha dado permiso para participar en sus conversaciones (o la representación ya no está activa).": "This athlete hasn't given you permission to take part in their conversations (or the representation is no longer active).",
