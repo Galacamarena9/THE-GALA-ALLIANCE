@@ -42,7 +42,8 @@ Cada afirmación importante lleva una etiqueta:
 - Staging tenía 175 tablas, todas con control de acceso por fila (RLS).
 - Tenía 1 usuario, 0 organizaciones y 0 perfiles de atleta.
 - Aquel día pasaron 510 pruebas de RLS.
-- Hoy `supabase/tests/rls.test.mjs` tiene 531 llamadas a `check()`. Según la revisión independiente del 22-12-2026, la última ejecución local pasó 534 comprobaciones, en una base de datos local desechable.
+- Hoy `supabase/tests/rls.test.mjs` tiene 531 llamadas a `check()`.
+- Ejecución del 22-12-2026: `node supabase/tests/rls.test.mjs` en la rama `fix/menores-canales-org` (commit `912e5be`), sobre un PostgreSQL local desechable. Resultado: 534 comprobaciones correctas y 0 fallos.
 
 No hay clientes, ingresos ni métricas reales. Por tanto, **todo objetivo numérico de este documento es una hipótesis que hay que medir, nunca un resultado.**
 
@@ -79,10 +80,10 @@ No hay clientes, ingresos ni métricas reales. Por tanto, **todo objetivo numér
 2. **La confianza es el producto.**
    - Cada dato del Passport dice de dónde viene: lo declara el atleta, hay un documento, lo confirma el club o viene de una fuente oficial. Lleva fecha y fuente.
    - Cada atleta tiene una sola agencia que le representa, confirmada por él o, si es menor, por su tutor.
-   - TransferRoom ha construido su red en el fútbol profesional sobre la regla «un jugador, un agente verificado» (VERIFICADO, sección 3.4). Allí los jugadores son adultos; en TGA, con menores, el mandato lo confirma el tutor.
+   - TransferRoom ha construido su red en el fútbol profesional sobre la regla «un jugador, un agente verificado» (VERIFICADO, sección 3.4). Allí la cuenta de jugador es para profesionales de 18 años o más; en TGA, con menores, el mandato lo confirma el tutor.
    - ScoutPath y NCSA no enseñan la procedencia de cada dato en sus webs públicas (INFERIDO).
 3. **Menos menú y más «Hoy».**
-   - Cada rol tiene de 5 a 6 entradas de menú. «Hoy» es su centro de mando y le dice qué hacer.
+   - Cada rol tiene como máximo 6 entradas de menú; el Club empieza con 3 hasta la slice 90-6. «Hoy» es su centro de mando y le dice qué hacer.
    - ⌘K (o Ctrl+K) busca todo lo demás.
    - Lo que todavía es promesa se esconde hasta que funcione. La tabla de la sección 5.3 asigna un destino a cada ruta actual.
 4. **Vender con un piloto fundador acompañado y medir, sin testimonios inventados.**
@@ -158,6 +159,7 @@ Los trabajos, los dolores y los tiempos de los «momentos ajá» son **HIPÓTESI
   - Precio fundador: 47 y 119 €/mes de por vida (v3). Solo lo entrega `checkout_plan()` mientras queden plazas, con un máximo de 15.
 - **Declaración de tarifas (VERIFICADO, D-11):** antes de trabajar con un atleta, la agencia declara que sus tarifas no dependen de que el atleta consiga beca.
   - La familia ve esa declaración en la propuesta (`attestationLine` en `src/lib/domain/fee-attestation.ts`).
+  - Hoy la exige el formulario (casilla obligatoria, `src/app/actions/marketplace.ts:101-104`), no la base de datos.
   - Una tarifa ligada a la colocación es un riesgo de elegibilidad para el atleta (bylaws NCAA 12.02.1 y 12.3.3). La investigación está hecha; falta la validación legal.
 - **3 pantallas:**
   - «Hoy», el centro de mando.
@@ -208,7 +210,7 @@ Los trabajos, los dolores y los tiempos de los «momentos ajá» son **HIPÓTESI
 - **3 pantallas:** «Su proceso», «Costes» y «Aprobaciones».
 - **Menores:**
   - La familia es el control.
-  - Cada aprobación queda registrada (evento `guardian_attested`).
+  - Cuando el tutor firma su declaración de tutor queda registrado el evento `guardian_attested` (`src/app/actions/guardian.ts:14-23`). Ese evento no se registra en cada aprobación; que cada aprobación concreta quede registrada está por comprobar.
   - Tiene un canal de seguridad propio (`/app/family/safety`).
   - En España, si el tratamiento se basa en el consentimiento, los menores de 14 años necesitan el de sus padres o tutores (especificación, §12.1).
 
@@ -219,7 +221,9 @@ Los trabajos, los dolores y los tiempos de los «momentos ajá» son **HIPÓTESI
   - Los perfiles no están verificados.
   - Los agentes le mandan de todo. Es el mismo dolor que TransferRoom describe en el fútbol profesional: evitar que te «bombardeen» agentes con jugadores que no encajan (VERIFICADO, blog.transferroom.com, consultado el 21-12-2026).
   - Tiene dudas de elegibilidad y barreras de idioma.
-- **Momento ajá:** publica una necesidad («portera, curso 2027, D2») y recibe 3 candidatos que encajan, con la procedencia de cada dato. Depende del Radar, que está bloqueado por D3 y G9.
+- **Momento ajá:** describe una necesidad («portera, curso 2027, D2»), la comparte con las agencias que elige y recibe candidatos que encajan, con la procedencia de cada dato.
+  - Es la opción (b) de G9, la recomendada. El resultado final, según lo que decida G9.
+  - Depende del Radar, bloqueado por D3 y G9.
 - **Paga o no:** no paga, y es el código de la categoría (MATCH):
   - ScoutPath ofrece cuenta gratuita a los entrenadores (VERIFICADO, scoutpath.eu/pricing, 21-12-2026).
   - Los planes de pago que publica FieldLevel son para atletas (VERIFICADO, centro de ayuda de FieldLevel, sección 3.3). Que el entrenador no pague es INFERIDO: no hay una página de precios vigente que lo diga.
@@ -346,7 +350,7 @@ La portada debe tener un camino claro de «Soy agencia» (decisión G3). El camb
 - Los límites se comprueban al añadir, nunca borrando.
 - Los precios no incluyen IVA.
 - No se cobran comisiones.
-- La agencia declara que sus tarifas no dependen de la beca (D-11).
+- La agencia declara que sus tarifas no dependen de la beca (D-11). Lo exige el formulario de solicitud de representación, con una casilla obligatoria (`src/app/actions/marketplace.ts:101-104`). La base de datos guarda la declaración, pero no impide una representación sin ella.
 
 **El mercado, con fuentes oficiales:**
 
@@ -356,7 +360,7 @@ La portada debe tener un camino claro de «Soy agencia» (decisión G3). El camb
 | **FieldLevel** (support.fieldlevel.com/en/articles/2034971, «Explaining FieldLevel's Premium plans», publicado el 01-10-2026) | Atletas | Silver 29 $/mes o 278 $/año; Gold 49 $/mes o 470 $/año; Platinum 79 $/mes o 758 $/año | VERIFICADO, 22-12-2026. `fieldlevel.com/pricing` y `/pricing/athletes` devuelven 404 (revisión independiente del 22-12-2026) |
 | **NCSA** (ncsasports.org) | Familias | Planes Free, Champion, Elite, MVP y MVP+; **precios no publicados** | VERIFICADO (planes), 21-12-2026. Precios solo de terceros, de unos 1.500 a más de 6.000 $: no verificable |
 | **SportsRecruits** (help.sportsrecruits.com, artículos 213534126 y 213551186) | Clubes e institutos; los atletas reciben Pro a través de su organización o pagan por su cuenta | Precio no público | VERIFICADO (modelo), 22-12-2026 |
-| **TransferRoom** (fútbol profesional, adultos) | Clubes y agencias verificadas, por suscripción | Sin precio público; acceso tras demo y verificación | VERIFICADO (modelo, blog oficial). Cifras de precio solo de terceros |
+| **TransferRoom** (fútbol profesional; la cuenta de jugador es para profesionales de 18 años o más) | Clubes y agencias verificadas, por suscripción | Sin precio público; acceso tras demo y verificación | VERIFICADO (modelo, blog oficial). Cifras de precio solo de terceros |
 | **Hudl Wyscout** (hudl.com/products/wyscout/pricing) | Ojeadores, agencias y clubes | Planes Copper, Mercury, Gold y Diamond; **ningún precio en la página** | VERIFICADO (visita directa), 21-12-2026 |
 | **Teamworks** (teamworks.com/recruiting) | Departamentos de deportes universitarios | Sin precio público | VERIFICADO, 21-12-2026 |
 | **Athletes USA / WARUBI** (athletesusa.org/programa) | Familias | Perfil online y academia 995 €; Premium 2.250 €; plan de pagos de 145 € a la firma y 3.900 € «con el compromiso verbal» con una universidad. **Este último pago está ligado a la colocación: riesgo de elegibilidad** | INFERIDO: aparece en el índice del buscador (capturado el 24-09-2026), pero la visita directa del 21-12-2026 no mostró precio |
@@ -376,7 +380,7 @@ La portada debe tener un camino claro de «Soy agencia» (decisión G3). El camb
   - ScoutPath cubre solo una parte de ese tramo: 149 € hasta 30 atletas.
 - **Las agencias ya cobran a las familias.** Al menos una (JEP) cobra 2.500 € o más.
   - Si TGA vende Core o Elite directamente a esas familias, se pone en medio de la relación con su cliente.
-  - Varias agencias publican pagos ligados a la colocación. Para TGA eso es una señal de que la declaración de tarifas (D-11) aporta valor a la familia, no un argumento de venta.
+  - Al menos una agencia publica pagos ligados a la colocación: JEP (VERIFICADO). En Athletes USA solo aparecen en el índice del buscador (INFERIDO). Para TGA eso es una señal de que la declaración de tarifas (D-11) aporta valor a la familia, no un argumento de venta.
 
 ### 3.4 Benchmark Lab: copiar, diferenciarse o ignorar
 
@@ -384,8 +388,8 @@ La portada debe tener un camino claro de «Soy agencia» (decisión G3). El camb
 |---|---|---|---|
 | El entrenador no paga | ScoutPath (VERIFICADO); FieldLevel cobra solo planes de atleta (VERIFICADO, centro de ayuda) | **MATCH** | Recruit gratis. Ya está así |
 | Precios públicos y prueba gratis | ScoutPath (VERIFICADO); FieldLevel publica sus precios en el centro de ayuda (VERIFICADO) | **MATCH** | Ya está así. No esconder precios detrás de una demo |
-| Un jugador, un agente verificado y confirmado por el jugador | TransferRoom: los jugadores verifican al agente y la relación es uno a uno (VERIFICADO, blog.transferroom.com). Su lado de jugadores es solo para mayores de 18 años, según la revisión independiente del 22-12-2026 | **MATCH, adaptado a menores** | Mandato confirmado por el atleta o, si es menor, por su tutor. Ya existen los eventos `representation_requested`, `representation_accepted` y `representation_revoked` (VERIFICADO, `src/lib/events.ts`) |
-| El club publica lo que busca y los agentes con jugadores que encajan reciben aviso | TransferRoom, «requirements» (VERIFICADO) | **MATCH, adaptado y pendiente de G9** | Radar de oportunidades: la universidad publica una necesidad (`/app/recruit/needs` ya existe) y se avisa a las agencias con atletas que encajan. Puede chocar con «sin marketplace en el MVP» (especificación §35.26) |
+| Un jugador, un agente verificado y confirmado por el jugador | TransferRoom: los jugadores verifican al agente y la relación es uno a uno (VERIFICADO, blog.transferroom.com). La cuenta de jugador es para profesionales de 18 años o más (VERIFICADO, blog.transferroom.com/how-transferrooms-shaping-football-manager-recruitment-in-fm26, 08-10-2025, leído el 22-12-2026) | **MATCH, adaptado a menores** | Mandato confirmado por el atleta o, si es menor, por su tutor. Ya existen los eventos `representation_requested`, `representation_accepted` y `representation_revoked` (VERIFICADO, `src/lib/events.ts`) |
+| El club publica lo que busca y los agentes con jugadores que encajan reciben aviso | TransferRoom, «requirements» (VERIFICADO) | **MATCH, adaptado y pendiente de G9** | Radar de oportunidades, según lo que decida G9 (recomendada la opción b): la universidad comparte una necesidad (`/app/recruit/needs` ya existe) con las agencias que elige. Puede chocar con «sin marketplace en el MVP» (especificación §35.26) |
 | Reglas de cumplimiento integradas en el recruiting | Teamworks, con normas NCAA y solución oficial de la NAIA (VERIFICADO, teamworks.com/blog/naia-partnership) | **DIFFERENTIATE** | TGA avisa y cita la fuente; no certifica. Decide Gala (D4) |
 | Procedencia de cada dato con fecha y fuente | Nadie lo enseña en su web pública (INFERIDO) | **DIFFERENTIATE** | Es la decisión 2 |
 | Familia en el circuito, con informe, simulador de costes y declaración de tarifas | Las agencias lo hacen a mano (INFERIDO) | **DIFFERENTIATE** | Informe a un clic, PR #181 y D-11 |
@@ -408,17 +412,19 @@ La portada debe tener un camino claro de «Soy agencia» (decisión G3). El camb
 
 ### 3.6 Cómo se vende: piloto fundador acompañado
 
-El plan son 8 semanas. Ningún mensaje sale sin el visto bueno de Gala.
+El plan son 9 semanas (60 días). Ningún mensaje sale sin el visto bueno de Gala.
 
 | Semana (días) | Qué se hace | Quién | Umbral para seguir |
 |---|---|---|---|
 | 1 (0–7) | Lista de 40 agencias con web pública en España y en Latinoamérica hispanohablante (en la investigación salieron al menos 10, sección 9). Guiones de entrevista. Demo con datos de ejemplo en `/preview`, sin caras reales ni menores reales | 01, 04 y 09 | Gala aprueba la lista y los guiones |
-| 2–4 (8–30) | Entrevistas de 30 minutos, como pide la especificación en §11: de 10 a 12 agencias, de 4 a 6 entrenadores o universidades y de 3 a 5 atletas o familias | Gala, con preparación de 04 | Al menos 6 de 12 agencias confirman el dolor de «Excel y familias» |
-| 1–3 (0–21) | **Acciones L5 de Gala, con fecha límite el día 21 (12-01-2027):** Stripe en modo real, DPA para agencias, identidad legal en los textos y dominio de Resend verificado (slice 30-7) | Gala, con preparación de 08 y 00 | Hecho antes de importar datos reales |
-| 4–6 (22–45) | Prueba de 30 días e importación de su Excel hecha con ellas | 10 y 05 | **Día 45:** al menos 5 pruebas iniciadas |
+| 2–4 (8–30) | Entrevistas de 30 minutos, como pide la especificación en §11: de 8 a 12 agencias (objetivo de este plan: 10 a 12), de 4 a 6 entrenadores o universidades y de 3 a 5 atletas o familias | Gala, con preparación de 04 | Al menos la mitad de las agencias entrevistadas confirman el dolor de «Excel y familias» |
+| 1–3 (0–21) | **Acciones L5 de Gala, con fecha límite el día 21 (12-01-2027):** Stripe en modo real, identidad legal en los textos, dominio de Resend verificado y **toda la puerta L5 de datos de abajo** (slice 30-7) | Gala, con preparación de 07, 08 y 00 | Cerrado antes de importar datos reales |
+| 4–6 (22–45) | Prueba de 30 días e importación de su Excel hecha con ellas. **Si la puerta L5 no está cerrada, la prueba usa solo datos de ejemplo** | 10 y 05 | **Día 45:** al menos 5 pruebas iniciadas |
 | 7–9 (46–60) | Pase a precio fundador el día 25 de cada prueba | Gala, con 08 | **Día 60:** al menos 3 agencias pagan |
 
 **Puerta L5 antes de importar datos reales de atletas (BLOQUEADO, Gala; especificación §12):**
+
+Tiene que cerrarse antes del día 22 (13-01-2027), dentro de la slice 30-7. Mientras no esté cerrada, cualquier prueba con agencias usa **solo datos de ejemplo**, nunca datos reales de atletas.
 - Contrato de encargo de tratamiento (DPA) con cada agencia.
 - Para cada uso de datos, quién es responsable y quién encargado del tratamiento.
 - Base jurídica por finalidad.
@@ -467,7 +473,8 @@ El plan son 8 semanas. Ningún mensaje sale sin el visto bueno de Gala.
 2. **De la agencia a la universidad** (depende de G9):
    - La agencia comparte un Passport o una lista con un entrenador, que entra gratis.
    - La universidad verifica su organización y publica necesidades.
-   - Otras agencias se suman para responder a esas necesidades. Es el efecto red de TransferRoom.
+   - Con la opción (b) de G9, la recomendada, la universidad comparte cada necesidad con las agencias que elige, sin un listado abierto.
+   - Solo si Gala eligiera la opción (c), otras agencias verificadas podrían sumarse sin invitación. Ese sería el efecto red de TransferRoom.
    - Control: solo las organizaciones revisadas ven a menores (PR #175).
 3. **Del club al jugador:**
    - El club confirma datos y ve quién contacta a sus jugadores.
@@ -492,7 +499,7 @@ El plan son 8 semanas. Ningún mensaje sale sin el visto bueno de Gala.
 
 ### 4.1 Cómo se puntúa (supuestos explícitos)
 
-- **Alcance (R):** agencias del piloto que lo usarían en el trimestre. El máximo es 5: el objetivo de pruebas a día 90 (HIPÓTESIS).
+- **Alcance (R):** agencias del piloto que lo usarían en el trimestre. El máximo es 5: el objetivo de pruebas del día 45 (sección 6.5; HIPÓTESIS).
 - **Impacto (I):** efecto en que la agencia pague o renueve. La escala es 3 masivo, 2 alto, 1 medio, 0,5 bajo y 0,25 mínimo.
 - **Confianza (C):** 100 % si hay código y un dolor citado por competidores; 80 % si la evidencia es parcial o es PROMESA con el dolor claro; 50 % si es una hipótesis; 20 % si depende de terceros.
 - **Esfuerzo (E):** semanas de trabajo de agente. S equivale a 1, M a 2, L a 4 y XL a 8.
@@ -564,7 +571,9 @@ Estado de cada elemento:
 
 ### 5.1 Principios (RECOMENDADO)
 
-1. **De 5 a 7 entradas de primer nivel por rol, como máximo.** Lo demás va en pestañas dentro de cada entrada.
+1. **Como máximo 6 entradas de primer nivel por rol.** El tope de la visión es 7; aquí ninguno pasa de 6. Lo demás va en pestañas dentro de cada entrada.
+   - La agencia tiene 5 entradas hasta la slice 60-1 (Informes) y 6 después.
+   - El Club tiene 3 (Hoy, Plantilla, Mensajes) hasta la slice 90-6.
 2. **«Hoy» es el centro de mando de cada rol.** Responde tres preguntas: qué ha cambiado, qué tengo que hacer y qué está en riesgo.
 3. **⌘K (Ctrl+K en Windows) busca todo:** atletas, universidades, procesos, herramientas y ajustes.
    - Ya existe (VERIFICADO, `src/app/app/CommandPalette.tsx`).
@@ -723,7 +732,7 @@ Base: elementos de `src/lib/domain/navigation.ts` y las 84 páginas de `src/app/
 | **Intelligence** (Recruiting, Scholarship, Organization…) | Pantallas que responden preguntas con datos y enseñan la fuente. **Nunca predicen ni deciden por nadie** | Subtítulos de las pantallas de análisis |
 | **Gala IA** | El asistente: resume y redacta borradores con datos citados. **No inventa datos y no envía nada sin permiso** | ⌘K y botones «Redactar con Gala IA» |
 | **Hoy** | El centro de mando de cada rol. En el atleta se llama «Mi camino» | Menú |
-| **Radar de oportunidades** (Opportunity Radar) | Avisos cuando una necesidad publicada por una universidad verificada encaja con un atleta de la agencia. Pendiente de G9 | Oportunidades |
+| **Radar de oportunidades** (Opportunity Radar) | Una universidad verificada comparte una necesidad y la agencia ve qué atletas suyos encajan. Su alcance, según lo que decida G9 | Oportunidades |
 | **Proceso o caso** | Un atleta con una universidad concreta, de la introducción a la decisión (5 fases) | Procesos y Candidatos |
 | **Declaración de tarifas** | La agencia declara que lo que cobra no depende de que el atleta consiga beca (D-11) | Propuesta de representación |
 
@@ -847,7 +856,7 @@ En la tabla, el primer número es el responsable de la entrega y QA es el reviso
 | **30-4** | Pantalla para que el atleta, o su tutor si es menor, elija qué grupos de datos se pueden exportar (`passport_field_policies.allow_export`, por atleta y grupo de datos) | 05, QA 06 y gobierno 07 | Pruebas negativas: sin permiso, ese dato sale oculto como «Sin permiso del atleta»; el permiso de un menor lo da su tutor | % de celdas «Sin permiso del atleta» en las exportaciones |
 | **30-5** | Kit de venta fundador (L0): demo con datos de ejemplo en `/preview`, una página de resumen, los tres guiones de 3.6 y la lista de 40 agencias para que Gala la apruebe | 04 y 09, revisión de 00 | Gala aprueba el kit. **No se envía nada sin su OK** | Entrevistas agendadas: 10–12 agencias, 4–6 entrenadores y 3–5 familias |
 | 30-6 (en curso) | Passport con la procedencia visible (fase 1 de la PR #179) | 05 y 03, revisión de 07 | Etiqueta, fecha y fuente en cada dato existente | % de datos con procedencia |
-| **30-7 (Gala, L5)** | **Antes del día 21 (12-01-2027):** Stripe en modo real, DPA para agencias, identidad legal en los textos y dominio de Resend verificado | Gala, con preparación de 08 y 00 | Las cuatro cosas hechas, o una fecha nueva escrita en la sección 3.6 | Días desde el «sí» de una agencia hasta la primera factura |
+| **30-7 (Gala, L5)** | **Antes del día 21 (12-01-2027):** Stripe en modo real, identidad legal en los textos y dominio de Resend verificado, más la puerta L5 de datos completa: DPA con cada agencia, responsable o encargado por cada uso, base jurídica por finalidad, EIPD donde haga falta y consentimiento parental para menores de 14 años en España (sección 3.6) | Gala, con preparación de 07, 08 y 00 | Todo cerrado. Si no, nueva fecha escrita en 3.6, y las pruebas siguen solo con datos de ejemplo | Días desde el «sí» de una agencia hasta la primera factura |
 
 **Sobre la slice 30-4:**
 - **Cambia el comportamiento:** los archivos dejarán de ocultar los datos que el atleta permita.
@@ -864,14 +873,14 @@ En la tabla, el primer número es el responsable de la entrega y QA es el reviso
 | 60-4 | Discover con explicación de cada resultado (fase 2 de la PR #179) | 05, QA 06 | Pruebas de que nunca muestra a un menor a una organización no revisada | Búsquedas que acaban en lista | **G1** (deporte piloto) y **D1** |
 | 60-5 | Línea de carrera v1 a partir de `athlete_career` | 05 y 03, QA 06 | Cada temporada con su procedencia | % de Passports con 2 o más temporadas | — |
 | 60-6 | Auditoría WCAG 2.2 AA de las 6 pantallas de 5.5 | 06 | Informe con fallos por gravedad y 0 graves abiertos | Fallos graves abiertos | — |
-| 60-7 | Puerta L5 de datos completa (sección 3.6): EIPD donde haga falta, base jurídica por finalidad, responsable o encargado por cada uso, consentimiento parental para menores de 14 años en España | 07 y 08 preparan; decide Gala | Documento revisado por Gala y, si hace falta, por un abogado | Usos de datos con base jurídica escrita | **L5, Gala** |
+| 60-7 | Repaso de la puerta L5 tras el primer mes con datos reales: conservación y borrado, derechos de las personas y transferencias internacionales (especificación §12.2). La puerta en sí se cierra antes, en 30-7 | 07 y 08 preparan; decide Gala | Documento revisado por Gala y, si hace falta, por un abogado | Usos de datos con base jurídica escrita | **L5, Gala** |
 | 60-8 | Hoy de operación como cola única por urgencia (verificación, seguridad y soporte). «Sistema» sigue aparte y visible | 05 y 03, QA 06 | Los casos con menores salen arriba. Ningún caso se pierde respecto a las colas actuales | Tiempo hasta la primera respuesta | — |
 
 ### 6.3 Días 61 a 90 (hasta el 22-03-2027): red, IA con base y revisión del gate
 
 | ID | Slice | Dueño, QA | Hecho cuando… | Métrica | Bloqueo |
 |---|---|---|---|---|---|
-| 90-1 | Radar de oportunidades v0: una universidad verificada publica una necesidad y se avisa a las agencias con atletas que encajan | 05 y 02, QA 06 | Pruebas negativas: una universidad no ve atletas que no le corresponden y los menores van con control | Necesidades con al menos 1 candidato en 7 días | **D3**, **G9** y universidades activas |
+| 90-1 | Radar de oportunidades v0, según la opción (b) de G9: una universidad verificada comparte una necesidad con las agencias que elige, y cada una de esas agencias ve qué atletas suyos encajan | 05 y 02, QA 06 | Pruebas negativas: una universidad no ve atletas que no le corresponden y los menores van con control | Necesidades con al menos 1 candidato en 7 días | **D3**, **G9** y universidades activas |
 | 90-2 | Capa de proveedor de IA y 25 a 50 casos de prueba de Gala IA para agencias | 07 y 05, QA 06 | Los casos de prueba pasan el umbral (sección 5.6). Nada se envía sin aprobación | % de borradores aceptados sin cambios | **`ANTHROPIC_API_KEY` (L5)** |
 | 90-3 | Fichas de universidad con datos oficiales importados | 05, QA 06 | Cada cifra con fuente y fecha | Universidades con ficha completa | **`COLLEGE_SCORECARD_API_KEY` (L5)** |
 | 90-4 | El club confirma datos: flujo que da «Confirmado por el club» | 05 y 03, QA 06 | Queda registrado quién confirmó y cuándo. Registra `club_data_confirmed` | Datos en N3 o superior | — |
@@ -910,7 +919,7 @@ En la tabla, el primer número es el responsable de la entrega y QA es el reviso
 |---|---|---|
 | Agencia | Importa 10 o más atletas, crea 5 o más procesos y envía 1 informe a una familia | `athlete_invited`, `recruiting_process_started`, `report_shared_with_family` (nuevo, 30-2) |
 | Atleta | Reclama su perfil, llega a «Passport listo» del 70 % o más, tiene 1 verificación y decide qué datos se exportan | `athlete_claimed`, `passport_completed` (existe pero no se registra; 30-2), `verification_requested`, `export_permission_granted` (nuevo, 30-2 y 30-4) |
-| Familia o tutor | Da su aprobación como tutor y abre 1 informe o proceso | `guardian_attested` (no `trial_consent_approved`, que solo cubre la aprobación del tutor para una prueba), `report_opened` (nuevo, 60-1) |
+| Familia o tutor | Firma la declaración de tutor y abre 1 informe o proceso | `guardian_attested`, que se registra al firmar la declaración de tutor (`src/app/actions/guardian.ts:14-23`). No `trial_consent_approved`, que solo cubre la aprobación del tutor para una prueba. Y `report_opened` (nuevo, 60-1) |
 | Universidad o entrenador | Organización verificada, y además 1 necesidad publicada o 3 atletas en lista, y 1 contacto aceptado | `recruiting_need_created`, `athlete_shortlisted`, `contact_accepted` |
 | Club o academia | Confirma datos de 5 o más jugadores | `club_data_confirmed` (nuevo, 90-4) |
 | Operación | Cola del día vacía al final de la jornada (HIPÓTESIS: antes de las 18:00) | `support_case_opened` y estados de las colas |
@@ -940,12 +949,12 @@ Son los mismos umbrales de las secciones 3.6 y 7.
 
 | # | Cómo puede fallar | Señal temprana | Detonante para parar o cambiar |
 |---|---|---|---|
-| 1 | **Las agencias no pagan software.** Son pequeñas y les basta con WhatsApp y Excel | Menos de 6 de 12 agencias entrevistadas reconocen el dolor; menos de 5 pruebas el día 45 | Menos de 2 agencias de pago el día 60 (20-02-2027): **REWORK** de la cuña |
+| 1 | **Las agencias no pagan software.** Son pequeñas y les basta con WhatsApp y Excel | Menos de la mitad de las agencias entrevistadas reconocen el dolor; menos de 5 pruebas el día 45 | Menos de 2 agencias de pago el día 60 (20-02-2027): **REWORK** de la cuña |
 | 2 | **Conflicto de canal:** TGA vende Core, Elite y Signature a familias y compite con su propio cliente | Una agencia pregunta «¿vais a hablar con mis familias?» | Una sola baja de agencia por este motivo: decisión G2 inmediata |
 | 3 | **Arranque en frío de dos lados:** sin universidades activas, el Radar está vacío y la agencia no ve la red. Además, el Radar puede chocar con la especificación (§35.26) | Necesidades publicadas: 0 el día 60 | La agencia tiene que tener valor sola. Si no lo tiene, **REWORK** de la propuesta |
 | 4 | **Dispersión:** 84 páginas, 6 modos y 175 tablas para 0 usuarios; se construye todo a la vez | PR sobre elementos PROMESA antes de la primera agencia que paga | Más del 20 % del trabajo en PROMESA: **PAUSE** de esas PR |
 | 5 | **Incidente con un menor**, como un contacto sin tutor | Cualquier mensaje a un menor sin consentimiento en los registros | Cualquier caso P0: congelar cambios y avisar a Gala ya |
-| 6 | **Datos o tarifas sin base legal:** importar datos de agencias sin la puerta L5 de 3.6, datos de terceros sin licencia, o agencias con tarifas ligadas a la beca (bylaws NCAA 12.02.1 y 12.3.3). Para las tarifas, la investigación está hecha (D-11, PR #104); falta la validación legal | Se pide importar antes de la puerta L5; una agencia se niega a firmar la declaración de tarifas | Datos reales sin DPA o sin base jurídica: **PAUSE** y revisión legal (L5). Agencia sin declaración: no se activa |
+| 6 | **Datos o tarifas sin base legal:** importar datos de agencias sin la puerta L5 de 3.6, datos de terceros sin licencia, o agencias con tarifas ligadas a la beca (bylaws NCAA 12.02.1 y 12.3.3). Para las tarifas, la investigación está hecha (D-11, PR #104); falta la validación legal | Se pide importar antes de la puerta L5; una agencia se niega a firmar la declaración de tarifas | Datos reales sin DPA o sin base jurídica: **PAUSE** y revisión legal (L5). Agencia sin declaración: no se activa. Hoy solo lo impide el formulario; que lo impida también la base de datos sería un cambio L4 |
 | 7 | **Dependencia de la fundadora:** Gala lo hace todo; los agentes construyen y nadie vende | Horas de Gala en producto frente a horas en ventas | Menos de 5 entrevistas el día 30: **PAUSE** de la construcción nueva |
 | 8 | **Respuesta del competidor:** ScoutPath ya vende casi lo mismo, a 199 € y al mismo público | Ventas perdidas que citan a ScoutPath | 2 o más pérdidas frente a ScoutPath: rehacer la diferenciación (confianza, menores, familia) |
 | 9 | **La IA promete de más:** inventa datos, depende de un solo proveedor o dispara el coste | Casos de prueba por debajo del umbral | Cualquier dato inventado en producción: apagar la IA y volver a «solo datos» |
@@ -954,10 +963,10 @@ Son los mismos umbrales de las secciones 3.6 y 7.
 **Veredicto: FRAGILE.**
 - La base técnica es fuerte: seguridad, RLS y lógica de dominio probada.
 - Pero la demanda no está validada, ScoutPath ocupa el mismo nicho a un precio parecido y cobrar está bloqueado por tareas L5 pendientes.
-- **Pasa a ROBUST si el día 60 (20-02-2027) se cumplen tres condiciones:**
-  - 3 o más agencias pagan.
-  - 1 o más universidades responden a una necesidad.
-  - 0 incidentes con menores.
+- **Pasa a ROBUST si se cumplen tres condiciones:**
+  - Día 60 (20-02-2027): 3 o más agencias pagan.
+  - Día 90 (22-03-2027), cuando ya exista el Radar (90-1): 1 o más universidades responden a una necesidad, si G9 lo permite.
+  - Siempre: 0 incidentes con menores.
 
 ---
 
@@ -1015,6 +1024,7 @@ Son los mismos umbrales de las secciones 3.6 y 7.
 - hudl.com/products/wyscout/pricing (21-12-2026, visita directa): planes Copper, Mercury, Gold y Diamond, sin precio.
 - teamworks.com/recruiting, teamworks.com/compliance y teamworks.com/blog/naia-partnership (25-02-2025).
 - blog.transferroom.com, varias entradas de 2021 a 2026: modelo de «agente de confianza», relación uno a uno y «requirements».
+- blog.transferroom.com/how-transferrooms-shaping-football-manager-recruitment-in-fm26 (08-10-2025, leído el 22-12-2026): desde 2023 la cuenta de jugador es para profesionales de 18 años o más.
 - scisports.com/player-agencies: servicios para agencias, sin precio.
 - jepsportselite.com/becas-usa (21-12-2026, visita directa): precios para familias.
 - help.sportsrecruits.com, artículos 213534126 (30-09-2026) y 213551186 (21-10-2026), consultados el 22-12-2026: el club o el instituto da la cuenta Pro a sus atletas.
@@ -1061,7 +1071,6 @@ Se revisaron en la rama de este documento, que sale de `f9a74cc`. La PR #181 se 
 - **Que FieldLevel no cobre a los entrenadores:** INFERIDO. No hay una página de precios vigente que lo diga.
 - **Precios de software para agentes** (The Scout Arena, Quanda, ScoutHub, ScoutUs, GIC Scouting, ScoutBridge, GateFC): se vieron en la sesión de investigación, pero los enlaces exactos no se conservaron. Hay que volver a verificarlos antes de usarlos.
 - **Cifras que declaran las propias empresas** (TransferRoom «más de 800 clubes», SciSports «270.000 jugadores», FirstPoint «35.000 deportistas»): no son auditables.
-- **Datos que vienen solo de la revisión independiente del 22-12-2026:** que el lado de jugadores de TransferRoom sea solo para mayores de 18 años, y las 534 comprobaciones de RLS de la última ejecución local.
 - **Verified Athletics** (citada en la especificación, §3) y **Scoutiq, Uncommitted y Recruiter OS** (PR #179): no se revisaron en esta sesión.
 - **Que las agencias gestionen de 20 a 100 atletas con Excel:** es HIPÓTESIS hasta las entrevistas.
 - **Número de agencias en España o en Europa:** no hay dato fiable. 01 Market Intelligence tendría que hacer un recuento desde cero.
