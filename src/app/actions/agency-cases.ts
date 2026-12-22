@@ -81,7 +81,9 @@ export async function moveCase(formData: FormData) {
   // Nunca un fallo silencioso: el tablero muestra el aviso (QA agente, hallazgo 11).
   if (!parsed.success) redirect('/app/pipeline?movido=error');
   const supabase = await createClient();
-  const { data, error } = await supabase.from('recruiting_cases').update({ stage: parsed.data.stage }).eq('id', parsed.data.id).select('id');
+  const { data, error } = await supabase.from('recruiting_cases').update({ stage: parsed.data.stage }).eq('id', parsed.data.id)
+    // Un proceso comprometido no se mueve desde el tablero, aunque quien arrastra tenga la pantalla sin actualizar.
+    .neq('stage', 'committed').select('id');
   if (error || !data?.length) redirect(`/app/pipeline?movido=${error ? 'error' : 'sin_permiso'}`);
   revalidatePath('/app/pipeline');
   revalidatePath(`/app/pipeline/${parsed.data.id}`);
