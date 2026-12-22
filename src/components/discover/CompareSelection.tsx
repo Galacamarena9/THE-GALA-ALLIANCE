@@ -11,7 +11,7 @@ const FORM_ID = 'compare-pick';
 
 /**
  * Marcar 2 o 3 atletas en Discover y abrir la comparación que ya existe (/app/recruit/compare).
- * Las casillas pertenecen a un formulario GET (ids=…&ids=…): sin JavaScript también funciona.
+ * Las casillas pertenecen a un formulario GET (ids=…&ids=…), el formato que ya acepta la página de comparar.
  */
 export function CompareSelection({ org, action = '/app/recruit/compare', children }: { org?: string | null; action?: string; children: ReactNode }) {
   const tx = useT();
@@ -23,7 +23,7 @@ export function CompareSelection({ org, action = '/app/recruit/compare', childre
         {org && <input type="hidden" name="org" value={org} />}
       </form>
       {children}
-      <div className={n ? 'sticky bottom-4 z-30 mt-4 flex justify-center' : 'sr-only'} aria-live="polite">
+      <div className={n ? 'sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 mt-4 flex justify-center md:bottom-4' : 'sr-only'} aria-live="polite">
         <div className="flex items-center gap-3 rounded-full border border-line-strong bg-night py-1.5 pl-4 pr-1.5 text-sm text-white shadow-[var(--shadow-elevated)]">
           <span className="tabular-nums">{n ? `${n} ${tx('de')} ${COMPARE_MAX} ${tx('para comparar')}` : tx('Marca 2 o 3 atletas para compararlos')}</span>
           {n > 0 && (
