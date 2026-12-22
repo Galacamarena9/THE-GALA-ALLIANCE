@@ -81,9 +81,11 @@ test('en castellano el traductor no cambia nada', () => {
 
 test('QA agente: plan, cartera, bandeja, tablero y facturación tienen sus textos en inglés', () => {
   const agentFiles = [
-    'src/components/agency/PlanBanner.tsx', 'src/components/agent/ImportFirst.tsx', 'src/components/agency/PhaseMoveButtons.tsx',
+    'src/components/agency/PlanBanner.tsx', 'src/components/agent/ImportFirst.tsx', 'src/components/agency/PipelineWorkspace.tsx',
     'src/app/app/portfolio/PortfolioImport.tsx', 'src/app/app/billing/page.tsx', 'src/app/app/pipeline/page.tsx',
     'src/app/app/inbox/nuevo/page.tsx', 'src/components/inbox/AgentInbox.tsx', 'src/app/app/portfolio/[athleteId]/Athlete360View.tsx',
+    // Centro de mando agencia (dic-2026).
+    'src/app/app/AgentHome.tsx', 'src/components/agent/CommandCenter.tsx',
   ];
   const missing: string[] = [];
   for (const f of agentFiles) {
@@ -94,6 +96,11 @@ test('QA agente: plan, cartera, bandeja, tablero y facturación tienen sus texto
   }
   assert.deepEqual(missing, []);
   // Frases con cifras o nombres.
+  assert.equal(en('Procesos visibles: 3 de 5'), 'Processes shown: 3 of 5');
+  assert.equal(en('Venció hace 2 días'), 'Overdue by 2 days');
+  assert.equal(en('En 1 días'), 'In 1 day');
+  assert.equal(en('Actualizado hace 20 días'), 'Updated 20 days ago');
+  assert.equal(en('Revisar si Pinecrest University encaja'), 'Check whether Pinecrest University is a fit');
   assert.equal(en('Prueba gratuita: quedan 12 días.'), 'Free trial: 12 days left.');
   assert.equal(en('Tu prueba gratuita acaba en 3 días.'), 'Your free trial ends in 3 days.');
   assert.equal(en('Atletas: 25 de 25'), 'Athletes: 25 of 25');
@@ -102,4 +109,11 @@ test('QA agente: plan, cartera, bandeja, tablero y facturación tienen sus texto
   assert.equal(en('Conversación con Ana y su familia'), 'Conversation with Ana and their family');
   assert.equal(en('3 conversaciones esperan tu respuesta'), '3 conversations are waiting for your reply');
   assert.equal(es('Atletas: 25 de 25'), 'Atletas: 25 de 25');
+  // Centro de mando: alertas y plazos con cifras.
+  assert.equal(en('3 procesos llevan 14 días o más sin moverse'), "3 processes haven't moved in 14 days or more");
+  assert.equal(en('2 representaciones esperan la aprobación de la familia'), "2 representations are waiting for the family's approval");
+  assert.equal(en('Gala revisa 2 representaciones por un posible solape'), 'Gala is reviewing 2 representations for a possible overlap');
+  assert.equal(en('La representación vence en 1 día'), 'The representation ends in 1 day');
+  assert.equal(en('La representación vence en 12 días'), 'The representation ends in 12 days');
+  assert.equal(en('Cierra en 9 días'), 'Closes in 9 days');
 });

@@ -79,6 +79,8 @@ export interface AthleteAcademics {
   gpa_source?: DataSource;
   english_source?: DataSource;
   tests_source?: DataSource;
+  /** Última actualización de la ficha académica (la pone un trigger). */
+  updated_at?: string | null;
 }
 
 export interface AthleteGoals {
@@ -111,6 +113,7 @@ export interface CareerEntry {
   season_from: string;
   season_to: string | null;
   role: string | null;
+  created_at?: string | null;
 }
 
 export interface Opportunity {

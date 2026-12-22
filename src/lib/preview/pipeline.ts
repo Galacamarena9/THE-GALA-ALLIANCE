@@ -1,6 +1,6 @@
 // Datos FICTICIOS solo para el probador (ENABLE_PREVIEW=1). Pasan por el motor real de siguiente acción.
 import { nextAction, type NAContext, type NextAction } from '@/lib/domain/next-action';
-import { previewCases } from '@/lib/preview/fixtures';
+import { previewCases, previewEntries } from '@/lib/preview/fixtures';
 
 const inDays = (n: number) => new Date(Date.now() + n * 864e5).toISOString();
 
@@ -19,3 +19,9 @@ export function previewPipelineActions(): Map<string, NextAction> {
     CTX[c.id] ?? { repActive: true },
   )]));
 }
+
+/** Promoción de cada atleta ficticio: sale de su ficha de cartera del probador (previewEntries), como en la app. */
+export const previewGradYears = () => new Map(previewEntries.map((e) => [e.athleteId, e.graduationYear]));
+
+/** División de las universidades INVENTADAS del probador (en la app llega del directorio público de universidades). */
+export const previewCaseDivisions = new Map<string, string>([['c1', 'NCAA D1'], ['c2', 'NCAA D2'], ['c3', 'NAIA'], ['c5', 'NCAA D1']]);

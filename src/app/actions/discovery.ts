@@ -5,7 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
 import { requireSession } from '@/lib/session';
-import { loadDiscoveryRoster, loadOneForShortlist } from '@/lib/data/opportunity-discovery';
+import { loadDiscoveryRoster, loadOneForShortlist, rosterUnavailable } from '@/lib/data/opportunity-discovery';
 import { DISCOVERY_FILTER_KEYS, canShortlist, cycleFor, filtersToRecord, parseDiscoveryFilters } from '@/lib/domain/opportunity-discovery';
 
 export type DiscoveryActionState = { ok?: boolean; error?: string; message?: string } | undefined;
@@ -25,6 +25,7 @@ export async function shortlistOpportunity(_prev: DiscoveryActionState, formData
 
   const roster = await loadDiscoveryRoster(session.userId);
   const rep = roster.find((r) => r.id === athlete.data);
+  if (!rep && (await rosterUnavailable(session.userId))) return { error: 'No hemos podido comprobar tu cartera. Vuelve a intentarlo en unos segundos.' };
   if (!rep) return { error: 'No representas a este atleta.' };
 
   const one = await loadOneForShortlist(athlete.data, opportunity.data);

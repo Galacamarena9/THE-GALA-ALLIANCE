@@ -36,6 +36,8 @@ export interface NACase {
 export interface NAContext {
   /** Representación efectiva para esta agencia (activa, en fechas). */
   repActive: boolean;
+  /** No se han podido leer las representaciones: no se sabe si está activa (ni se afirma que no lo está). */
+  repUnknown?: boolean;
   /** Menor sin la aprobación del tutor que hace falta. */
   guardianPending?: boolean;
   /** El rol del agente en la agencia permite escribir. */
@@ -67,6 +69,10 @@ export function nextAction(c: NACase, ctx: NAContext, now: Date = new Date()): N
 
   if (c.stage === 'closed') return mk('closed', { action: 'Proceso cerrado', actor: 'agent', due: null, state: 'done', blocker: null, cta: { label: 'Ver proceso', href: caseHref } });
 
+  // 0 · Si no se ha podido comprobar la representación, no se propone nada ni se dice que terminó.
+  if (ctx.repUnknown) {
+    return mk('rep_unknown', { action: 'Comprobar la representación', actor: 'agent', due: null, state: 'blocked', blocker: 'No hemos podido comprobar la representación: vuelve a cargar la página en unos segundos.', cta: { label: 'Ver proceso', href: caseHref } });
+  }
   // 1 · Sin autoridad no hay acción: la representación manda sobre todo lo demás.
   if (!ctx.repActive) {
     return mk('rep', { action: 'Renovar o revisar la representación', actor: 'agent', due: null, state: 'blocked', blocker: 'La representación no está activa: no puedes actuar en este proceso.', cta: { label: 'Ver representación', href: a360('resumen') } });
