@@ -12,7 +12,11 @@ export interface StatRow {
   team: string;
   competition: string;
   source: 'self_reported' | 'documented' | 'club_verified';
-  sport_stat_definitions: { code: string; label_es: string; label_en?: string | null; unit: string | null; sort_order: number } | null;
+  /** Enlace a la fuente (solo https, lo valida la base de datos). Opcional: las fichas de ejemplo no lo traen. */
+  source_url?: string | null;
+  /** Cuándo se añadió el dato (la ficha lo muestra en la etiqueta de origen). */
+  created_at?: string | null;
+  sport_stat_definitions: { code: string; label_es: string; label_en?: string | null; unit: string | null; sort_order: number; higher_is_better?: boolean | null } | null;
 }
 
 /**
@@ -28,15 +32,15 @@ export async function loadPassport(athleteId: string) {
     supabase.from('athlete_academics').select('*').eq('athlete_id', athleteId).maybeSingle(),
     supabase
       .from('athlete_statistics')
-      .select('id, season, value, source, team, competition, sport_stat_definitions(code, label_es, label_en, unit, sort_order)')
+      .select('id, season, value, source, source_url, created_at, team, competition, sport_stat_definitions(code, label_es, label_en, unit, sort_order, higher_is_better)')
       .eq('athlete_id', athleteId)
       .order('season', { ascending: false }),
     supabase.from('athlete_languages').select('language_code, level').eq('athlete_id', athleteId),
-    supabase.from('athlete_achievements').select('id, title, year, description, source, kind, level').eq('athlete_id', athleteId).order('year', { ascending: false }),
+    supabase.from('athlete_achievements').select('id, title, year, description, source, kind, level, created_at').eq('athlete_id', athleteId).order('year', { ascending: false }),
     supabase.from('parent_athlete_links').select('id, status').eq('athlete_id', athleteId).eq('status', 'approved'),
     supabase.from('private_profile_data').select('date_of_birth').eq('user_id', athleteId).maybeSingle(),
     supabase.from('athlete_finances').select('annual_budget_usd').eq('athlete_id', athleteId).maybeSingle(),
-    supabase.from('athlete_career').select('id, team, league, country, season_from, season_to, role').eq('athlete_id', athleteId).order('season_from', { ascending: false }),
+    supabase.from('athlete_career').select('id, team, league, country, season_from, season_to, role, created_at').eq('athlete_id', athleteId).order('season_from', { ascending: false }),
     supabase.from('athlete_videos').select('id, kind, url, title, season, is_featured').eq('athlete_id', athleteId).order('is_featured', { ascending: false }).order('created_at', { ascending: false }),
     supabase.from('athlete_goals').select('*').eq('athlete_id', athleteId).maybeSingle(),
     supabase.from('athlete_links').select('id, kind, url, verified').eq('athlete_id', athleteId).order('created_at'),

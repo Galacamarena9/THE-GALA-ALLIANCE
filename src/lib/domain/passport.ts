@@ -32,10 +32,14 @@ export const FIXED_PRIVATE = [
   { label: 'Presupuesto familiar', text: 'Solo se usa para calcular tu encaje económico. Nadie más lo ve.' },
 ];
 
-export const PROVENANCE_LABEL: Record<DataSource, { short: string; long: string; who: string }> = {
-  self_reported: { short: 'Declarado', long: 'Declarado por el atleta', who: 'Lo ha indicado el propio atleta.' },
-  documented: { short: 'Documentado', long: 'Respaldado con documentación', who: 'Gala ha revisado un documento que lo respalda.' },
-  club_verified: { short: 'Verificado', long: 'Verificado por una organización', who: 'Lo ha confirmado un club o academia verificados.' },
+/**
+ * Origen de cada dato. `badge` es el texto de la etiqueta que acompaña a cada cifra del Passport (ficha dic-2026).
+ * Solo existen estos tres niveles: no hay datos «oficiales» ni «de federación», así que no se muestran.
+ */
+export const PROVENANCE_LABEL: Record<DataSource, { short: string; long: string; who: string; badge: string }> = {
+  self_reported: { short: 'Declarado', long: 'Declarado por el atleta', who: 'Lo ha indicado el propio atleta.', badge: 'Declarado por el atleta' },
+  documented: { short: 'Documentado', long: 'Respaldado con documentación', who: 'Gala ha revisado un documento que lo respalda.', badge: 'Documento verificado' },
+  club_verified: { short: 'Verificado', long: 'Verificado por una organización', who: 'Lo ha confirmado un club o academia verificados.', badge: 'Confirmado por el club' },
 };
 
 export const VIDEO_KIND_LABEL = {

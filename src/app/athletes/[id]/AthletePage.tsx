@@ -111,7 +111,7 @@ export async function AthletePassportPage({ id }: { id: string }) {
         </div>
       </header>
       <main id="main-content" className="mx-auto max-w-6xl px-3 py-6 sm:px-5 sm:py-10">
-        <PassportView d={d} actions={actions} mode={isOwner ? 'owner' : 'public'} locale={tx.locale} />
+        <PassportView d={d} actions={actions} mode={isOwner ? 'owner' : 'public'} locale={tx.locale} readiness={isOwner ? view.passport.readiness : null} />
 
         {session && !isOwner && ncaaBlocked.length > 0 && (
           <div className="mt-5 rounded-2xl border border-warn/40 bg-warn/10 px-4 py-3 text-sm text-warn" role="status">
