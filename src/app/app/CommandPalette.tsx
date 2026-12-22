@@ -104,8 +104,8 @@ export function CommandPalette({ mode, people = [], remote = true, demo }: {
     setOpen(false);
     setQ('');
     setSelKey(null);
-    // Un fallo no se queda guardado: al volver a abrir se reintenta.
-    setCache((c) => Object.fromEntries(Object.entries(c).filter(([, v]) => !v.failed)));
+    // Lo guardado solo vale mientras está abierto: al volver a abrir se reintenta un grupo que falló y sale lo recién creado.
+    setCache({});
   }, []);
 
   useEffect(() => {
