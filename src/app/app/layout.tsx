@@ -57,7 +57,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <I18nProvider locale={locale}>
     <div className="min-h-dvh" lang={locale}>
-      <header className="sticky top-0 z-40 border-b border-line bg-surface/90 backdrop-blur-xl">
+      <header className="no-print sticky top-0 z-40 border-b border-line bg-surface/90 backdrop-blur-xl">
         <div className="flex h-16 items-center gap-3 px-4 sm:px-6 lg:pl-0">
           <div className="app-brand w-auto shrink-0 lg:w-[260px] lg:px-6"><Logo href="/app" /></div>
           <div className="flex min-w-0 flex-1 justify-end md:justify-start">
@@ -78,10 +78,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
       <div className="flex">
         {/* Tablet: raíl compacto de iconos con los mismos destinos. */}
-        <aside className="night-scope sticky top-16 hidden h-[calc(100dvh-4rem)] w-[72px] shrink-0 bg-night py-4 md:block lg:hidden" aria-label={tx('Navegación compacta')}>
+        <aside className="no-print night-scope sticky top-16 hidden h-[calc(100dvh-4rem)] w-[72px] shrink-0 bg-night py-4 md:block lg:hidden" aria-label={tx('Navegación compacta')}>
           <Suspense><Sidebar mode={mode} compact moreLabel={moreLabel} /></Suspense>
         </aside>
-        <aside className="night-scope sticky top-16 hidden h-[calc(100dvh-4rem)] w-[260px] shrink-0 overflow-y-auto bg-night px-3 py-5 lg:block">
+        <aside className="no-print night-scope sticky top-16 hidden h-[calc(100dvh-4rem)] w-[260px] shrink-0 overflow-y-auto bg-night px-3 py-5 lg:block">
           <Suspense><Sidebar mode={mode} moreLabel={moreLabel} /></Suspense>
           <div className="mx-2 mt-8 rounded-2xl border border-line bg-surface/60 p-4">
             <p className="text-sm font-bold text-paper">{tx('¿No sabes por dónde empezar?')}</p>
@@ -92,7 +92,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <div className="page-enter mx-auto max-w-6xl"><Suspense><Breadcrumbs mode={mode} /></Suspense>{children}</div>
         </main>
       </div>
-      <Suspense><MobileNav mode={mode} /></Suspense>
+      <div className="no-print"><Suspense><MobileNav mode={mode} /></Suspense></div>
     </div>
     </I18nProvider>
   );

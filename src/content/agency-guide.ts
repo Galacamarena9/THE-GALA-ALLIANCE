@@ -87,7 +87,7 @@ export const AGENCY_GUIDE_PHASES: AgencyGuidePhase[] = CASE_PHASES.map((p) => ({
 
 /** Ventana de contacto NCAA tal como la aplica la plataforma (espejo de src/lib/domain/ncaa.ts). */
 export const NCAA_WINDOW_RULES = [
-  'NCAA Division I: primer contacto de reclutamiento a partir del 15 de junio al acabar el 2.º curso de secundaria (en béisbol, el 1 de agosto; en lacrosse, el 1 de septiembre).',
+  'NCAA Division I: primer contacto de reclutamiento a partir del 15 de junio al acabar el 2.º curso de secundaria (en béisbol, el 1 de agosto; en sóftbol, el 1 de septiembre al empezar el 3.º curso; en lacrosse, el 1 de septiembre).',
   'NCAA Division II: a partir del 15 de junio al acabar el 2.º curso de secundaria.',
   'NCAA Division III, NAIA y NJCAA: la plataforma no aplica límite al contacto electrónico.',
   'Una universidad sin división declarada se trata como Division I, la regla más restrictiva.',
