@@ -5,12 +5,15 @@ import { noteGap, type DataGap } from '@/lib/domain/data-gaps';
 import { loadPortfolio } from '@/lib/data/portfolio';
 import type { MyOrg } from '@/lib/data/orgs';
 import type { AgencyRole } from '@/lib/domain/agency-cases';
+import type { Division } from '@/lib/types';
 
 export interface CaseRow {
   id: string; agencyId: string; athleteId: string; athleteName: string; institutionName: string;
   sportId: string | null; cycle: string; stage: string; ownerId: string | null; ownerName: string | null;
   contactId: string | null; nextAction: string | null; nextActionDue: string | null;
   sharedWithAthlete: boolean; outcomeReason: string | null; updatedAt: string; createdAt: string;
+  /** División de la universidad del directorio público (institutions), solo si el proceso está enlazado a una. */
+  division?: Division | null;
 }
 export interface ContactRow {
   id: string; agencyId: string; institutionName: string; sportId: string | null; name: string;
@@ -36,8 +39,11 @@ type RawCase = {
   id: string; agency_id: string; athlete_id: string; institution_name: string; sport_id: string | null; cycle: string;
   stage: string; owner_id: string | null; contact_id: string | null; next_action: string | null; next_action_due: string | null;
   shared_with_athlete: boolean; outcome_reason: string | null; updated_at: string; created_at: string;
+  /** Relación muchos-a-uno: PostgREST devuelve un objeto (o null); se acepta también lista por si acaso. */
+  institutions?: { division: Division | null } | { division: Division | null }[] | null;
 };
-export const CASE_COLUMNS = 'id, agency_id, athlete_id, institution_name, sport_id, cycle, stage, owner_id, contact_id, next_action, next_action_due, shared_with_athlete, outcome_reason, updated_at, created_at';
+/** La división llega del directorio público de universidades (lectura abierta), igual que en la ficha del proceso. */
+export const CASE_COLUMNS = 'id, agency_id, athlete_id, institution_name, sport_id, cycle, stage, owner_id, contact_id, next_action, next_action_due, shared_with_athlete, outcome_reason, updated_at, created_at, institutions(division)';
 
 export function mapCase(r: RawCase, names: Map<string, string>): CaseRow {
   return {
@@ -45,7 +51,7 @@ export function mapCase(r: RawCase, names: Map<string, string>): CaseRow {
     institutionName: r.institution_name, sportId: r.sport_id, cycle: r.cycle, stage: r.stage, ownerId: r.owner_id,
     ownerName: r.owner_id ? names.get(r.owner_id) ?? null : null, contactId: r.contact_id, nextAction: r.next_action,
     nextActionDue: r.next_action_due, sharedWithAthlete: r.shared_with_athlete, outcomeReason: r.outcome_reason,
-    updatedAt: r.updated_at, createdAt: r.created_at,
+    updatedAt: r.updated_at, createdAt: r.created_at, division: (Array.isArray(r.institutions) ? r.institutions[0] : r.institutions)?.division ?? null,
   };
 }
 
@@ -93,7 +99,7 @@ export const loadAgencyCases = cache(async (userId: string): Promise<AgencyCases
   return {
     agencies, myRole, members, failed,
     athletes: entries.filter((e) => e.status === 'active').map((e) => ({ id: e.athleteId, name: e.name, agencyId: e.agencyId, sportId: e.sportId })),
-    cases: ((cases ?? []) as RawCase[]).map((r) => mapCase(r, names)),
+    cases: ((cases ?? []) as unknown as RawCase[]).map((r) => mapCase(r, names)),
     contacts: ((contacts ?? []) as {
       id: string; agency_id: string; institution_name: string; sport_id: string | null; name: string; role_title: string | null;
       email: string | null; phone: string | null; notes: string | null; created_at: string;

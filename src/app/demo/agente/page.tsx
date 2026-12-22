@@ -10,7 +10,7 @@ import { previewAgentHome, previewCrmRows } from '@/lib/preview/agent-home';
 import { PLANS } from '@/content/plans';
 import { PipelineBoard } from '@/components/agency/PipelineBoard';
 import { previewCases, previewSports } from '@/lib/preview/fixtures';
-import { previewPipelineActions } from '@/lib/preview/pipeline';
+import { previewCaseDivisions, previewGradYears, previewPipelineActions } from '@/lib/preview/pipeline';
 import { getT } from '@/lib/i18n/server-t';
 
 export const metadata: Metadata = publicMeta({
@@ -49,7 +49,7 @@ export default async function AgentDemoPage() {
             <p className="eyebrow text-gold">Procesos</p>
             <h2 id="demo-procesos" className="mt-2 text-3xl text-paper">Cada atleta con cada universidad, en <em>5 fases</em></h2>
             <p className="mt-2 max-w-2xl text-muted">{tx('Introducción, evaluación, visita o prueba, oferta y decisión. Cada tarjeta dice qué toca, a quién le toca y para cuándo. Lo bloqueado y lo vencido salen primero.')}</p>
-            <div className="mt-6"><PipelineBoard cases={previewCases} view="board" sportName={new Map(previewSports.map((s) => [s.id, s.name_es]))} actions={previewPipelineActions()} /></div>
+            <div className="mt-6"><PipelineBoard cases={previewCases} view="board" sportName={new Map(previewSports.map((s) => [s.id, s.name_es]))} actions={previewPipelineActions()} gradYearOf={previewGradYears()} divisionOf={previewCaseDivisions} /></div>
           </section>
           <section aria-labelledby="demo-cartera">
             <p className="eyebrow text-gold">Atletas</p>

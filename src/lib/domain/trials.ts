@@ -257,6 +257,7 @@ export const TRIAL_ERROR: Record<string, string> = {
   'row-level security': 'No tienes permiso para hacer esto.',
   'permission denied': 'No tienes permiso para hacer esto.',
   team_not_in_org: 'Ese equipo no pertenece a tu organización.',
+  reviewed_organization_required: 'Para ver y contactar a menores revisamos tu organización a mano: escríbenos a contact@thegalaalliance.com y lo hacemos.',
   duplicate: 'Ya existe: no se ha duplicado.',
 };
 export function trialErrorMessage(message: string | undefined) {

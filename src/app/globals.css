@@ -74,12 +74,13 @@
   --color-series-1: #257de0;
   --color-series-2: #f47230;
   --color-series-3: #00b894;
-  /* Procesos por fase (centro de mando): rampa ordinal de un solo tono, de Introducción (claro) a Decisión (oscuro).
-     Validada con dataviz --ordinal sobre #ffffff (extremo claro 2,27:1). Nunca para texto. */
-  --color-phase-1: #7fb89c;
-  --color-phase-2: #559c7d;
-  --color-phase-3: #2f7f5f;
-  --color-phase-4: #18604a;
+
+  /* Fases del tablero de procesos (Agency OS): rampa ordinal de un solo tono, de la fase 1 (clara) a la 5 (intensa).
+     Validada con dataviz/validate_palette.js --ordinal sobre la tarjeta de cada tema. Solo marcas (barra, punto), nunca texto. */
+  --color-phase-1: #78bb98;
+  --color-phase-2: #489c76;
+  --color-phase-3: #25805d;
+  --color-phase-4: #126043;
   --color-phase-5: #0b3d2e;
 
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
@@ -143,12 +144,11 @@ html[data-theme="dark"] {
   --color-series-1: #338ced;
   --color-series-2: #e76624;
   --color-series-3: #00a888;
-  /* Procesos por fase: rampa ordinal en oro, validada sobre #13161d (de oscuro a claro). */
-  --color-phase-1: #806a2f;
-  --color-phase-2: #a08640;
-  --color-phase-3: #bfa45a;
-  --color-phase-4: #d9bf78;
-  --color-phase-5: #f0dfae;
+  --color-phase-1: #6f5d2c;
+  --color-phase-2: #977f3d;
+  --color-phase-3: #bca055;
+  --color-phase-4: #dcc077;
+  --color-phase-5: #f2dfa6;
 }
 
 /* Alto contraste (accesibilidad, WCAG AAA en texto principal). */
@@ -171,11 +171,10 @@ html[data-theme="contrast"] {
   --color-series-1: #338ced;
   --color-series-2: #e76624;
   --color-series-3: #00a888;
-  /* Procesos por fase: rampa ordinal en lima, validada sobre #0b0b0b. */
-  --color-phase-1: #5f6b1f;
-  --color-phase-2: #83932a;
-  --color-phase-3: #a8bd38;
-  --color-phase-4: #cbe350;
+  --color-phase-1: #5d6b1c;
+  --color-phase-2: #84992a;
+  --color-phase-3: #a9c43a;
+  --color-phase-4: #cbe64f;
   --color-phase-5: #e4ff7a;
 }
 
