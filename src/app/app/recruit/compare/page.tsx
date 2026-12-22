@@ -28,7 +28,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
   const session = await requireSession();
   const sp = await searchParams;
   const { orgs, org } = await currentRecruitOrg(session.userId, sp.org);
-  // «a,b,c» (enlace) o ids=a&ids=b (casillas de Discover, también sin JavaScript): solo UUID, sin repetir, máx. 3.
+  // «a,b,c» (enlace) o ids=a&ids=b (barra «Comparar» de Discover): solo UUID, sin repetir, máx. 3.
   const ids = parseCompareIds(sp.ids);
   const supabase = await createClient();
   const none = Promise.resolve({ data: [] });

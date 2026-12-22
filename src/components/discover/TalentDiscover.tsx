@@ -6,7 +6,7 @@ import type { Division } from '@/lib/types';
 import { DIVISION_LABEL } from '@/lib/domain/labels';
 import { ENGLISH_LABEL, ENGLISH_LEVELS, SIDE_LABEL, type TalentFilters } from '@/lib/domain/talent-search';
 import { TALENT_COLUMN_SORTS, TALENT_SECTIONS, columnSort, evidenceSignals, sectionCounts, type DiscoverView } from '@/lib/domain/discover-view';
-import { AthleteCard, flag, type DirectoryRow } from '@/components/AthleteCard';
+import { AthleteCard, type DirectoryRow } from '@/components/AthleteCard';
 import { buttonClass, cx, inputClass } from '@/components/ui';
 import { saveAthlete } from '@/app/actions/lists';
 import { DivisionTags, EvidenceMeter, FilterCheck, FilterSection, Monogram, SortHeader, fieldLabel, table } from './parts';
@@ -226,7 +226,7 @@ export function TalentResults({ tx, locale, rows, view, sort, sortHref, sportNam
                     <div className="min-w-0">
                       <Link href={`/athletes/${a.user_id}`} className="block truncate font-semibold text-paper hover:text-brass">{name}</Link>
                       <span className="block truncate text-xs text-faint">
-                        {cc && <><span aria-hidden>{flag(cc)} </span><span className="sr-only">{countryName(cc) ?? cc} · </span></>}
+                        {cc && <><span title={countryName(cc) ?? cc}><span aria-hidden>{cc}</span><span className="sr-only">{countryName(cc) ?? cc}</span></span> · </>}
                         {a.sport_id ? sportName(a.sport_id) : '—'}
                       </span>
                     </div>

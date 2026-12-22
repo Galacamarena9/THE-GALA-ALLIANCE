@@ -8,7 +8,7 @@ import { DIVISION_LABEL } from '@/lib/domain/labels';
 import { ENGLISH_LABEL as LEVEL_LABEL } from '@/lib/domain/talent-search';
 import { ncaaWindow } from '@/lib/domain/ncaa';
 import { RECRUIT_COLUMN_SORTS, columnSort, evidenceSignals, fitCell, type DiscoverView } from '@/lib/domain/discover-view';
-import { AthleteCard, flag } from '@/components/AthleteCard';
+import { AthleteCard } from '@/components/AthleteCard';
 import { Badge, cx } from '@/components/ui';
 import { AddToShortlist } from '@/components/recruit/RecruitForms';
 import { QuickViewButton, QuickViewProvider, ScrollMemory } from '@/components/recruit/QuickView';
@@ -23,18 +23,21 @@ export const shortDivision = (d: string) => (DIVISION_LABEL[d as Division] ?? d)
  * Cada columna sale de un dato que la base de datos ya ha filtrado por la privacidad del atleta: lo oculto llega
  * NULL y se muestra «—». La comparación reutiliza /app/recruit/compare (2 o 3 atletas).
  */
-export function RecruitResults({ tx, locale, rows, view, posName, sportName, countryName, org, lists, members, need, isCollege, division, sort, sortHref, scrollKey, compareAction, now = new Date() }: {
+export function RecruitResults({ tx, locale, rows, view, posName, sportName, countryName, org, lists, members, need, isCollege, division, sort, sortHref, scrollKey, selectionKey = '', compareAction, now = new Date() }: {
   tx: T; locale: Locale; rows: DiscoverRow[]; view: DiscoverView;
   posName: (id: number | null) => string | undefined; sportName: (id: string | null) => string | undefined; countryName: (cc: string) => string | undefined;
   org: { id: string; pipeline: boolean; tasks: boolean }; lists: { id: string; name: string }[]; members: { id: string; name: string }[];
   need: boolean; isCollege: boolean; division: Division | null; sort: string; sortHref: (next: string) => string; scrollKey: string;
-  compareAction?: string; now?: Date;
+  /** selectionScope() de la búsqueda: si cambia (otro filtro), la selección de «Comparar» se vacía. */
+  selectionKey?: string; compareAction?: string; now?: Date;
 }) {
   const fmtDay = new Intl.DateTimeFormat(dateLocale(locale), { day: 'numeric', month: 'short', year: 'numeric' });
   const meta = (r: DiscoverRow) => [posName(r.primary_position_id), r.graduation_year && `${tx('Promoción')} ${r.graduation_year}`, r.country].filter(Boolean).join(' · ');
-  const ncaa = (r: DiscoverRow) => {
+  // Sin promoción no se puede calcular la fecha NCAA: se dice, en tono neutro (nunca «disponible» por defecto).
+  const ncaa = (r: DiscoverRow): { tone: 'ok' | 'warn' | 'muted'; text: string } => {
+    if (r.graduation_year == null) return { tone: 'muted', text: tx('Sin promoción indicada') };
     const w = ncaaWindow(r.graduation_year, division, r.sport_id, now);
-    return w.open ? { open: true, text: tx('Contacto disponible') } : { open: false, text: `${tx('Contacto desde')} ${fmtDay.format(new Date(`${w.opensOn}T12:00:00Z`))}` };
+    return w.open || !w.opensOn ? { tone: 'ok', text: tx('Contacto disponible') } : { tone: 'warn', text: `${tx('Contacto desde')} ${fmtDay.format(new Date(`${w.opensOn}T12:00:00Z`))}` };
   };
   const col = (c: string) => {
     const s = columnSort(c, sort, RECRUIT_COLUMN_SORTS);
@@ -49,7 +52,7 @@ export function RecruitResults({ tx, locale, rows, view, posName, sportName, cou
       user_id: r.user_id, display_name: r.display_name, avatar_url: null, height_cm: r.height_cm, has_video: r.has_video, verified_stats: r.verified_stats, fit: r.fit, meta: meta(r),
     }))}>
       <ScrollMemory storageKey={scrollKey} />
-      <CompareSelection org={org.id} action={compareAction}>
+      <CompareSelection key={selectionKey} org={org.id} action={compareAction}>
         {view === 'table' ? (
           <div className={table.wrap} data-testid="discover-table">
             <table className={cx(table.table, 'min-w-[1040px]')}>
@@ -95,7 +98,7 @@ export function RecruitResults({ tx, locale, rows, view, posName, sportName, cou
                       <td className={cx(table.td, 'text-right text-paper')}>{formatHeight(r.height_cm, locale) ?? <span className="text-faint">—</span>}</td>
                       <td className={table.td}><DivisionTags divisions={r.target_divisions} label={shortDivision} /></td>
                       <td className={table.td}>
-                        {r.country ? <><span aria-hidden>{flag(r.country)} {r.country}</span><span className="sr-only">{countryName(r.country) ?? r.country}</span></> : <span className="text-faint">—</span>}
+                        {r.country ? <span title={r.country}>{countryName(r.country) ?? r.country}</span> : <span className="text-faint">—</span>}
                       </td>
                       <td className={table.td}>{r.english_level ? tx(LEVEL_LABEL[r.english_level] ?? r.english_level) : <span className="text-faint">—</span>}</td>
                       <td className={table.td}><EvidenceMeter tx={tx} signals={evidenceSignals({ verifiedStats: r.verified_stats, academicsDocumented: r.academics_documented, hasVideo: r.has_video })} /></td>
@@ -103,7 +106,7 @@ export function RecruitResults({ tx, locale, rows, view, posName, sportName, cou
                         <td className={cx(table.td, 'text-right')}>
                           {f ? (
                             <span className="inline-flex flex-col items-end leading-tight">
-                              <span className={cx('font-display text-lg font-bold', f.tone === 'ok' ? 'text-ok' : f.tone === 'danger' ? 'text-danger' : 'text-paper')}>{f.text}</span>
+                              <span className={cx('font-display text-lg font-bold', f.tone === 'ok' ? 'text-ok' : f.tone === 'danger' ? 'text-danger' : 'text-paper')}>{f.text === 's/d' ? tx('s/d') : f.text}</span>
                               <span className="text-[11px] text-muted">{tx(f.note)}</span>
                             </span>
                           ) : <span className="text-faint">—</span>}
@@ -111,7 +114,7 @@ export function RecruitResults({ tx, locale, rows, view, posName, sportName, cou
                       )}
                       {w && (
                         <td className={table.td}>
-                          <span className={cx('inline-flex items-center gap-1.5 text-xs font-medium', w.open ? 'text-ok' : 'text-warn')}>
+                          <span className={cx('inline-flex items-center gap-1.5 text-xs font-medium', w.tone === 'ok' ? 'text-ok' : w.tone === 'warn' ? 'text-warn' : 'text-muted')}>
                             <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-current" />{w.text}
                           </span>
                         </td>
@@ -142,12 +145,12 @@ export function RecruitResults({ tx, locale, rows, view, posName, sportName, cou
                           </div>
                           {f && (
                             <div className="text-right leading-tight">
-                              <p className={cx('font-display text-2xl font-bold tabular-nums', f.tone === 'ok' ? 'text-ok' : f.tone === 'danger' ? 'text-danger' : 'text-paper')}>{f.text}</p>
+                              <p className={cx('font-display text-2xl font-bold tabular-nums', f.tone === 'ok' ? 'text-ok' : f.tone === 'danger' ? 'text-danger' : 'text-paper')}>{f.text === 's/d' ? tx('s/d') : f.text}</p>
                               <p className="text-[11px] text-muted">{tx(f.note)}</p>
                             </div>
                           )}
                         </div>
-                        {w && <p>{w.open ? <Badge tone="ok">{w.text}</Badge> : <Badge tone="warn">{w.text}</Badge>}</p>}
+                        {w && <p><Badge tone={w.tone === 'muted' ? 'neutral' : w.tone}>{w.text}</Badge></p>}
                         {r.fit && (
                           <details className="text-xs">
                             <summary className="cursor-pointer font-semibold text-brass">{tx('¿Por qué?')}</summary>

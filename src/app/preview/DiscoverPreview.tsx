@@ -5,7 +5,7 @@ import { COUNTRY_NAME } from '@/lib/domain/passport';
 import { DIVISION_LABEL } from '@/lib/domain/labels';
 import { ENGLISH_LABEL, SORT_LABEL, parseSearch, termLabel, type DiscoverSort } from '@/lib/domain/recruit-search';
 import { activeChips, parseSort, parseTalentFilters, SORTS, talentHref } from '@/lib/domain/talent-search';
-import { RECRUIT_SECTIONS, parseView, recruitChips, sectionKeys } from '@/lib/domain/discover-view';
+import { RECRUIT_SECTIONS, parseView, recruitChips, sectionKeys, selectionScope } from '@/lib/domain/discover-view';
 import type { Division } from '@/lib/types';
 import { EmptyState, PageHeader } from '@/components/ui';
 import { DiscoverFilters } from '@/components/recruit/DiscoverFilters';
@@ -65,7 +65,7 @@ export function RecruitDiscoverPreview({ tx, screen, sp }: { tx: T; screen: 'rec
               {tx('Prueba a quitar algún filtro. Solo aparecen atletas abiertos a oportunidades que comparten su perfil contigo.')}
             </EmptyState>
           ) : (
-            <RecruitResults tx={tx} locale={tx.locale} rows={rows} view={view} scrollKey={base} now={PREVIEW_NOW}
+            <RecruitResults tx={tx} locale={tx.locale} rows={rows} view={view} scrollKey={base} selectionKey={selectionScope(sp)} now={PREVIEW_NOW}
               posName={posName} sportName={(id) => sports.find((s) => s.id === id)?.name} countryName={countryName}
               org={{ id: PREVIEW_ORG, pipeline: false, tasks: false }} lists={[]} members={[]} compareAction="/preview/recruit-compare"
               need={need} isCollege division="ncaa_d1" sort={sort} sortHref={(next) => qs({ sort: next === defaultSort ? undefined : next })} />

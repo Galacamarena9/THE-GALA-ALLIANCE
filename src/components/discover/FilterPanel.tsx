@@ -20,6 +20,12 @@ export function FilterPanel({ count, children }: { count: number; children: Reac
     if (!d) return;
     if (open && !d.open) d.showModal();
     if (!open && d.open) d.close();
+    if (!open) return;
+    // Con la hoja abierta, la página de detrás no se desplaza (en el móvil el gesto movía los resultados).
+    const root = document.documentElement;
+    const prev = root.style.overflow;
+    root.style.overflow = 'hidden';
+    return () => { root.style.overflow = prev; };
   }, [open]);
   // Si la ventana pasa a escritorio con la hoja abierta, el formulario vuelve a la columna.
   useEffect(() => {

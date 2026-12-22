@@ -46,6 +46,14 @@ export function matchLocal<T extends { label: string; desc?: string; section?: s
   return [...hits.filter((i) => label(i).startsWith(t)), ...hits.filter((i) => !label(i).startsWith(t))].slice(0, limit);
 }
 
+/**
+ * Oportunidades que salen en la búsqueda: con el plazo abierto o sin plazo (las vencidas no), igual que /app/opportunities.
+ * Formato del `.or()` de PostgREST; la fecha es el día UTC de `today`.
+ */
+export const openDeadlineFilter = (today: Date = new Date()) => `deadline.is.null,deadline.gte.${today.toISOString().slice(0, 10)}`;
+/** Organizaciones que salen en la búsqueda: verificadas y activas (ni suspendidas, ni comprometidas, ni cerradas). */
+export const SEARCHABLE_ORG = { verification_status: 'verified', org_status: 'active' } as const;
+
 /** Qué grupos remotos tiene sentido pedir para cada cuenta (las listas son de agentes, marcas y staff). */
 export function remoteGroupsFor(roles: readonly string[], hasRecruitOrg: boolean): RemoteGroupId[] {
   const lists = hasRecruitOrg || roles.some((r) => ['agent', 'brand', 'coach', 'university'].includes(r));
@@ -72,6 +80,30 @@ export function buildGroups(input: { nav: SearchHit[]; athletes: SearchHit[]; re
     out.push({ id, label: GROUP_LABEL[id], items, note });
   }
   return out;
+}
+
+/** Avisos de grupo (no son opciones): qué dicen, para enseñarlos y para anunciarlos en el estado de la búsqueda. */
+export const NOTE_TEXT: Record<'catalog_empty' | 'error', string> = {
+  catalog_empty: 'El catálogo de universidades aún no está cargado.',
+  error: 'No se ha podido buscar aquí. Prueba de nuevo en un momento.',
+};
+/** Avisos que tiene que oír quien usa lector de pantalla, en el orden de los grupos. */
+export function groupNotices(groups: readonly Group[]): { group: GroupId; text: string }[] {
+  return groups.flatMap((g) => (g.note === 'error' || g.note === 'catalog_empty' ? [{ group: g.id, text: NOTE_TEXT[g.note] }] : []));
+}
+
+/** Clave de la opción «Preguntar a Gala IA» (siempre la última). */
+export const ASK_IA_KEY = 'ask-ia';
+/** Clave estable de cada opción (grupo + destino), en el orden de las flechas. */
+export const optionKeys = (groups: readonly Group[]) => groups.flatMap((g) => g.items.map((it) => `${g.id}:${it.href}`));
+/**
+ * Índice de la opción activa a partir de su clave: si llegan resultados nuevos, la opción que la persona eligió sigue
+ * activa aunque cambie de posición; si ya no está, la primera. -1 sin opciones.
+ */
+export function activeIndex(keys: readonly string[], key: string | null): number {
+  if (!keys.length) return -1;
+  const i = key == null ? -1 : keys.indexOf(key);
+  return i >= 0 ? i : 0;
 }
 
 /** Opciones en el orden en que se recorren con las flechas (los avisos de grupo no son opciones). */

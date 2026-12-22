@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   COMPARE_MAX, RECRUIT_COLUMN_SORTS, RECRUIT_SECTIONS, TALENT_COLUMN_SORTS, TALENT_SECTIONS, columnSort, compareHref, evidenceScore,
-  evidenceSignals, fitCell, initials, parseCompareIds, parseView, recruitChips, sectionCounts, sectionKeys, toggleSelection,
+  evidenceSignals, fitCell, initials, parseCompareIds, parseView, recruitChips, sectionCounts, sectionKeys, selectionScope, toggleSelection,
+  type PickedAthlete,
 } from './discover-view.ts';
 import { FILTER_KEYS, URL_KEY } from './recruit-search.ts';
 import { TALENT_FILTER_KEYS } from './talent-search.ts';
@@ -85,6 +86,17 @@ test('discover: el respaldo nunca convierte un dato oculto (null) en «no tiene�
   for (const s of [...hidden, ...full, ...declared, ...evidenceSignals({ verifiedStats: false })]) assert.ok(EN[s.label], `sin traducir: ${s.label}`);
 });
 
+test('discover: la etiqueta de estadísticas dice exactamente lo que se ha contado', () => {
+  // Número (staff): cuenta fuentes «documentada» y «validada por el club», así que no puede decir solo «por su club».
+  const counted = evidenceSignals({ verifiedStats: 2 })[0];
+  assert.equal(counted.label, 'Estadísticas con respaldo (documento o club)');
+  assert.doesNotMatch(counted.label, /por su club$/);
+  // Booleano (directorio de agentes): has_verified_stats solo mira las validadas por el club.
+  assert.equal(evidenceSignals({ verifiedStats: true })[0].label, 'Estadísticas validadas por su club');
+  assert.equal(evidenceSignals({ verifiedStats: 0 })[0].label, 'Estadísticas solo declaradas');
+  for (const v of [2, true, 0, false, null] as const) assert.ok(EN[evidenceSignals({ verifiedStats: v })[0].label]);
+});
+
 test('discover: la celda de encaje dice cuándo falla un requisito y la confianza del cálculo', () => {
   assert.equal(fitCell(null), null);
   const base = { factors: [], met: [], missing: [], unmet: [] };
@@ -92,6 +104,7 @@ test('discover: la celda de encaje dice cuándo falla un requisito y la confianz
   assert.deepEqual(fitCell({ ...base, score: 40, confidence: 'low', blocked: false }), { text: '40%', note: 'Confianza baja', tone: 'muted' });
   assert.equal(fitCell({ ...base, score: 90, confidence: 'high', blocked: true })?.tone, 'danger');
   assert.equal(fitCell({ ...base, score: null, confidence: 'low', blocked: false })?.text, 's/d');
+  assert.equal(EN['s/d'], 'n/a', '«s/d» se traduce');
 });
 
 test('comparar: máximo 3, sin repetir, solo UUID; acepta «a,b» y ids=a&ids=b', () => {
@@ -104,6 +117,32 @@ test('comparar: máximo 3, sin repetir, solo UUID; acepta «a,b» y ids=a&ids=b'
   assert.equal(compareHref([A]), null, 'con uno solo no se compara');
   assert.equal(compareHref([A, B], C), `/app/recruit/compare?ids=${A},${B}&org=${C}`);
   assert.equal(compareHref([A, B], 'x"><script>'), `/app/recruit/compare?ids=${A},${B}`, 'org no válida no entra en la URL');
+});
+
+test('comparar: la selección guarda id y nombre y se envía entera aunque el atleta ya no esté en la página', () => {
+  const ana: PickedAthlete = { id: A, name: 'Ana (ficticia)' };
+  const bea: PickedAthlete = { id: B, name: 'Bea (ficticia)' };
+  // Página 1: se marca a Ana. Página 2 (Ana ya no está en pantalla): se marca a Bea.
+  let sel = toggleSelection<PickedAthlete>([], ana);
+  sel = toggleSelection(sel, bea);
+  assert.deepEqual(sel.map((p) => p.id), [A, B], 'lo que se envía son los dos ids, no solo las casillas visibles');
+  assert.deepEqual(sel.map((p) => p.name), ['Ana (ficticia)', 'Bea (ficticia)'], 'la barra puede nombrar a cada uno');
+  assert.deepEqual(toggleSelection(sel, { id: A, name: 'otro nombre' }).map((p) => p.id), [B], 'quitar va por id');
+  const full = [ana, bea, { id: C, name: 'Cris' }];
+  assert.equal(toggleSelection(full, { id: D, name: 'Dani' }).length, COMPARE_MAX);
+  assert.equal(compareHref(sel.map((p) => p.id)), `/app/recruit/compare?ids=${A},${B}`);
+});
+
+test('comparar: pasar de página, cambiar la vista o el orden no vacía la selección; cambiar un filtro sí', () => {
+  const base = { sport: 'basketball', grad: '2027', org: C };
+  const scope = selectionScope(base);
+  assert.equal(selectionScope({ ...base, page: '2' }), scope, 'otra página');
+  assert.equal(selectionScope({ ...base, view: 'cards' }), scope, 'otra vista');
+  assert.equal(selectionScope({ ...base, sort: 'grad' }), scope, 'otro orden');
+  assert.equal(selectionScope({ grad: '2027', org: C, sport: 'basketball', h: '' }), scope, 'el orden de los parámetros y los vacíos no cuentan');
+  assert.notEqual(selectionScope({ ...base, grad: '2028' }), scope, 'otro filtro');
+  assert.notEqual(selectionScope({ ...base, org: D }), scope, 'otra organización');
+  assert.notEqual(selectionScope({ ...base, need: A }), scope, 'otra necesidad');
 });
 
 test('monograma: iniciales sin fotos, ignorando el «(ficticia)» de las demos', () => {

@@ -35,6 +35,12 @@ export interface DirectoryRow {
 export const flag = (cc: string | null) =>
   cc && /^[A-Z]{2}$/.test(cc) ? String.fromCodePoint(...[...cc].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65)) : '';
 
+/** Nombre del país en el idioma de la pantalla (sin banderas emoji: Windows las pinta como letras «ES»). */
+export function regionName(cc: string, locale: Locale = 'es'): string {
+  if (!/^[A-Z]{2}$/.test(cc)) return cc;
+  try { return new Intl.DisplayNames([locale], { type: 'region' }).of(cc) ?? cc; } catch { return cc; }
+}
+
 export function AthleteCard({ a, positionName, sportName, footer, locale = 'es', href }: { a: DirectoryRow; positionName?: string; sportName?: string; footer?: ReactNode; locale?: Locale; href?: string }) {
   const tx = makeT(locale);
   const initials = (a.display_name ?? '?').split(' ').map((p) => p[0]).slice(0, 2).join('').toUpperCase();
@@ -47,12 +53,17 @@ export function AthleteCard({ a, positionName, sportName, footer, locale = 'es',
       <div className={`court-lines relative h-28 overflow-hidden rounded-t-[calc(var(--radius-card)-1px)] ${tone}`}>
         <div className="absolute inset-0 bg-gradient-to-t from-night/60 to-transparent" aria-hidden />
         <span className="absolute left-4 top-3 rounded-md bg-white/20 px-2 py-1 text-xs font-semibold text-white backdrop-blur">{sportName ?? tx('Deporte')}</span>
+        {a.country && (
+          <span className="absolute right-3 top-3 rounded-md bg-white/20 px-2 py-1 text-xs font-semibold text-white backdrop-blur" title={regionName(a.country, locale)}>
+            <span aria-hidden>{a.country}</span><span className="sr-only">{regionName(a.country, locale)}</span>
+          </span>
+        )}
         {a.graduation_year && <span className="absolute -bottom-3 right-3 font-display text-7xl font-bold leading-none text-white/25 transition-transform duration-500 group-hover:-translate-y-1" aria-hidden>{String(a.graduation_year).slice(2)}</span>}
       </div>
       <div className="flex flex-1 flex-col px-5 pb-5">
         <span className="relative -mt-7 mb-3 grid h-14 w-14 place-items-center rounded-2xl border-4 border-surface bg-night font-display text-lg font-bold text-lime shadow-md" aria-hidden>{initials}</span>
         <Link href={href ?? `/athletes/${a.user_id}`} className="block truncate font-display text-2xl font-bold uppercase leading-none text-paper hover:text-brass">
-          {a.display_name ?? tx('Atleta')} <span aria-label={a.country ?? undefined}>{flag(a.country)}</span>
+          {a.display_name ?? tx('Atleta')}
         </Link>
         <p className="mt-1 truncate text-sm text-muted">{[positionName, a.current_team ?? a.competitive_level].filter(Boolean).join(' · ') || tx('Perfil en construcción')}</p>
         {a.headline && <p className="mt-2 line-clamp-2 text-sm text-muted">{a.headline}</p>}

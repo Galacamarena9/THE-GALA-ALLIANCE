@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  GROUP_LABEL, GROUP_ORDER, MIN_QUERY, PER_GROUP, buildGroups, cleanQuery, flatOptions, matchLocal, moveSelection, remoteGroupsFor,
+  ASK_IA_KEY, GROUP_LABEL, GROUP_ORDER, MIN_QUERY, NOTE_TEXT, PER_GROUP, SEARCHABLE_ORG, activeIndex, buildGroups, cleanQuery, flatOptions,
+  groupNotices, matchLocal, moveSelection, openDeadlineFilter, optionKeys, remoteGroupsFor,
   type SearchHit,
 } from './universal-search.ts';
 import { EN } from '../i18n/en.ts';
@@ -71,6 +72,39 @@ test('búsqueda: las flechas dan la vuelta y no fallan sin opciones', () => {
   assert.equal(moveSelection(2, 1, 3), 0);
   assert.equal(moveSelection(0, -1, 3), 2);
   assert.equal(moveSelection(0, 1, 0), 0);
+});
+
+test('búsqueda: los avisos de grupo (fallo, catálogo vacío) también se anuncian, en orden y traducidos', () => {
+  const g = buildGroups({
+    nav: hits(1, 'nav'), athletes: [], searched: true,
+    remote: { universities: { items: [], ok: true, note: 'catalog_empty' }, organizations: { items: [], ok: false }, opportunities: { items: hits(1, 'opp'), ok: true } },
+  });
+  assert.deepEqual(groupNotices(g), [
+    { group: 'universities', text: NOTE_TEXT.catalog_empty },
+    { group: 'organizations', text: NOTE_TEXT.error },
+  ]);
+  assert.deepEqual(groupNotices(buildGroups({ nav: hits(2), athletes: [], searched: false })), [], 'sin avisos no se añade nada');
+  for (const t of Object.values(NOTE_TEXT)) assert.ok(EN[t], `sin traducir: ${t}`);
+});
+
+test('búsqueda: la opción activa no salta cuando llegan los resultados del servidor', () => {
+  const before = buildGroups({ nav: hits(2, 'nav'), athletes: [], searched: true });
+  const keysBefore = [...optionKeys(before), ASK_IA_KEY];
+  // La persona baja con las flechas hasta «Preguntar a Gala IA» (la última) mientras se busca.
+  const chosen = keysBefore[activeIndex(keysBefore, ASK_IA_KEY)];
+  const after = buildGroups({ nav: hits(2, 'nav'), athletes: [], searched: true, remote: { opportunities: { items: hits(3, 'opp'), ok: true } } });
+  const keysAfter = [...optionKeys(after), ASK_IA_KEY];
+  assert.equal(keysAfter[activeIndex(keysAfter, chosen)], ASK_IA_KEY, 'sigue en la misma opción aunque haya cambiado de posición');
+  assert.equal(activeIndex(keysAfter, 'nav:/nav/1'), 1);
+  assert.equal(activeIndex(keysAfter, 'opportunities:/ya-no-esta'), 0, 'si la opción desaparece, la primera');
+  assert.equal(activeIndex(keysAfter, null), 0);
+  assert.equal(activeIndex([], 'nav:/nav/0'), -1, 'sin opciones no hay activa');
+  assert.equal(new Set(keysAfter).size, keysAfter.length, 'claves únicas');
+});
+
+test('búsqueda: oportunidades vencidas fuera (mismo filtro que /app/opportunities) y solo organizaciones verificadas y activas', () => {
+  assert.equal(openDeadlineFilter(new Date('2026-12-22T23:30:00Z')), 'deadline.is.null,deadline.gte.2026-12-22');
+  assert.deepEqual(SEARCHABLE_ORG, { verification_status: 'verified', org_status: 'active' });
 });
 
 test('búsqueda: los nombres de los grupos están traducidos', () => {

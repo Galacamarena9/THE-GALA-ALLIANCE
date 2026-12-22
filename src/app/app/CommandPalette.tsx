@@ -8,7 +8,7 @@ import { useT } from '@/lib/i18n/client';
 import type { IconName, NavItem, NavMode } from '@/lib/domain/navigation';
 import { initials } from '@/lib/domain/discover-view';
 import {
-  GROUP_LABEL, buildGroups, cleanQuery, flatOptions, matchLocal, moveSelection,
+  ASK_IA_KEY, GROUP_LABEL, NOTE_TEXT, activeIndex, buildGroups, cleanQuery, flatOptions, groupNotices, matchLocal, moveSelection, optionKeys,
   type GroupId, type RemoteGroup, type RemoteGroupId, type RemoteResults, type SearchHit,
 } from '@/lib/domain/universal-search';
 
@@ -33,6 +33,7 @@ function filterDemo(demo: RemoteResults, term: string): RemoteResults {
  * por el servidor con su RLS). Remotos (desde 2 letras, con espera de 250 ms): oportunidades publicadas, catálogo de
  * universidades, organizaciones verificadas y listas, vía /api/search con la sesión de quien busca.
  * Patrón combobox + listbox con grupos: el foco se queda en el campo y las flechas mueven la opción activa.
+ * La opción activa se guarda por su clave (grupo + destino), no por posición: si llegan resultados, no salta a otra.
  */
 export function CommandPalette({ mode, people = [], remote = true, demo }: {
   mode: NavMode; people?: SearchEntity[];
@@ -44,10 +45,11 @@ export function CommandPalette({ mode, people = [], remote = true, demo }: {
   const tx = useT();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
-  const [sel, setSel] = useState(0);
+  const [selKey, setSelKey] = useState<string | null>(null);
   const [cache, setCache] = useState<Record<string, Cached>>({});
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const remoteOn = remote || !!demo;
 
   const navItems = useMemo(() => {
@@ -74,9 +76,11 @@ export function CommandPalette({ mode, people = [], remote = true, demo }: {
   }, 8), [navItems, athleteItems, q, remoteResults, term, remoteOn]);
   const options = flatOptions(groups);
   const askIa = q.trim().length > 0;
-  const total = options.length + (askIa ? 1 : 0);
-  const active = total ? Math.min(sel, total - 1) : -1;
+  const keys = [...optionKeys(groups), ...(askIa ? [ASK_IA_KEY] : [])];
+  const total = keys.length;
+  const active = activeIndex(keys, selKey);
   const activeId = active < 0 ? undefined : active < options.length ? options[active].optionId : 'palette-ask-ia';
+  const select = (i: number) => setSelKey(keys[i] ?? null);
   const failed = !!cached?.failed;
 
   // Búsqueda remota con espera; cada letra nueva cancela la petición anterior. Resultados guardados por texto.
@@ -99,14 +103,14 @@ export function CommandPalette({ mode, people = [], remote = true, demo }: {
   const close = useCallback(() => {
     setOpen(false);
     setQ('');
-    setSel(0);
+    setSelKey(null);
     // Un fallo no se queda guardado: al volver a abrir se reintenta.
     setCache((c) => Object.fromEntries(Object.entries(c).filter(([, v]) => !v.failed)));
   }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setOpen((v) => !v); }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); if (open) close(); else setOpen(true); }
       if (e.key === 'Escape' && open) close();
     };
     window.addEventListener('keydown', onKey);
@@ -117,6 +121,13 @@ export function CommandPalette({ mode, people = [], remote = true, demo }: {
   useEffect(() => {
     if (open) { opener.current = document.activeElement as HTMLElement | null; setTimeout(() => input.current?.focus(), 0); }
     else opener.current?.focus?.();
+  }, [open]);
+  // El foco no sale del diálogo: si algo lo saca (p. ej. un clic en una zona sin foco), vuelve al campo.
+  useEffect(() => {
+    if (!open) return;
+    const onFocusIn = (e: FocusEvent) => { if (panel.current && !panel.current.contains(e.target as Node)) input.current?.focus(); };
+    document.addEventListener('focusin', onFocusIn);
+    return () => document.removeEventListener('focusin', onFocusIn);
   }, [open]);
   // La opción activa siempre a la vista al moverse con las flechas.
   useEffect(() => {
@@ -129,10 +140,12 @@ export function CommandPalette({ mode, people = [], remote = true, demo }: {
   }
   const iaHref = `/app/ia?q=${encodeURIComponent(q.trim())}`;
   const count = options.length;
+  // Lo que oye un lector de pantalla: el recuento y también los avisos de grupo (fallo o catálogo vacío), que no son opciones.
+  const notices = groupNotices(groups).map((n) => `${tx(GROUP_LABEL[n.group])}: ${tx(n.text)}`);
   const status = !q.trim() ? ''
     : loading ? tx('Buscando en la plataforma…')
     : failed ? tx('No se ha podido buscar en la plataforma. Prueba de nuevo en un momento.')
-    : count ? `${count} ${count === 1 ? tx('resultado') : tx('resultados')}` : tx('Sin coincidencias');
+    : [count ? `${count} ${count === 1 ? tx('resultado') : tx('resultados')}` : tx('Sin coincidencias'), ...notices].join('. ');
 
   const optionClass = (on: boolean) => `flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2 text-left ${on ? 'bg-brass/10 ring-1 ring-inset ring-brass/30' : 'hover:bg-surface-2'}`;
 
@@ -154,17 +167,17 @@ export function CommandPalette({ mode, people = [], remote = true, demo }: {
       {open && (
         <div className="fixed inset-0 z-[60] flex items-start justify-center px-3 pt-[8vh] sm:px-4 sm:pt-[12vh]" role="dialog" aria-modal="true" aria-label={tx('Búsqueda universal')}>
           <button type="button" tabIndex={-1} className="absolute inset-0 bg-black/60 backdrop-blur-sm" aria-label={tx('Cerrar')} onClick={close} />
-          <div className="relative flex max-h-[80dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-line-strong bg-surface shadow-[var(--shadow-premium)]">
+          <div ref={panel} onMouseDown={(e) => { if (e.target !== input.current) e.preventDefault(); }}
+            className="relative flex max-h-[80dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-line-strong bg-surface shadow-[var(--shadow-premium)]">
             <div className="flex items-center gap-3 border-b border-line px-4">
               <Search className="h-4 w-4 shrink-0 text-faint" aria-hidden />
               <input
                 ref={input}
                 value={q}
-                onChange={(e) => { setQ(e.target.value); setSel(0); }}
+                onChange={(e) => { setQ(e.target.value); setSelKey(null); }}
                 onKeyDown={(e) => {
-                  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setSel(moveSelection(Math.max(active, 0), e.key === 'ArrowDown' ? 1 : -1, total)); }
-                  if (e.key === 'Home' && total) { e.preventDefault(); setSel(0); }
-                  if (e.key === 'End' && total) { e.preventDefault(); setSel(total - 1); }
+                  // Inicio/Fin se quedan para mover el cursor dentro del texto (comportamiento normal de un campo).
+                  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); select(moveSelection(Math.max(active, 0), e.key === 'ArrowDown' ? 1 : -1, total)); }
                   if (e.key === 'Tab') e.preventDefault();
                   if (e.key === 'Enter') {
                     e.preventDefault();
@@ -201,7 +214,7 @@ export function CommandPalette({ mode, people = [], remote = true, demo }: {
                       </div>
                       {g.note && (
                         <p aria-hidden className="px-3 py-1.5 text-xs text-muted">
-                          {g.note === 'catalog_empty' ? tx('El catálogo de universidades aún no está cargado.') : tx('No se ha podido buscar aquí. Prueba de nuevo en un momento.')}
+                          {g.note === 'catalog_empty' || g.note === 'error' ? tx(NOTE_TEXT[g.note]) : null}
                         </p>
                       )}
                       {g.items.map((r) => {
@@ -209,7 +222,7 @@ export function CommandPalette({ mode, people = [], remote = true, demo }: {
                         const on = i === active;
                         return (
                           <div key={r.optionId} id={r.optionId} role="option" aria-selected={on}
-                            onMouseDown={(e) => e.preventDefault()} onMouseMove={() => { if (!on) setSel(i); }} onClick={() => go(r.href)}
+                            onMouseDown={(e) => e.preventDefault()} onMouseMove={() => { if (!on) select(i); }} onClick={() => go(r.href)}
                             className={optionClass(on)}>
                             {g.id === 'nav' && r.icon ? (
                               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-brass"><NavIcon name={r.icon as IconName} className="h-4 w-4" /></span>
@@ -240,7 +253,7 @@ export function CommandPalette({ mode, people = [], remote = true, demo }: {
                 {askIa && (
                   <div role="group" aria-label={tx('Gala IA')} className="mt-1 border-t border-line pt-2">
                     <div id="palette-ask-ia" role="option" aria-selected={active === options.length}
-                      onMouseDown={(e) => e.preventDefault()} onMouseMove={() => { if (active !== options.length) setSel(options.length); }} onClick={() => go(iaHref)}
+                      onMouseDown={(e) => e.preventDefault()} onMouseMove={() => { if (active !== options.length) select(options.length); }} onClick={() => go(iaHref)}
                       className={optionClass(active === options.length)}>
                       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brass/15 text-brass"><Sparkles className="h-4 w-4" aria-hidden /></span>
                       <span className="min-w-0 flex-1 truncate text-sm text-paper">{tx('Preguntar a Gala IA:')} «{q.trim()}»</span>

@@ -11,7 +11,7 @@ import type { NeedCriteria } from '@/lib/domain/recruit';
 import { COUNTRY_NAME } from '@/lib/domain/passport';
 import { DIVISION_LABEL } from '@/lib/domain/labels';
 import { ENGLISH_LABEL, SORT_LABEL, activeFilterCount, parseSearch, termLabel, type DiscoverSort } from '@/lib/domain/recruit-search';
-import { RECRUIT_SECTIONS, parseView, recruitChips, sectionKeys } from '@/lib/domain/discover-view';
+import { RECRUIT_SECTIONS, parseView, recruitChips, sectionKeys, selectionScope } from '@/lib/domain/discover-view';
 import { effectiveNcaaDivision, needsDivision } from '@/lib/domain/ncaa';
 import { logEvent } from '@/lib/events';
 import { EmptyState, Notice, PageHeader } from '@/components/ui';
@@ -124,7 +124,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
                   : result?.needsSport ? <EmptyState title={tx('Elige un deporte para buscar')}>{tx('Para proteger a los atletas, Discovery no lista toda la base: empieza por un deporte (o una necesidad de recruiting).')}</EmptyState>
                   : !rows.length ? <EmptyState title={tx('Sin resultados')} action={chips.length ? <Link href={clearHref} className="inline-flex min-h-11 items-center rounded-full border border-line-strong px-5 text-sm font-semibold text-paper hover:border-brass">{tx('Borrar todo')}</Link> : undefined}>{tx('Prueba a quitar algún filtro. Solo aparecen atletas abiertos a oportunidades que comparten su perfil contigo.')}</EmptyState>
                   : (
-                    <RecruitResults tx={tx} locale={tx.locale} rows={rows} view={view} scrollKey={qs({})}
+                    <RecruitResults tx={tx} locale={tx.locale} rows={rows} view={view} scrollKey={qs({})} selectionKey={selectionScope(sp)}
                       posName={(id) => (id ? posName.get(id) : undefined)} sportName={(id) => catalog.sports.find((s) => s.id === id)?.name_es} countryName={countryName}
                       org={{ id: org.id, pipeline: org.caps.has('pipeline'), tasks: org.caps.has('tasks') }} lists={listOpts} members={members}
                       need={!!need} isCollege={isCollege} division={division} sort={sort} sortHref={(next) => qs({ sort: next === defaultSort ? undefined : next })} />

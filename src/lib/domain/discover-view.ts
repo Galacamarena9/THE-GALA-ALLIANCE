@@ -115,17 +115,20 @@ export type EvidenceState = 'verified' | 'declared' | 'unknown';
 export interface EvidenceSignal { key: 'stats' | 'academics' | 'video'; state: EvidenceState; label: string }
 
 /**
- * Qué respalda el perfil, con lo que quien busca puede ver: estadísticas validadas por el club, académico documentado
+ * Qué respalda el perfil, con lo que quien busca puede ver: estadísticas con respaldo, académico documentado
  * y vídeo visible. `null` = no visible para quien busca (oculto o sin datos: no se distingue y nunca se da por «no tiene»).
  * Un dato que el buscador no recibe (p. ej. el académico en el directorio de agentes) no aparece.
- * - verifiedStats: número de estadísticas verificadas (0 = solo declaradas), true/false del directorio o null.
+ * - verifiedStats: número = estadísticas visibles que no son autodeclaradas (fuente «documentada» o «validada por el
+ *   club», recruit.ts), 0 = solo declaradas; true/false = has_verified_stats del directorio, que solo cuenta las
+ *   validadas por el club; null = no visibles. Cada etiqueta dice exactamente lo que se ha contado.
  * - academicsDocumented: true documentado, false declarado, null no visible.
  */
 export function evidenceSignals(i: { verifiedStats?: number | boolean | null; academicsDocumented?: boolean | null; hasVideo?: boolean | null }): EvidenceSignal[] {
   const out: EvidenceSignal[] = [];
   if (i.verifiedStats !== undefined) {
     const v = i.verifiedStats;
-    out.push(v === true || (typeof v === 'number' && v > 0) ? { key: 'stats', state: 'verified', label: 'Estadísticas validadas por su club' }
+    out.push(v === true ? { key: 'stats', state: 'verified', label: 'Estadísticas validadas por su club' }
+      : typeof v === 'number' && v > 0 ? { key: 'stats', state: 'verified', label: 'Estadísticas con respaldo (documento o club)' }
       : v === 0 ? { key: 'stats', state: 'declared', label: 'Estadísticas solo declaradas' }
       : v === false ? { key: 'stats', state: 'unknown', label: 'Sin estadísticas validadas visibles' }
       : { key: 'stats', state: 'unknown', label: 'Sin estadísticas visibles' });
@@ -158,13 +161,30 @@ export function fitCell(fit: NeedFit | null): { text: string; note: string; tone
 export const COMPARE_MAX = 3;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-/** Marca o desmarca un atleta; nunca pasa de 3 (la tercera casilla marcada es la última). */
-export function toggleSelection(selected: readonly string[], id: string, max = COMPARE_MAX): string[] {
-  if (selected.includes(id)) return selected.filter((x) => x !== id);
-  return selected.length >= max ? [...selected] : [...selected, id];
+/** Atleta marcado para comparar: el id viaja en la URL y el nombre se enseña en la barra aunque cambie la página. */
+export interface PickedAthlete { id: string; name: string }
+
+/** Marca o desmarca un atleta (por id o {id, name}); nunca pasa de 3 (la tercera casilla marcada es la última). */
+export function toggleSelection<T extends string | PickedAthlete>(selected: readonly T[], item: T, max = COMPARE_MAX): T[] {
+  const key = (x: T) => (typeof x === 'string' ? x : x.id);
+  const k = key(item);
+  if (selected.some((x) => key(x) === k)) return selected.filter((x) => key(x) !== k);
+  return selected.length >= max ? [...selected] : [...selected, item];
 }
 
-/** `ids` de la URL de comparar: «a,b,c» (enlace) o ids=a&ids=b (formulario sin JavaScript). Solo UUID, sin repetir, máx. 3. */
+/** Parámetros que no cambian QUÉ atletas salen (solo la página, la vista o el orden): no borran la selección. */
+const SELECTION_KEEPS = new Set(['page', 'view', 'sort']);
+/**
+ * Clave de la búsqueda para la selección de «Comparar»: igual mientras solo se pasa de página, se cambia la vista o el
+ * orden; distinta en cuanto cambia un filtro, la organización o la necesidad (y entonces la selección se vacía).
+ */
+export function selectionScope(params: Record<string, string | string[] | undefined>): string {
+  return Object.keys(params).filter((k) => !SELECTION_KEEPS.has(k)).sort()
+    .flatMap((k) => [params[k]].flat().filter((v): v is string => !!v && v.trim() !== '').map((v) => `${k}=${v.trim()}`))
+    .join('&');
+}
+
+/** `ids` de la URL de comparar: «a,b,c» (enlace) o ids=a&ids=b (barra «Comparar» de Discover). Solo UUID, sin repetir, máx. 3. */
 export function parseCompareIds(raw: string | string[] | undefined): string[] {
   const parts = (Array.isArray(raw) ? raw : [raw ?? '']).flatMap((s) => s.split(',')).map((s) => s.trim().toLowerCase()).filter((s) => UUID.test(s));
   return [...new Set(parts)].slice(0, COMPARE_MAX);
