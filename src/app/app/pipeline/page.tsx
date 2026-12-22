@@ -3,12 +3,12 @@ import Link from 'next/link';
 import { requireSession } from '@/lib/session';
 import { createClient } from '@/lib/supabase/server';
 import { loadAgencyCases } from '@/lib/data/agency-cases';
-import { CASE_PHASES, isCaseStale, cycleOptions, canWrite, stageLabel } from '@/lib/domain/agency-cases';
-import { isOverdue } from '@/lib/domain/portfolio';
+import { CASE_PHASES, cycleOptions, canWrite, stageLabel } from '@/lib/domain/agency-cases';
+import { loadPortfolio } from '@/lib/data/portfolio';
 import { OpenCaseForm } from '@/components/agency/CaseForms';
 import { PipelineBoard } from '@/components/agency/PipelineBoard';
 import { loadNextActions } from '@/lib/data/next-actions';
-import { ButtonLink, Card, CardTitle, EmptyState, Notice, PageHeader, inputClass } from '@/components/ui';
+import { ButtonLink, Card, CardTitle, EmptyState, Notice, PageHeader } from '@/components/ui';
 import { getT } from '@/lib/i18n/server-t';
 
 export const metadata: Metadata = { title: 'Procesos de recruiting' };
@@ -41,20 +41,15 @@ export default async function PipelinePage({ searchParams }: { searchParams: SP 
   const sportName = new Map(((sports ?? []) as { id: string; name_es: string }[]).map((s) => [s.id, s.name_es]));
 
   const writable = data.agencies.filter((a) => canWrite(data.myRole.get(a.id)));
-  const cases = data.cases.filter((c) => (!athleteFilter || c.athleteId === athleteFilter) && (!ownerFilter || c.ownerId === ownerFilter));
+  // ?athlete= llega desde la ficha 360 del atleta: se filtra en el servidor y se muestra como aviso con «Ver todos».
+  // El resto de filtros (texto, deporte, división, responsable, vencidas) va en el cliente sobre los procesos cargados.
+  const cases = data.cases.filter((c) => !athleteFilter || c.athleteId === athleteFilter);
+  const athleteName = athleteFilter ? data.athletes.find((a) => a.id === athleteFilter)?.name ?? cases[0]?.athleteName ?? null : null;
   const actions = await loadNextActions(session.userId, cases);
-  const open = data.cases.filter((c) => c.stage !== 'closed' && c.stage !== 'committed');
-  const stale = open.filter((c) => isCaseStale(c)).length;
-  const overdue = open.filter((c) => isOverdue(c.nextActionDue)).length;
-  const committed = data.cases.filter((c) => c.stage === 'committed').length;
-  const allMembers = [...new Map([...data.members.values()].flat().map((m) => [m.userId, m])).values()];
+  // Promoción: la misma que ya ve la agencia en su cartera (loadPortfolio está en caché: no hay consulta extra).
+  const { entries } = await loadPortfolio(session.userId);
+  const gradYearOf = new Map(entries.map((e) => [e.athleteId, e.graduationYear]));
   const athletes = [...new Map(data.athletes.map((a) => [a.id, a])).values()];
-  const q = (patch: Record<string, string>) => {
-    const p = new URLSearchParams({ ...(view === 'table' ? { view } : {}), ...(athleteFilter ? { athlete: athleteFilter } : {}), ...(ownerFilter ? { owner: ownerFilter } : {}), ...patch });
-    for (const [k, v] of [...p.entries()]) if (!v) p.delete(k);
-    const s = p.toString();
-    return s ? `?${s}` : '';
-  };
 
   return (
     <>
@@ -73,22 +68,8 @@ export default async function PipelinePage({ searchParams }: { searchParams: SP 
       />
 
       {one(sp.movido) && (
-        <div className="mb-4"><Notice tone="danger">{one(sp.movido) === 'sin_permiso' ? tx('No se ha movido: tu rol en la agencia no permite cambiar la fase de este proceso.') : tx('No se ha podido mover el proceso. Inténtalo de nuevo; si se repite, ábrelo y cambia la fase desde su ficha.')}</Notice></div>
+        <div className="mb-4"><Notice tone="danger">{one(sp.movido) === 'sin_permiso' ? tx('No se ha movido: el proceso ya está comprometido o tu rol en la agencia no permite cambiar su fase.') : tx('No se ha podido mover el proceso. Inténtalo de nuevo; si se repite, ábrelo y cambia la fase desde su ficha.')}</Notice></div>
       )}
-
-      <dl className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {[
-          { k: 'Abiertos', v: open.length },
-          { k: 'Acción vencida', v: overdue, warn: overdue > 0 },
-          { k: `Sin movimiento en 14 días`, v: stale, warn: stale > 0 },
-          { k: 'Comprometidos', v: committed },
-        ].map((s) => (
-          <div key={s.k} className="rounded-2xl border border-line bg-surface p-4">
-            <dt className="text-xs text-faint">{s.k}</dt>
-            <dd className={`mt-1 font-display text-3xl font-bold ${s.warn ? 'text-danger' : 'text-paper'}`}>{s.v}</dd>
-          </div>
-        ))}
-      </dl>
 
       <details id="nuevo-proceso" className="mb-6 scroll-mt-24 rounded-[var(--radius-card)] border border-line bg-surface p-5" open={!data.cases.length}>
         <summary className="cursor-pointer font-display text-xl font-bold uppercase text-paper">Abrir un proceso</summary>
@@ -111,33 +92,22 @@ export default async function PipelinePage({ searchParams }: { searchParams: SP 
         </div>
       </details>
 
-      <form className="mb-4 flex flex-wrap items-end gap-3" method="get">
-        {view === 'table' && <input type="hidden" name="view" value="table" />}
-        <label className="text-xs text-faint">Atleta
-          <select name="athlete" defaultValue={athleteFilter} className={`${inputClass} mt-1 py-1.5`}>
-            <option value="">Todos</option>
-            {athletes.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-          </select>
-        </label>
-        <label className="text-xs text-faint">Responsable
-          <select name="owner" defaultValue={ownerFilter} className={`${inputClass} mt-1 py-1.5`}>
-            <option value="">Todos</option>
-            {allMembers.map((m) => <option key={m.userId} value={m.userId}>{m.name}</option>)}
-          </select>
-        </label>
-        <button className="rounded-lg border border-line-strong px-3 py-2 text-sm text-paper hover:border-brass">Filtrar</button>
-        <div className="ml-auto flex rounded-full border border-line p-1 text-sm" role="group" aria-label="Vista">
-          <Link href={`/app/pipeline${q({ view: '' })}`} aria-pressed={view === 'board'} className={`rounded-full px-3 py-1 ${view === 'board' ? 'bg-night text-lime' : 'text-muted'}`}>Tablero</Link>
-          <Link href={`/app/pipeline${q({ view: 'table' })}`} aria-pressed={view === 'table'} className={`rounded-full px-3 py-1 ${view === 'table' ? 'bg-night text-lime' : 'text-muted'}`}>Tabla</Link>
+      {athleteFilter && (
+        <div className="mb-4">
+          <Notice tone="neutral">
+            {tx('Solo ves los procesos de')} <strong className="text-paper">{athleteName ?? tx('este atleta')}</strong>.{' '}
+            <Link href={view === 'table' ? '/app/pipeline?view=table' : '/app/pipeline'} className="font-semibold text-brass underline">{tx('Ver todos los procesos')}</Link>
+          </Notice>
         </div>
-      </form>
+      )}
 
       {!cases.length ? (
         <EmptyState title="Ningún proceso todavía">
           Abre el primero: un atleta, una universidad y una temporada. A partir de ahí, cada cambio de fase queda registrado con fecha y autor.
         </EmptyState>
       ) : (
-        <PipelineBoard cases={cases} view={view} sportName={sportName} actions={actions} canMove={new Set(writable.map((a) => a.id))} />
+        <PipelineBoard cases={cases} view={view} sportName={sportName} actions={actions} canMove={new Set(writable.map((a) => a.id))}
+          gradYearOf={gradYearOf} initialOwner={ownerFilter} />
       )}
 
       <Card className="mt-8">
