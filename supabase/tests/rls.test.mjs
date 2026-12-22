@@ -914,11 +914,39 @@ try {
     const own = (await db.query(`select id, source from org_candidates where organization_id = $1 and athlete_id = $2`, [B, u.minor])).rows;
     eq(own.length === 1 && own[0].source, 'application', 'candidatura propia del menor:');
     await expectError(() => as(dual, `select org_record_offer($1, 40000, 10000, 'unknown', true, null, 'unknown')`, [own[0].id]), /reviewed_organization_required/);
+    // Quien no ve al atleta recibe el mismo rechazo para un menor, un adulto oculto o un identificador inventado.
+    const solo = randomUUID();
+    await db.query(`insert into auth.users (id, email, raw_user_meta_data, email_confirmed_at) values ($1, 'solo@dualclub.es', '{}', now())`, [solo]);
+    await as(solo, `insert into user_roles (user_id, role) values ($1, 'coach')`, [solo]);
+    await db.query(`insert into organization_members (organization_id, user_id, member_role) values ($1, $2, 'admin')`, [B, solo]);
+    const orphan = randomUUID(); // menor sin familia vinculada: antes daba 'guardian_required'
+    await db.query(`insert into auth.users (id, email, raw_user_meta_data) values ($1, 'huerfano@test.dev', '{}')`, [orphan]);
+    await as(orphan, `insert into user_roles (user_id, role) values ($1, 'athlete')`, [orphan]);
+    await as(orphan, `insert into private_profile_data (user_id, date_of_birth) values ($1, $2)`, [orphan, yearsAgo(15)]);
+    const errOf = (sql, params) => as(solo, sql, params).then(() => 'permitido', (e) => e.message);
+    for (const [label, sql] of [
+      ['contacto', `insert into contact_requests (organization_id, requested_by, athlete_id, message) values ($1, $2, $3, 'Hola, nos interesa tu perfil para la temporada.')`],
+      ['información', `insert into info_requests (organization_id, requested_by, athlete_id, kind, message) values ($1, $2, $3, 'transcript', 'Queremos tu expediente académico, por favor.')`],
+      ['noticia', `insert into news_posts (organization_id, author_id, kind, title, body, athlete_id) values ($1, $2, 'signing', 'Fichaje de prueba', 'Texto de prueba suficientemente largo.', $3)`],
+    ]) {
+      const seen = new Set();
+      for (const who of [orphan, u.privateAth, randomUUID()]) seen.add(await errOf(sql, [B, solo, who]));
+      eq(seen.size, 1, `${label}: un solo error para quien no ve al atleta (${[...seen].join(' | ')}):`);
+      if (/permitido|guardian|minor|ncaa/.test([...seen][0])) throw new Error(`${label}: ${[...seen][0]}`);
+    }
+    // La visita de quien ve al menor por su universidad no se apunta a su club sin revisar.
+    await db.query(`update organization_members set created_at = now() - interval '5 years' where organization_id = $1 and user_id = $2`, [B, dual]);
+    await as(dual, `select record_passport_view($1)`, [u.minor]);
+    eq((await db.query(`select viewer_org_id o from passport_views where athlete_id = $1 and viewer_id = $2`, [u.minor, dual])).rows[0].o, uniId, 'visita apuntada a la universidad:');
+    await db.query(`insert into passport_views (athlete_id, viewer_id, viewer_org_id, viewer_kind) values ($1, $2, $3, 'club')`, [u.minor, solo, B]);
+    const names = (await as(u.minor, `select organizations o from passport_view_stats($1)`, [u.minor])).rows[0].o;
+    if (names.includes('Dual Club')) throw new Error('las estadísticas del menor nombran a un club sin revisar');
+    await db.query(`delete from passport_views where viewer_id = any($1)`, [[dual, solo]]);
     // Limpieza: otras pruebas toman filas al azar o cuentan organizaciones y miembros; no deben encontrar estas.
     await db.query(`delete from org_shortlist_members where shortlist_id = any($1)`, [[list, listU]]);
     await db.query(`delete from org_shortlists where id = any($1)`, [[list, listU]]);
     await db.query(`delete from organizations where id = any($1)`, [[B, ag, brand]]);
-    await db.query(`delete from auth.users where id = $1`, [grown]);
+    await db.query(`delete from auth.users where id = any($1)`, [[grown, solo, orphan]]);
   });
   await check('una oportunidad limpia de una organización verificada se publica sola; con alarmas espera', async () => {
     const clean = (await as(u.uni, `insert into opportunities (organization_id, created_by, type, title, description, sport_id, status)
