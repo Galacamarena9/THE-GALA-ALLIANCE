@@ -126,6 +126,9 @@ export interface DiscoverRow {
   sport_id: string | null; primary_position_id: number | null; secondary_position_id: number | null; graduation_year: number | null;
   height_cm: number | null; current_team: string | null; competitive_level: string | null; has_video: boolean;
   academics_documented: boolean | null; verified_stats: number | null; fit: NeedFit | null;
+  // También vienen del directorio (select '*'); NULL o vacío si el atleta no lo comparte con quien busca.
+  target_divisions?: Division[] | null; open_to_opportunities?: boolean; nationality?: string | null;
+  english_level?: string | null; has_verified_stats?: boolean;
 }
 export const PAGE_SIZE = 20;
 
