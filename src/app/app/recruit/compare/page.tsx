@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/server';
 import { loadCatalog } from '@/lib/data/athlete';
 import { currentRecruitOrg } from '@/lib/data/recruit';
 import { compareRows, type CompareInput } from '@/lib/domain/recruit-search';
+import { parseCompareIds } from '@/lib/domain/discover-view';
 import { EmptyState, PageHeader } from '@/components/ui';
 import { RecruitShell } from '@/components/recruit/RecruitShell';
 import { CompareTable } from '@/components/recruit/CompareTable';
@@ -22,12 +23,13 @@ const GROUPS = ['physical', 'academics', 'stats', 'videos'] as const;
  * verificación). Todo con el cliente del usuario: la RLS decide qué se ve y, además, se respeta si el atleta permite
  * usar cada bloque para comparar (passport_field_policies.allow_compare). Nunca declara una «ganadora».
  */
-export default async function ComparePage({ searchParams }: { searchParams: Promise<{ ids?: string; diff?: string; org?: string }> }) {
+export default async function ComparePage({ searchParams }: { searchParams: Promise<{ ids?: string | string[]; diff?: string; org?: string }> }) {
   const tx = await getT();
   const session = await requireSession();
   const sp = await searchParams;
   const { orgs, org } = await currentRecruitOrg(session.userId, sp.org);
-  const ids = (sp.ids ?? '').split(',').filter((x) => /^[0-9a-f-]{36}$/.test(x)).slice(0, 3);
+  // «a,b,c» (enlace) o ids=a&ids=b (casillas de Discover, también sin JavaScript): solo UUID, sin repetir, máx. 3.
+  const ids = parseCompareIds(sp.ids);
   const supabase = await createClient();
   const none = Promise.resolve({ data: [] });
   const [catalog, { data: dir }, { data: acad }, { data: stats }, { data: videos }, { data: block }, allows] = await Promise.all([
@@ -73,7 +75,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
     <>
       <PageHeader kicker={tx('Recruiting')} title={tx('Comparar atletas')} description={tx('Datos objetivos lado a lado. La decisión es del staff: Gala no ordena ni elige.')} />
       <RecruitShell org={org} orgs={orgs} active="/app/recruit/shortlists">
-        {people.length < 2 ? <EmptyState title={tx('Elige 2 o 3 atletas')}>{tx('Desde una shortlist pulsa «Comparar».')}</EmptyState> : (
+        {people.length < 2 ? <EmptyState title={tx('Elige 2 o 3 atletas')}>{tx('En Descubrir o en una shortlist, marca 2 o 3 atletas y pulsa «Comparar».')}</EmptyState> : (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center gap-3">
               <Link href={`/app/recruit/compare?ids=${ids.join(',')}${orgQ}${sp.diff ? '' : '&diff=1'}`} className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-xs font-semibold text-paper">{sp.diff ? tx('Mostrar todo') : tx('Mostrar solo diferencias')}</Link>

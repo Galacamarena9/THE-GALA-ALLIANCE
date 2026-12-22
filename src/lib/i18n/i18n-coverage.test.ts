@@ -35,6 +35,8 @@ const SCREENS = [
   'src/components/family/GuardianVerification.tsx', 'src/components/trials/FamilyTrialCenter.tsx', 'src/components/trials/ProgramPanel.tsx',
   'src/components/pipeline/PipelineView.tsx', 'src/app/app/family/page.tsx', 'src/app/app/process/page.tsx',
   'src/app/app/campaigns', 'src/app/app/collaborations', 'src/app/not-found.tsx',
+  // Discover y búsqueda universal (dic-2026).
+  'src/components/discover', 'src/app/app/CommandPalette.tsx',
 ].flatMap(files);
 /** Archivos con alguna pieza traducida (formularios compartidos): aquí solo se exige que cada tx('…') exista. */
 const PARTIAL = ['src/components/support/SupportCenter.tsx', 'src/components/support/SupportForms.tsx', 'src/components/forms.tsx', 'src/components/growth.tsx', 'src/components/autonomy.tsx', 'src/app/preview/[screen]/page.tsx'].flatMap(files);

@@ -14,7 +14,8 @@ import { CoachOutreach, type OutreachRow } from '@/components/agency/CoachOutrea
 import { coachEmailDraft } from '@/lib/domain/coach-outreach';
 import { PlanUsage } from '@/components/agency/PlanUsage';
 import { RecruitShell } from '@/components/recruit/RecruitShell';
-import { DiscoverFilters } from '@/components/recruit/DiscoverFilters';
+import { RecruitDiscoverPreview, TalentDiscoverPreview } from '../DiscoverPreview';
+import { previewSearchDemo } from '@/lib/preview/discover';
 import { CompareTable } from '@/components/recruit/CompareTable';
 import { OrganizationPublicView } from '@/components/OrganizationPublicView';
 import { compareRows } from '@/lib/domain/recruit-search';
@@ -135,14 +136,14 @@ const demoPublicOppEn: PublicOpportunity = {
  */
 export const metadata: Metadata = { title: 'Probador interno', robots: { index: false, follow: false } };
 
-const SCREENS = ['admin-global', 'admin-global-segment', 'admin-global-revenue', 'admin-global-revenue-empty', 'admin-global-users', 'admin-global-users-support', 'admin-global-forbidden', 'agent-inbox', 'agent-thread', 'agent-thread-revoked', 'agent-discovery', 'agent-discovery-eligible', 'agent-discovery-empty', 'agent-discovery-forbidden', 'agent-discovery-error', 'agent-discovery-pick', 'admin-difusion', 'admin-difusion-empty', 'difusion-respuesta', 'difusion-hecho', 'athlete-360', 'athlete-360-empty', 'athlete-360-viewer', 'athlete-360-locked', 'portfolio-100', 'portfolio-empty', 'agent-home', 'agent-home-empty', 'agent-home-partial', 'agent-home-no-agency', 'agent-home-error', 'portfolio', 'athlete-home', 'coach-home', 'pipeline', 'pipeline-table', 'coach-outreach', 'plan-trial', 'plan-full', 'plan-none', 'recruit-shell', 'guardian-verify', 'guardian-pending', 'guardian-queue', 'match', 'opportunity', 'passport', 'galamatch', 'command-center', 'athlete-pipeline', 'club-trials', 'trial-club', 'trial-athlete', 'family-trials', 'program-athlete', 'family-home', 'family-costs', 'family-costs-eur', 'thread-minor-paused', 'thread-org-paused', 'family-welcome', 'shell-agent', 'shell-athlete', 'shell-university', 'shell-operations', 'recruit-discover', 'recruit-compare', 'org-public', 'agency-automations', 'agency-automations-viewer', 'agency-automations-empty', 'agency-automations-error', 'admin-automations', 'admin-automations-empty', 'soporte', 'soporte-vacio', 'soporte-error', 'admin-soporte', 'admin-soporte-vacio', 'admin-moderacion', 'admin-moderacion-vacio', 'admin-moderacion-error', 'onboarding-agency', 'onboarding-agency-done', 'onboarding-agency-hidden', 'onboarding-coach', 'onboarding-coach-done', 'servicios-estado', 'servicios-estado-completo'] as const;
+const SCREENS = ['admin-global', 'admin-global-segment', 'admin-global-revenue', 'admin-global-revenue-empty', 'admin-global-users', 'admin-global-users-support', 'admin-global-forbidden', 'agent-inbox', 'agent-thread', 'agent-thread-revoked', 'agent-discovery', 'agent-discovery-eligible', 'agent-discovery-empty', 'agent-discovery-forbidden', 'agent-discovery-error', 'agent-discovery-pick', 'admin-difusion', 'admin-difusion-empty', 'difusion-respuesta', 'difusion-hecho', 'athlete-360', 'athlete-360-empty', 'athlete-360-viewer', 'athlete-360-locked', 'portfolio-100', 'portfolio-empty', 'agent-home', 'agent-home-empty', 'agent-home-partial', 'agent-home-no-agency', 'agent-home-error', 'portfolio', 'athlete-home', 'coach-home', 'pipeline', 'pipeline-table', 'coach-outreach', 'plan-trial', 'plan-full', 'plan-none', 'recruit-shell', 'guardian-verify', 'guardian-pending', 'guardian-queue', 'match', 'opportunity', 'passport', 'galamatch', 'command-center', 'athlete-pipeline', 'club-trials', 'trial-club', 'trial-athlete', 'family-trials', 'program-athlete', 'family-home', 'family-costs', 'family-costs-eur', 'thread-minor-paused', 'thread-org-paused', 'family-welcome', 'shell-agent', 'shell-athlete', 'shell-university', 'shell-operations', 'recruit-discover', 'recruit-discover-cards', 'recruit-discover-empty', 'talent-discover', 'recruit-compare', 'org-public', 'agency-automations', 'agency-automations-viewer', 'agency-automations-empty', 'agency-automations-error', 'admin-automations', 'admin-automations-empty', 'soporte', 'soporte-vacio', 'soporte-error', 'admin-soporte', 'admin-soporte-vacio', 'admin-moderacion', 'admin-moderacion-vacio', 'admin-moderacion-error', 'onboarding-agency', 'onboarding-agency-done', 'onboarding-agency-hidden', 'onboarding-coach', 'onboarding-coach-done', 'servicios-estado', 'servicios-estado-completo'] as const;
 
 // Gala Match con el motor real y datos ficticios: un Passport completo y otro con muchos datos ausentes.
 const demoOpp = { sport_id: 'basketball', position_ids: [1], graduation_years: [2027], division: 'ncaa_d2' as const, min_gpa_4: 2.5, english_required: 'TOEFL 80', annual_cost_usd: 40000, aid_amount_usd: 30000 };
 const demoFull = matchAthleteToOpportunity({ sport_id: 'basketball', primary_position_id: 1, secondary_position_id: null, graduation_year: 2027, target_divisions: ['ncaa_d1'], annual_budget_usd: 8000 }, { gpa: 8, gpa_scale: 10, english_test: 'toefl', english_score: '92' }, demoOpp);
 const demoThin = matchAthleteToOpportunity({ sport_id: 'basketball', primary_position_id: null, secondary_position_id: null, graduation_year: 2027, target_divisions: [], annual_budget_usd: null }, null, demoOpp);
 
-export default async function PreviewPage({ params, searchParams }: { params: Promise<{ screen: string }>; searchParams: Promise<{ tab?: string }> }) {
+export default async function PreviewPage({ params, searchParams }: { params: Promise<{ screen: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   if (process.env.ENABLE_PREVIEW !== '1') notFound();
   const { screen } = await params;
   if (!(SCREENS as readonly string[]).includes(screen)) notFound();
@@ -153,7 +154,7 @@ export default async function PreviewPage({ params, searchParams }: { params: Pr
   if (screen.startsWith('shell-')) {
     const role = ({ 'shell-agent': 'agent', 'shell-athlete': 'athlete', 'shell-university': 'university', 'shell-operations': 'admin' } as const)[screen as 'shell-agent'];
     const people = role === 'agent' ? [...new Map(d.entries.map((e) => [e.athleteId, e])).values()].map((e) => ({ href: `/app/portfolio/${e.athleteId}`, label: e.name, kind: 'Atleta', desc: e.sportName ?? '' })) : [];
-    return <ShellPreview role={role} people={people} />;
+    return <ShellPreview role={role} people={people} demo={previewSearchDemo} />;
   }
   if (screen === 'difusion-respuesta' || screen === 'difusion-hecho') {
     return <OutreachResponseView token={'a'.repeat(64)} preview={{ organizationName: 'Agencia de ejemplo', status: 'invited', valid: true }} ask="accept" done={screen === 'difusion-hecho' ? 'accepted' : null} demo />;
@@ -210,10 +211,8 @@ export default async function PreviewPage({ params, searchParams }: { params: Pr
             ]} />
           </div>
         )}
-        {screen === 'recruit-discover' && (
-          <DiscoverFilters tx={tx} sp={{ sport: 'basketball' }} sports={[{ id: 'basketball', name: tx('Baloncesto') }, { id: 'soccer', name: tx('Fútbol') }]}
-            positions={[{ id: 1, name: tx('Base') }, { id: 2, name: tx('Escolta') }]} sport="basketball" hasNeed={false} isCollege count={0} clearHref="/preview/recruit-discover" action="/preview/recruit-discover" locale={locale} />
-        )}
+        {(screen === 'recruit-discover' || screen === 'recruit-discover-cards' || screen === 'recruit-discover-empty') && <RecruitDiscoverPreview tx={tx} screen={screen} sp={await searchParams} />}
+        {screen === 'talent-discover' && <TalentDiscoverPreview tx={tx} sp={await searchParams} />}
         {screen === 'recruit-compare' && <CompareTable people={previewCompare} rows={compareRows(previewCompare, tx)} caption={tx('Comparación de atletas')} />}
         {screen === 'org-public' && <OrganizationPublicView org={previewOrg} opportunities={previewOrgOpps} tx={tx} locale={tx.locale} />}
         {(screen === 'onboarding-agency' || screen === 'onboarding-agency-done' || screen === 'onboarding-agency-hidden') && (
