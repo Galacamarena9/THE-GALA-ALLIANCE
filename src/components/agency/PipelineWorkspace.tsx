@@ -289,7 +289,7 @@ function Summary({ stats, filtered, tx }: { stats: ReturnType<typeof summarize>;
     { k: 'Comprometidos', v: stats.committed, tone: 'text-paper', Icon: null },
   ];
   return (
-    <section aria-label={tx('Resumen de los procesos')} className="grid gap-5 rounded-[var(--radius-card)] border border-line bg-surface p-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-center">
+    <section aria-label={tx('Resumen de los procesos')} className="grid gap-5 rounded-[var(--radius-card)] border border-line bg-surface p-4 sm:p-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] xl:items-center">
       <dl className="grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-4">
         {kpis.map(({ k, v, tone, Icon }) => (
           <div key={k} className="min-w-0">
@@ -308,12 +308,12 @@ function Summary({ stats, filtered, tx }: { stats: ReturnType<typeof summarize>;
           {stats.byPhase.map((p, i) => p.count > 0 && <span key={p.id} className={PHASE_BG[i]} style={{ flexGrow: p.count, flexBasis: 0 }} />)}
           {!total && <span className="flex-1" />}
         </div>
-        <ol aria-labelledby={id} className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs sm:grid-cols-5">
+        <ol aria-labelledby={id} className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-xs">
           {stats.byPhase.map((p, i) => (
-            <li key={p.id} className="flex min-w-0 items-center gap-1.5">
+            <li key={p.id} className="flex items-center gap-1.5">
               <span aria-hidden className={cx('h-2.5 w-2.5 shrink-0 rounded-[3px]', PHASE_BG[i])} />
-              <span className="min-w-0 truncate text-muted">{tx(p.label)}</span>
-              <span className="ml-auto font-semibold tabular-nums text-paper sm:ml-1">{p.count}</span>
+              <span className="text-muted">{tx(p.label)}</span>
+              <span className="font-semibold tabular-nums text-paper">{p.count}</span>
             </li>
           ))}
         </ol>
@@ -398,7 +398,7 @@ function CaseCard({ c, mode, tx, pending, dragging, phaseLabel, onMove, onDragSt
 
       <div className="mt-3 flex items-center gap-2">
         <Link href={c.cta.href} data-testid="case-cta" draggable={false}
-          className={cx('inline-flex min-h-10 min-w-0 flex-1 items-center justify-center rounded-full px-3 text-center text-sm font-semibold',
+          className={cx('inline-flex min-h-10 min-w-0 flex-1 items-center justify-center rounded-full px-3 py-1.5 text-center text-sm font-semibold leading-tight',
             mine ? 'bg-brass text-ink hover:bg-brass-soft' : 'border border-line-strong text-paper hover:border-brass')}>
           {tx(c.cta.label)}
         </Link>
@@ -470,7 +470,7 @@ function CasesTable({ cards, sort, onSort, onReset, tx, phaseLabel }: {
               const late = c.state === 'overdue';
               return (
                 <tr key={c.id} className="align-top">
-                  <td className="border-b border-line px-4 py-3">
+                  <td className="min-w-44 border-b border-line px-4 py-3">
                     <Link href={`/app/pipeline/${c.id}`} className="font-semibold text-paper hover:text-brass">{c.athleteName}</Link>
                     <span className="block text-xs text-faint">{[c.sportName ? tx(c.sportName) : null, c.gradYear ? `${tx('Promoción')} ${c.gradYear}` : null].filter(Boolean).join(' · ')}</span>
                   </td>
@@ -480,7 +480,7 @@ function CasesTable({ cards, sort, onSort, onReset, tx, phaseLabel }: {
                   <td className="whitespace-nowrap border-b border-line px-4 py-3">
                     <span className="inline-flex items-center gap-1.5 text-paper"><span aria-hidden className={cx('h-2.5 w-2.5 rounded-full', phaseBg(c.phaseId))} />{phaseLabel(c.phaseId)}</span>
                   </td>
-                  <td className="border-b border-line px-4 py-3 text-paper">{tx(c.action)}{c.blocker && <span className="block text-xs text-danger">{tx(c.blocker)}</span>}</td>
+                  <td className="min-w-52 border-b border-line px-4 py-3 text-paper">{tx(c.action)}{c.blocker && <span className="block text-xs text-danger">{tx(c.blocker)}</span>}</td>
                   <td className="whitespace-nowrap border-b border-line px-4 py-3 text-muted">{tx(c.actorLabel)}</td>
                   <td className={cx('whitespace-nowrap border-b border-line px-4 py-3', late ? 'font-semibold text-danger' : 'text-muted')}>
                     {c.dueLabel ? <span className="inline-flex items-center gap-1">{late && <AlertTriangle aria-hidden className="h-3.5 w-3.5" />}{tx(c.dueLabel)}</span> : '—'}
