@@ -18,12 +18,12 @@ export function previewAgentHomeInput(): AgentHomeInput {
   return buildInput(previewPortfolio.entries, false);
 }
 
-export function previewAgentHome(variant: 'full' | 'empty' | 'partial' | 'no_agency' | 'error' = 'full'): AgentHomeData {
+export function previewAgentHome(variant: 'full' | 'empty' | 'partial' | 'partial_processes' | 'no_agency' | 'error' = 'full'): AgentHomeData {
   const entries = variant === 'empty' ? [] : previewPortfolio.entries;
   const input = variant === 'empty' ? buildInput(entries, true) : withCommandExtras(buildInput(entries, false));
   const athletes = input.athletes;
   const attention = buildAttention(input);
-  const partial: AgentHomeData['partial'] = variant === 'partial' ? ['ofertas'] : [];
+  const partial: AgentHomeData['partial'] = variant === 'partial' ? ['ofertas'] : variant === 'partial_processes' ? ['procesos'] : [];
   return {
     state: variant === 'no_agency' ? 'no_agency' : variant === 'error' ? 'error' : 'ok',
     agency: { name: 'Norte Sports Management', verified: true },

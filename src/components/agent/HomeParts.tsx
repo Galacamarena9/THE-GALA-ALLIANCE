@@ -44,19 +44,20 @@ export function TodayBoard({ groups, today, limit = 5, className, incomplete = f
         <Link href="/app/pipeline" className="shrink-0 text-sm font-semibold text-brass hover:underline">Procesos</Link>
       </div>
 
-      <nav aria-label="Secciones de hoy" className="flex gap-1.5 overflow-x-auto border-b border-line px-4 py-2.5 sm:px-5">
+      <nav aria-label="Secciones de hoy" className="flex gap-1.5 overflow-x-auto border-b border-line px-4 py-2.5 [scrollbar-width:none] sm:flex-wrap sm:overflow-visible sm:px-5">
         {groups.map((g) => {
           const href = todayChipHref(g);
+          const count = incomplete && !g.items.length ? '—' : g.items.length;
           const chip = 'inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold';
           // Sin tareas en la sección no hay nada a lo que saltar: se muestra el recuento, sin enlace.
           return href ? (
             <a key={g.id} href={href} data-chip={g.id}
               className={cx(chip, 'focus-visible:outline-2 focus-visible:outline-brass', g.items.length ? 'bg-ink text-paper hover:text-brass' : 'bg-surface-2 text-muted')}>
-              {g.label}<span className="tabular-nums">{g.items.length}</span>
+              {g.label}<span className="tabular-nums">{count}</span>
             </a>
           ) : (
             <span key={g.id} data-chip={g.id} className={cx(chip, 'bg-surface-2 text-muted')}>
-              {g.label}<span className="tabular-nums">{g.items.length}</span>
+              {g.label}<span className="tabular-nums">{count}</span>
             </span>
           );
         })}
@@ -75,11 +76,11 @@ export function TodayBoard({ groups, today, limit = 5, className, incomplete = f
       {done && (
         <details id="hoy-done" className="scroll-mt-20 border-t border-line" data-section="done">
           <summary className="flex min-h-11 cursor-pointer items-center gap-2 px-4 text-sm font-semibold text-paper sm:px-5">
-            {done.label} <span className="rounded-full bg-surface-2 px-2 text-xs tabular-nums text-muted">{done.items.length}</span>
+            {done.label} <span className="rounded-full bg-surface-2 px-2 text-xs tabular-nums text-muted">{incomplete && !done.items.length ? '—' : done.items.length}</span>
           </summary>
           {done.items.length
             ? <ol className="divide-y divide-line border-t border-line">{done.items.map((i) => <TodayRow key={i.key} i={i} today={today} lead={false} />)}</ol>
-            : <p className="border-t border-line px-5 py-4 text-sm text-muted">Nada completado en los últimos 7 días.</p>}
+            : <p className="border-t border-line px-5 py-4 text-sm text-muted">{incomplete ? 'Datos incompletos: no hemos podido cargarlo todo y puede haber tareas que no vemos.' : 'Nada completado en los últimos 7 días.'}</p>}
         </details>
       )}
     </section>
@@ -149,7 +150,8 @@ const rel = (iso: string | null, today: string) => {
 };
 
 /** Mis atletas: estado, siguiente acción, nº de procesos y última actividad. La fila entera abre la ficha. */
-export function AthletesPreview({ rows, total, today, className }: { rows: AthletePreviewRow[]; total: number; today: string; className?: string }) {
+/** `incomplete`: no se han podido cargar los procesos; el estado, el recuento y el siguiente paso salen como «—», nunca como cero. */
+export function AthletesPreview({ rows, total, today, className, incomplete = false }: { rows: AthletePreviewRow[]; total: number; today: string; className?: string; incomplete?: boolean }) {
   return (
     <section aria-labelledby="ath-h" className={cx('overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface', className)}>
       <div className="flex items-center justify-between border-b border-line px-4 py-3 sm:px-5">
@@ -176,16 +178,16 @@ export function AthletesPreview({ rows, total, today, className }: { rows: Athle
                   <span className="min-w-0">
                     <span className="block truncate font-semibold text-paper">{r.name}{r.needsAttention && <span className="ml-1.5 inline-block h-2 w-2 rounded-full bg-danger align-middle" aria-label="necesita atención" />}</span>
                     <span className="block truncate text-xs text-muted">{r.meta || '—'}</span>
-                    <span className="block truncate text-xs text-muted lg:hidden">{r.status} · {r.nextAction ?? 'Sin siguiente paso'}</span>
+                    <span className="block truncate text-xs text-muted lg:hidden">{incomplete ? '—' : r.status} · {r.nextAction ?? (incomplete ? '—' : 'Sin siguiente paso')}</span>
                   </span>
                 </Link>
               </td>
-              <td className="hidden px-3 py-2.5 lg:table-cell"><span className="whitespace-nowrap rounded-full bg-surface-2 px-2 py-0.5 text-xs font-semibold text-paper">{r.status}</span></td>
+              <td className="hidden px-3 py-2.5 lg:table-cell"><span className="whitespace-nowrap rounded-full bg-surface-2 px-2 py-0.5 text-xs font-semibold text-paper">{incomplete ? '—' : r.status}</span></td>
               <td className="hidden max-w-[240px] px-3 py-2.5 lg:table-cell">
-                <span className="block truncate text-paper">{r.nextAction ?? <span className="text-muted">Sin siguiente paso</span>}</span>
+                <span className="block truncate text-paper">{r.nextAction ?? <span className="text-muted">{incomplete ? '—' : 'Sin siguiente paso'}</span>}</span>
                 {r.nextDue && <span className="inline-flex items-center gap-1 text-xs text-muted"><CalendarClock className="h-3 w-3" aria-hidden />{dueText(r.nextDue, today)}</span>}
               </td>
-              <td className="hidden px-3 py-2.5 text-right tabular-nums lg:table-cell">{r.processes}</td>
+              <td className="hidden px-3 py-2.5 text-right tabular-nums lg:table-cell">{incomplete ? '—' : r.processes}</td>
               <td className="hidden px-5 py-2.5 text-right text-xs text-muted lg:table-cell">{rel(r.lastActivityAt, today)}</td>
             </tr>
           ))}

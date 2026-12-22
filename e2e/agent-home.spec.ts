@@ -78,6 +78,12 @@ test.describe('Inicio del agente', () => {
     await expect(page.getByTestId('hero-attention')).toContainText('Datos incompletos');
     await expect(page.locator('[data-kpi="deadlines"]')).toContainText('datos incompletos');
     await expect(page.locator('[data-kpi="processes"]')).not.toContainText('datos incompletos');
+    // Sin procesos, «Mis atletas» no dice «Sin procesos» ni 0: pone «—».
+    await open(page, '/preview/agent-home-partial-processes');
+    const mine = page.getByRole('region', { name: /Mis atletas/ });
+    await expect(mine.locator('tbody tr').first()).toContainText('—');
+    await expect(mine).not.toContainText('Sin procesos');
+    await expect(page.locator('[data-kpi="processes"]')).toContainText('datos incompletos');
     await open(page, '/preview/agent-home-no-agency');
     await expect(page.getByText('Aún no tienes agencia')).toBeVisible();
     await open(page, '/preview/agent-home-error');

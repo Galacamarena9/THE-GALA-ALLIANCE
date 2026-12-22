@@ -106,7 +106,7 @@ export function AgentHomeView({ displayName, data, today = new Date().toISOStrin
             <div className="flex min-w-0 flex-col gap-5 lg:col-start-1 lg:row-start-2">
               <TodayBoard groups={data.today} today={today} incomplete={gaps.attention} />
               <AlertsPanel alerts={data.command.alerts} locale={loc} incomplete={gaps.alerts} tx={tx} />
-              <AthletesPreview rows={data.athletes} total={data.summary.athletes} today={today} />
+              <AthletesPreview rows={data.athletes} total={data.summary.athletes} today={today} incomplete={gaps.processes} />
             </div>
             <div className="flex min-w-0 flex-col gap-5 lg:col-start-2 lg:row-start-2">
               <OpportunityRadar radar={data.command.radar} incomplete={gaps.radar} today={today} tx={tx} />
