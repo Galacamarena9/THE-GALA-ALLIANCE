@@ -16,11 +16,11 @@ export function ReadinessPanel({ readiness, locale = 'es' }: { readiness: Readin
   const b = readinessBreakdown(readiness);
   return (
     <section id="passport-listo" aria-labelledby="passport-listo-t" className="no-print scroll-mt-24 rounded-[22px] border border-line bg-surface p-5 sm:p-6">
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] lg:items-center">
-        <div className="flex items-center gap-5">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-center">
+        <div className="flex items-center gap-4 sm:gap-5">
           <ProgressRing value={b.score} label={tx(READINESS_LABEL)} size={104} />
           <div className="min-w-0">
-            <h2 id="passport-listo-t" className="text-[1.6rem] leading-none text-paper sm:text-3xl">{tx(READINESS_LABEL)}</h2>
+            <h2 id="passport-listo-t" className="text-[1.15rem] leading-none text-paper sm:text-2xl">{tx(READINESS_LABEL)}</h2>
             <p className="mt-2 text-sm text-muted">{tx('Mide lo completo y verificado que está tu perfil, no tus opciones de beca.')}</p>
           </div>
         </div>
