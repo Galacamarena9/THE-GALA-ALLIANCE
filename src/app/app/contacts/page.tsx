@@ -7,6 +7,7 @@ import { canWrite } from '@/lib/domain/agency-cases';
 import { deleteContact } from '@/app/actions/agency-cases';
 import { ContactForm, ImportContactsForm } from '@/components/agency/CaseForms';
 import { ButtonLink, Card, CardTitle, EmptyState, PageHeader } from '@/components/ui';
+import { DataGapNotice } from '@/components/agency/DataGapNotice';
 
 export const metadata: Metadata = { title: 'Universidades y coaches' };
 
@@ -42,6 +43,7 @@ export default async function ContactsPage() {
         description="Los programas con los que trabajáis y quién es vuestro contacto en cada uno. Solo tu agencia lo ve."
         action={<ButtonLink href="/app/pipeline" variant="ghost">Ver procesos</ButtonLink>}
       />
+      <DataGapNotice failed={data.failed} only={['contactos', 'procesos', 'equipo']} />
       {writable.length > 0 && (
         <details className="mb-6 rounded-[var(--radius-card)] border border-line bg-surface p-5" open={!data.contacts.length}>
           <summary className="cursor-pointer font-display text-xl font-bold uppercase text-paper">Añadir contacto</summary>
@@ -54,7 +56,7 @@ export default async function ContactsPage() {
           <div className="mt-4"><ImportContactsForm agencies={writable.map((a) => ({ id: a.id, name: a.name }))} /></div>
         </details>
       )}
-      {!byInstitution.size ? (
+      {!byInstitution.size && data.failed.includes('contactos') ? null : !byInstitution.size ? (
         <EmptyState title="Sin contactos todavía">Añade el primero: universidad, nombre y cargo bastan. El email solo si es el profesional.</EmptyState>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">

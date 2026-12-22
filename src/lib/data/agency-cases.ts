@@ -1,6 +1,7 @@
 import 'server-only';
 import { cache } from 'react';
 import { createClient } from '@/lib/supabase/server';
+import { noteGap, type DataGap } from '@/lib/domain/data-gaps';
 import { loadPortfolio } from '@/lib/data/portfolio';
 import type { MyOrg } from '@/lib/data/orgs';
 import type { AgencyRole } from '@/lib/domain/agency-cases';
@@ -24,6 +25,11 @@ export interface AgencyCasesData {
   athletes: { id: string; name: string; agencyId: string; sportId: string | null }[];
   cases: CaseRow[];
   contacts: ContactRow[];
+  /**
+   * Partes que no se han podido leer: las de la cartera (representaciones, notas, fichas) más procesos, contactos o equipo.
+   * Con «procesos» la lista de procesos no está vacía: no se sabe. Quien la use debe avisar, nunca mostrar 0.
+   */
+  failed: DataGap[];
 }
 
 type RawCase = {
@@ -46,25 +52,31 @@ export function mapCase(r: RawCase, names: Map<string, string>): CaseRow {
 /**
  * Procesos, contactos y equipo de las agencias del usuario. La RLS limita todo a sus agencias.
  * Los atletas elegibles para abrir procesos son los que tienen representación ACTIVA.
+ * Los errores de consulta no se tragan: se devuelven en `failed` (junto con los de la cartera).
  */
 export const loadAgencyCases = cache(async (userId: string): Promise<AgencyCasesData> => {
   const supabase = await createClient();
-  const { agencies, entries } = await loadPortfolio(userId);
+  const { agencies, entries, failed: portfolioFailed } = await loadPortfolio(userId);
   const ids = agencies.map((a) => a.id);
-  const empty: AgencyCasesData = { agencies, myRole: new Map(), members: new Map(), athletes: [], cases: [], contacts: [] };
+  const failed: DataGap[] = [...portfolioFailed];
+  const empty: AgencyCasesData = { agencies, myRole: new Map(), members: new Map(), athletes: [], cases: [], contacts: [], failed };
   if (!ids.length) return empty;
 
-  const [{ data: cases }, { data: contacts }, { data: memberRows }] = await Promise.all([
+  const [{ data: cases, error: casesError }, { data: contacts, error: contactsError }, { data: memberRows, error: membersError }] = await Promise.all([
     supabase.from('recruiting_cases').select(CASE_COLUMNS).in('agency_id', ids).order('updated_at', { ascending: false }).limit(2000),
     supabase.from('agency_contacts').select('id, agency_id, institution_name, sport_id, name, role_title, email, phone, notes, created_at')
       .in('agency_id', ids).order('institution_name').limit(2000),
     supabase.from('organization_members').select('organization_id, user_id, agency_role').in('organization_id', ids),
   ]);
 
+  noteGap(failed, 'procesos', casesError);
+  noteGap(failed, 'contactos', contactsError);
+  noteGap(failed, 'equipo', membersError);
   const mRows = (memberRows ?? []) as { organization_id: string; user_id: string; agency_role: AgencyRole | null }[];
-  const { data: profiles } = mRows.length
+  const { data: profiles, error: profilesError } = mRows.length
     ? await supabase.from('profiles').select('id, display_name').in('id', [...new Set(mRows.map((m) => m.user_id))])
-    : { data: [] };
+    : { data: [], error: null };
+  noteGap(failed, 'equipo', profilesError);
   const names = new Map<string, string>();
   for (const p of (profiles ?? []) as { id: string; display_name: string | null }[]) names.set(p.id, p.display_name ?? 'Miembro');
   for (const e of entries) names.set(e.athleteId, e.name);
@@ -79,7 +91,7 @@ export const loadAgencyCases = cache(async (userId: string): Promise<AgencyCases
   }
 
   return {
-    agencies, myRole, members,
+    agencies, myRole, members, failed,
     athletes: entries.filter((e) => e.status === 'active').map((e) => ({ id: e.athleteId, name: e.name, agencyId: e.agencyId, sportId: e.sportId })),
     cases: ((cases ?? []) as RawCase[]).map((r) => mapCase(r, names)),
     contacts: ((contacts ?? []) as {

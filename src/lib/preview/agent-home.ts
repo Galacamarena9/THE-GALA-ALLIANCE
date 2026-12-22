@@ -23,12 +23,13 @@ export function previewAgentHome(variant: 'full' | 'empty' | 'partial' | 'no_age
   const input = variant === 'empty' ? buildInput(entries, true) : withCommandExtras(buildInput(entries, false));
   const athletes = input.athletes;
   const attention = buildAttention(input);
+  const partial: AgentHomeData['partial'] = variant === 'partial' ? ['ofertas'] : [];
   return {
     state: variant === 'no_agency' ? 'no_agency' : variant === 'error' ? 'error' : 'ok',
     agency: { name: 'Norte Sports Management', verified: true },
     summary: summarize(input, attention), attention, today: buildToday(input, new Date(), attention), athletes: athletesPreview(input, attention), pipeline: pipelineCounts(input.cases),
-    partial: variant === 'partial' ? ['ofertas'] : [], pendingProposals: athletes.filter((a) => a.status === 'requested').length,
-    command: buildCommandCenter(input),
+    partial, pendingProposals: athletes.filter((a) => a.status === 'requested').length,
+    command: buildCommandCenter(input, new Date(), partial),
   };
 }
 
@@ -51,7 +52,8 @@ function withCommandExtras(input: AgentHomeInput): AgentHomeInput {
     repAlerts: [...input.repAlerts, ...repAlertsOf(marked)],
     opportunities: [
       ...input.opportunities,
-      { id: 'op2', title: 'Prueba de fútbol femenino (ejemplo)', organization: 'College de ejemplo', sportId: 'football', graduationYears: [2026], deadline: inDays(9), createdAt: ago(12), division: 'ncaa_d2', type: 'tryout' },
+      // Un college no puede publicar pruebas (COLLEGE_BLOCKED_OPPORTUNITY_TYPES): su ejemplo es un campus.
+      { id: 'op2', title: 'Campus de fútbol femenino (ejemplo)', organization: 'College de ejemplo', sportId: 'football', graduationYears: [2026], deadline: inDays(9), createdAt: ago(12), division: 'ncaa_d2', type: 'camp_showcase' },
       { id: 'op3', title: 'Showcase de baloncesto (ejemplo)', organization: 'Academia de ejemplo', sportId: 'basketball', graduationYears: [], deadline: null, createdAt: ago(20), division: null, type: 'camp_showcase' },
     ],
   };
@@ -62,6 +64,7 @@ function buildInput(entries: typeof previewPortfolio.entries, empty: boolean): A
     id: e.athleteId, name: e.name, sportId: e.sportId, sportName: e.sportName, positionName: e.positionName, graduationYear: e.graduationYear,
     status: (e.status === 'active' ? 'active' : e.status === 'requested' ? 'requested' : 'other') as 'active' | 'requested' | 'other', lastActivityAt: e.lastNoteAt ?? e.respondedAt,
     activeSince: e.status === 'active' ? e.respondedAt : null,
+    repStatus: e.dbStatus ?? null,
   }));
   const cases = (empty ? [] : previewCases).map((c) => ({ id: c.id, athleteId: c.athleteId, institution: c.institutionName, stage: c.stage, nextAction: c.nextAction, nextActionDue: c.nextActionDue, updatedAt: c.updatedAt, owner: c.ownerName, createdAt: c.createdAt }));
   // Mismos procesos, oferta y tarea que el tablero (src/lib/preview/pipeline.ts): la demo cuenta una sola historia.

@@ -39,8 +39,17 @@ export interface AttentionItem {
   cta: { label: string; href: string };
 }
 
-/** `activeSince`: cuándo aceptó la representación activa (para «+N en 30 días»; sin dato no se cuenta). */
-export interface HomeAthlete { id: string; name: string; sportId: string | null; sportName: string | null; positionName: string | null; graduationYear: number | null; status: 'active' | 'requested' | 'other'; lastActivityAt: string | null; activeSince?: string | null }
+/**
+ * `status` agrupa estados: «active» incluye también las representaciones suspendidas o en disputa (siguen en la cartera).
+ * `repStatus`: estado real en la base de datos de esa representación (active, suspended, disputed…); sin dato se trata como activa.
+ * `activeSince`: cuándo aceptó la representación activa (para «+N en 30 días»; sin dato no se cuenta).
+ */
+export interface HomeAthlete { id: string; name: string; sportId: string | null; sportName: string | null; positionName: string | null; graduationYear: number | null; status: 'active' | 'requested' | 'other'; lastActivityAt: string | null; activeSince?: string | null; repStatus?: string | null }
+
+/** Representación vigente de verdad: activa y ni suspendida ni en disputa. Solo estos atletas cuentan como representados y reciben encajes. */
+export function isRepresented(a: Pick<HomeAthlete, 'status' | 'repStatus'>): boolean {
+  return a.status === 'active' && (a.repStatus == null || a.repStatus === 'active');
+}
 export interface HomeOffer { id: string; athleteId: string; university: string; aidUsd: number | null; deadline: string | null; /** pending | accepted | declined | expired (sin dato = pendiente). */ status?: string }
 export interface HomeCase { id: string; athleteId: string; institution: string; stage: string; nextAction: string | null; nextActionDue: string | null; updatedAt: string; owner?: string | null; createdAt?: string | null }
 export interface HomeTask { id: string; caseId: string; title: string; dueDate: string | null; assignee?: string | null; done?: boolean; doneAt?: string | null }
@@ -88,9 +97,9 @@ export function dueText(due: string | null, today: string): string {
   return `En ${n} días`;
 }
 
-/** Oportunidades que encajan con algún atleta activo: mismo deporte y (si la oportunidad lo fija) su promoción. */
+/** Oportunidades que encajan con algún atleta representado (isRepresented): mismo deporte y (si la oportunidad lo fija) su promoción. */
 export function matchingOpportunities(opps: HomeOpportunity[], athletes: HomeAthlete[], today: string) {
-  const active = athletes.filter((a) => a.status === 'active');
+  const active = athletes.filter(isRepresented);
   return opps
     .filter((o) => !o.deadline || o.deadline >= today)
     .map((o) => ({ o, who: active.filter((a) => a.sportId && a.sportId === o.sportId && (!o.graduationYears.length || (a.graduationYear != null && o.graduationYears.includes(a.graduationYear)))) }))

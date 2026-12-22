@@ -10,6 +10,7 @@ import { PipelineBoard } from '@/components/agency/PipelineBoard';
 import { loadNextActions } from '@/lib/data/next-actions';
 import { ButtonLink, Card, CardTitle, EmptyState, Notice, PageHeader, inputClass } from '@/components/ui';
 import { getT } from '@/lib/i18n/server-t';
+import { DataGapNotice } from '@/components/agency/DataGapNotice';
 
 export const metadata: Metadata = { title: 'Procesos de recruiting' };
 
@@ -75,6 +76,7 @@ export default async function PipelinePage({ searchParams }: { searchParams: SP 
       {one(sp.movido) && (
         <div className="mb-4"><Notice tone="danger">{one(sp.movido) === 'sin_permiso' ? tx('No se ha movido: tu rol en la agencia no permite cambiar la fase de este proceso.') : tx('No se ha podido mover el proceso. Inténtalo de nuevo; si se repite, ábrelo y cambia la fase desde su ficha.')}</Notice></div>
       )}
+      <DataGapNotice failed={data.failed} only={['procesos', 'representaciones', 'fichas', 'equipo']} tx={tx} />
 
       <dl className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[

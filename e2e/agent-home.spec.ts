@@ -74,6 +74,10 @@ test.describe('Inicio del agente', () => {
     await open(page, '/preview/agent-home-partial');
     await expect(page.getByText(/No hemos podido cargar ofertas/)).toBeVisible();
     await expect(page.locator('#hoy')).toBeVisible();
+    // Sin ofertas no hay «0» ni «todo al día»: «—» y «datos incompletos» donde dependen de ellas.
+    await expect(page.getByTestId('hero-attention')).toContainText('Datos incompletos');
+    await expect(page.locator('[data-kpi="deadlines"]')).toContainText('datos incompletos');
+    await expect(page.locator('[data-kpi="processes"]')).not.toContainText('datos incompletos');
     await open(page, '/preview/agent-home-no-agency');
     await expect(page.getByText('Aún no tienes agencia')).toBeVisible();
     await open(page, '/preview/agent-home-error');
@@ -89,6 +93,24 @@ test.describe('Inicio del agente', () => {
       expect(axe.violations.filter((v) => v.impact === 'critical' || v.impact === 'serious').map((v) => `${v.id}: ${v.nodes[0]?.target}`)).toEqual([]);
     });
   }
+
+  test('tableta: el orden del DOM es el orden visual (sin «order» de CSS)', async ({ page }) => {
+    await page.setViewportSize({ width: 768, height: 1000 });
+    await open(page, '/preview/agent-home');
+    const blocks = [
+      page.locator('#hoy'),
+      page.getByRole('region', { name: 'Alertas' }),
+      page.getByRole('region', { name: 'Mis atletas' }),
+      page.getByRole('region', { name: 'Radar de oportunidades' }),
+      page.getByRole('region', { name: 'Próximos 14 días' }),
+      page.getByRole('link', { name: /Abrir bandeja/ }),
+      page.getByRole('region', { name: 'Procesos por fase' }),
+      page.getByRole('region', { name: 'Resumen' }),
+    ];
+    const ys: number[] = [];
+    for (const b of blocks) ys.push((await b.boundingBox())!.y);
+    expect(ys).toEqual([...ys].sort((a, b) => a - b));
+  });
 
   test('móvil: Hoy → Mis atletas → Mensajes → Pipeline, y el resumen al final', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 800 });

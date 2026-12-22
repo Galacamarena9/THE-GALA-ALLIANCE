@@ -4,11 +4,11 @@ import { loadPortfolio } from '@/lib/data/portfolio';
 import { loadAgencyCases } from '@/lib/data/agency-cases';
 import { representationAlerts, type PortfolioEntry } from '@/lib/domain/portfolio';
 import {
-  DONE_DAYS, UPCOMING_DAYS, athletesPreview, buildAttention, buildToday, pipelineCounts, summarize,
+  DONE_DAYS, UPCOMING_DAYS, athletesPreview, isRepresented, buildAttention, buildToday, pipelineCounts, summarize,
   type AgentHomeInput, type AgentHomeSummary, type AthletePreviewRow, type AttentionItem, type HomeAthlete, type TodayGroup,
 } from '@/lib/domain/agent-home';
 import type { AgencyPlanStatus } from '@/lib/domain/plan-limits';
-import { EMPTY_COMMAND, buildCommandCenter, type CommandCenter } from '@/lib/domain/command-center';
+import { EMPTY_COMMAND, buildCommandCenter, type CommandCenter, type HomeSource } from '@/lib/domain/command-center';
 
 /**
  * Contrato del Inicio del agente: SOLO estos campos llegan a la página (y al HTML). Se construye con la sesión
@@ -24,13 +24,13 @@ export interface AgentHomeData {
   today: TodayGroup[];
   athletes: AthletePreviewRow[];
   pipeline: { id: string; label: string; count: number }[];
-  /** Fuentes que no se han podido cargar: la página se muestra igualmente con un aviso. */
-  partial: ('ofertas' | 'tareas' | 'oportunidades' | 'procesos')[];
+  /** Fuentes que no se han podido cargar: la página se muestra igualmente con un aviso y «—» donde falten datos. */
+  partial: HomeSource[];
   /** Atletas con propuesta pendiente (esperando su respuesta). */
   pendingProposals: number;
   /** Prueba / plan de la agencia y cupo de atletas (null si no se ha podido leer: entonces no se avisa). */
   plan?: AgencyPlanStatus | null;
-  /** Centro de mando: cifras, radar de oportunidades, agenda de 14 días y alertas (de las mismas fuentes). */
+  /** Centro de mando: cifras, radar de oportunidades, agenda de 14 días, alertas y qué bloques tienen datos incompletos. */
   command: CommandCenter;
 }
 
@@ -57,28 +57,37 @@ export interface AgentSources {
 
 /**
  * Fuentes compartidas del Inicio y de «Mis atletas» (misma proyección, misma RLS): null si no hay agencia.
- * Lanza si la cartera no se puede cargar; las demás fuentes degradan a «parcial».
+ * Lanza si las representaciones no se pueden leer (sin ellas no hay cartera que mostrar: el Inicio y «Mis atletas»
+ * enseñan su estado de error); las demás fuentes degradan a «parcial».
  */
 export async function loadAgentSources(userId: string, now: Date = new Date()): Promise<AgentSources | null> {
 
     const portfolio = await loadPortfolio(userId);
     const ag = portfolio.agencies[0];
     if (!ag) return null;
+    if (portfolio.failed.includes('representaciones')) throw new Error('No se han podido leer las representaciones');
     const agency = { id: ag.id, name: ag.name, verified: ag.verification_status === 'verified' };
     const partial: AgentHomeData['partial'] = [];
+    if (portfolio.failed.includes('notas')) partial.push('seguimientos');
+    if (portfolio.failed.includes('fichas')) partial.push('fichas de atletas');
     const supabase = await createClient();
 
-    // Un atleta aparece una vez aunque tenga historial de varias representaciones: manda la activa.
+    // Un atleta aparece una vez aunque tenga historial de varias representaciones: manda la vigente (activa de verdad),
+    // luego la suspendida o en disputa, luego la pendiente; a igualdad, la más reciente (vienen ordenadas así).
+    const rank = (a: Pick<HomeAthlete, 'status' | 'repStatus'>) => (a.status === 'active' ? (isRepresented(a) ? 3 : 2) : a.status === 'requested' ? 1 : 0);
     const byAthlete = new Map<string, HomeAthlete>();
     for (const e of portfolio.entries) {
       const status: HomeAthlete['status'] = e.status === 'active' ? 'active' : e.status === 'requested' ? 'requested' : 'other';
-      const prev = byAthlete.get(e.athleteId);
-      if (prev && prev.status === 'active') continue;
-      byAthlete.set(e.athleteId, {
+      const row: HomeAthlete = {
         id: e.athleteId, name: e.name, sportId: e.sportId, sportName: e.sportName, positionName: e.positionName,
         graduationYear: e.graduationYear, status, lastActivityAt: [e.lastNoteAt, e.respondedAt, e.createdAt].filter(Boolean).sort().at(-1) ?? null,
         activeSince: status === 'active' ? e.respondedAt ?? null : null,
-      });
+        // Estado real: «Atletas representados», el radar y la ventana NCAA solo cuentan las representaciones activas de verdad.
+        repStatus: e.dbStatus ?? null,
+      };
+      const prev = byAthlete.get(e.athleteId);
+      if (prev && rank(prev) >= rank(row)) continue;
+      byAthlete.set(e.athleteId, row);
     }
     const athletes = [...byAthlete.values()];
     const activeIds = athletes.filter((a) => a.status === 'active').map((a) => a.id);
@@ -89,12 +98,14 @@ export async function loadAgentSources(userId: string, now: Date = new Date()): 
     const memberName = new Map<string, string>();
     try {
       const ac = await loadAgencyCases(userId);
+      // Sin procesos no hay lista vacía que valga: se marca como parcial y la interfaz pone «—».
+      if (ac.failed.includes('procesos')) partial.push('procesos');
       for (const list of ac.members.values()) for (const m of list) memberName.set(m.userId, m.name);
       cases = ac.cases.map((c) => ({
         id: c.id, athleteId: c.athleteId, institution: c.institutionName, stage: c.stage, nextAction: c.nextAction, nextActionDue: c.nextActionDue, updatedAt: c.updatedAt,
         owner: c.ownerName, createdAt: c.createdAt,
       }));
-    } catch { partial.push('procesos'); }
+    } catch { if (!partial.includes('procesos')) partial.push('procesos'); }
     const openCaseIds = cases.filter((c) => c.stage !== 'committed' && c.stage !== 'closed').map((c) => c.id);
     const today = now.toISOString().slice(0, 10);
 
@@ -129,6 +140,7 @@ export async function loadAgentSources(userId: string, now: Date = new Date()): 
     const toTask = (t: RawTask) => ({ id: t.id, caseId: t.case_id, title: t.title, dueDate: t.due_date, assignee: t.assignee_id ? memberName.get(t.assignee_id) ?? null : null, done: t.done, doneAt: t.done_at });
     const statusByRep = new Map(portfolio.entries.map((e) => [e.repId, e.dbStatus]));
     if (oppsRes.error) partial.push('oportunidades');
+    if (outreachRes.error) partial.push('envíos a coaches');
 
     const input: AgentHomeInput = {
       athletes,
@@ -172,7 +184,7 @@ export async function loadAgentHome(userId: string, now: Date = new Date()): Pro
       partial,
       pendingProposals: athletes.filter((a) => a.status === 'requested').length,
       plan,
-      command: buildCommandCenter(input, now),
+      command: buildCommandCenter(input, now, partial),
     };
   } catch {
     return empty('error');

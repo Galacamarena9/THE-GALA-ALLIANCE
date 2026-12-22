@@ -74,6 +74,7 @@ export async function loadThreadContext(userId: string, athleteId: string, organ
     athleteId, athleteName,
     cases: pipeline ? cases.map((c) => ({ id: c.id, institution: c.institutionName, stage: c.stage, action: actions.get(c.id)! })).filter((c) => c.action) : null,
     docs: reqs === null ? null : (reqs ?? []).map((r) => ({ title: REQUEST_LABEL[r.kind as string] ?? 'Documento', status: REQ_STATUS[r.status as string] ?? (r.status as string) })),
+    casesFailed: data.failed.includes('procesos'),
     canMessage: !blockedByRep,
     canMessageReason: blockedByRep ? 'La representación ya no está activa o no incluye mensajes: no puedes escribir en esta conversación.' : null,
   };

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowRight, CalendarClock, CheckCircle2 } from 'lucide-react';
+import { ArrowRight, CalendarClock, CheckCircle2, TriangleAlert } from 'lucide-react';
 import { cx } from '@/components/ui';
 import { AthleteAvatar } from '@/components/portfolio';
 import {
@@ -27,7 +27,8 @@ const doneText = (iso: string | null, today: string) => {
  * Completado recientemente. Cada fila dice qué hacer, atleta, organización, responsable, plazo y prioridad,
  * con exactamente una acción.
  */
-export function TodayBoard({ groups, today, limit = 5, className }: { groups: TodayGroup[]; today: string; limit?: number; className?: string }) {
+/** `incomplete`: falta alguna fuente del Inicio; entonces nunca dice «Todo al día». */
+export function TodayBoard({ groups, today, limit = 5, className, incomplete = false }: { groups: TodayGroup[]; today: string; limit?: number; className?: string; incomplete?: boolean }) {
   const work = groups.filter((g) => g.id !== 'done');
   const done = groups.find((g) => g.id === 'done');
   const pending = work.filter((g) => g.id !== 'waiting').reduce((n, g) => n + g.items.length, 0);
@@ -61,9 +62,11 @@ export function TodayBoard({ groups, today, limit = 5, className }: { groups: To
         })}
       </nav>
 
-      {pending === 0 && (
+      {pending === 0 && (incomplete ? (
+        <p className="flex items-center gap-2 px-5 py-5 text-sm text-muted"><TriangleAlert className="h-5 w-5 shrink-0 text-warn" aria-hidden /> Datos incompletos: no hemos podido cargarlo todo y puede haber tareas que no vemos.</p>
+      ) : (
         <p className="flex items-center gap-2 px-5 py-5 text-sm text-muted"><CheckCircle2 className="h-5 w-5 text-ok" aria-hidden /> Todo al día: no hay nada urgente, vencido ni para hoy.</p>
-      )}
+      ))}
 
       {work.filter((g) => g.items.length).map((g) => (
         <TodayGroupBlock key={g.id} g={g} today={today} limit={limit} lead={firstLead} />

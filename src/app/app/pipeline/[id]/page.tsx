@@ -9,6 +9,7 @@ import { dueText, isOverdue, relativeTime } from '@/lib/domain/portfolio';
 import { toggleShare, toggleTask } from '@/app/actions/agency-cases';
 import { UpdateCaseForm, ActivityForm, TaskForm } from '@/components/agency/CaseForms';
 import { Badge, Card, CardTitle, Notice, PageHeader } from '@/components/ui';
+import { DataGapNotice } from '@/components/agency/DataGapNotice';
 import { CoachOutreach, type OutreachRow } from '@/components/agency/CoachOutreach';
 import { canOutreachFrom, coachEmailDraft, type OutreachStatus } from '@/lib/domain/coach-outreach';
 import { ncaaWindow, formatEsDate } from '@/lib/domain/ncaa';
@@ -25,6 +26,16 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
   const { id } = await params;
   const data = await loadAgencyCases(session.userId);
   const c = data.cases.find((x) => x.id === id);
+  if (!c && data.failed.includes('procesos')) {
+    // Si los procesos no se han podido leer, no es «no existe»: se dice y se ofrece volver a intentarlo.
+    return (
+      <>
+        <p className="mb-3 text-sm"><Link href="/app/pipeline" className="text-brass hover:underline">← Procesos</Link></p>
+        <PageHeader kicker="Proceso" title="No hemos podido cargar este proceso" />
+        <Notice tone="danger">Puede ser un fallo momentáneo: tus datos están a salvo. <Link href={`/app/pipeline/${id}`} className="font-semibold underline">Vuelve a intentarlo</Link> en unos segundos.</Notice>
+      </>
+    );
+  }
   if (!c) notFound();
 
   const supabase = await createClient();
@@ -47,6 +58,8 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
   const writable = canWrite(data.myRole.get(c.agencyId));
   const stageIdx = CASE_STAGES.findIndex((s) => s.id === c.stage);
   const representationActive = data.athletes.some((a) => a.id === c.athleteId && a.agencyId === c.agencyId);
+  // Si las representaciones no se han podido leer no sabemos si sigue activa: ni se afirma que terminó ni se escribe al coach.
+  const repUnknown = data.failed.includes('representaciones');
 
   type RawOut = { id: string; to_email: string; subject: string; status: string; sent_at: string | null; replied_at: string | null; note: string | null; created_at: string; views: number; last_viewed_at: string | null; link_active: boolean };
   const outreachRows: OutreachRow[] = ((outreach ?? []) as RawOut[]).map((o) => ({
@@ -68,6 +81,7 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
   });
   const outreachOpen = canOutreachFrom(c.stage);
   const blockedReason = !writable ? 'Tu rol es de solo lectura.'
+    : repUnknown ? 'No hemos podido comprobar la representación del atleta: vuelve a cargar la página para escribir al coach.'
     : !representationActive ? 'Sin representación activa no se puede escribir al coach en nombre del atleta.'
     : !outreachOpen ? 'Cuando el atleta (o su familia) apruebe esta universidad, pasa el proceso a «Aprobado para contactar» para escribir al coach desde aquí.'
     : null;
@@ -85,7 +99,8 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
         description={<>Abierto el {c.createdAt.slice(0, 10)}. Responsable: {c.ownerName ?? 'sin asignar'}.{contact ? <> Contacto: {contact.name}{contact.roleTitle ? ` (${contact.roleTitle})` : ''}.</> : null}</>}
       />
 
-      {!representationActive && (
+      <DataGapNotice failed={data.failed} only={['representaciones', 'contactos', 'equipo']} />
+      {!representationActive && !repUnknown && (
         <div className="mb-6">
           <Notice tone="danger">El atleta ya no tiene una representación activa con tu agencia. El historial se conserva, pero no deberías avanzar este proceso en su nombre.</Notice>
         </div>

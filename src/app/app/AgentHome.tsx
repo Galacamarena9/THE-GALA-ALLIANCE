@@ -17,7 +17,7 @@ import type { Locale } from '@/lib/i18n/locale';
 
 /**
  * Inicio del agente = centro de mando de la agencia (dic-2026): marcador de lo que necesita atención, cuatro cifras,
- * «Lo que toca hoy», alertas, procesos por fase, radar de oportunidades, agenda de 14 días y Mis atletas.
+ * «Lo que toca hoy», alertas, Mis atletas, radar de oportunidades, agenda de 14 días y procesos por fase.
  * Todo sale de `loadAgentHome` (proyección segura con la sesión del agente y su RLS; ver docs/AGENT-HOME.md).
  */
 export function AgentHome({ session }: { session: SessionContext }) {
@@ -72,6 +72,7 @@ export function AgentHomeView({ displayName, data, today = new Date().toISOStrin
   }
 
   const noAthletes = data.summary.athletes === 0;
+  const gaps = data.command.gaps;
   const actions = (
     <>
       <Link href="/app/discover" className={buttonClass('primary')}><Search className="h-4 w-4" aria-hidden /> {tx('Buscar talento')}</Link>
@@ -81,7 +82,7 @@ export function AgentHomeView({ displayName, data, today = new Date().toISOStrin
   );
   return (
     <div className="flex flex-col gap-5">
-      <CommandHeader first={first} date={date} agency={data.agency} attention={noAthletes ? null : data.summary.needAttention} actions={actions} tx={tx} />
+      <CommandHeader first={first} date={date} agency={data.agency} attention={noAthletes ? null : data.summary.needAttention} incomplete={gaps.attention} actions={actions} tx={tx} />
       {startHere}
 
       {!data.agency?.verified && (
@@ -89,32 +90,37 @@ export function AgentHomeView({ displayName, data, today = new Date().toISOStrin
       )}
       <PlanBanner status={data.plan} />
       {data.partial.length > 0 && (
-        <Notice tone="warn">No hemos podido cargar {data.partial.join(', ')}. El resto está al día; vuelve a cargar en un momento.</Notice>
+        <Notice tone="warn">{tx('No hemos podido cargar')} {data.partial.map((p) => tx(p)).join(', ')}. {tx('Donde falten datos verás «—»; vuelve a cargar en un momento.')}</Notice>
       )}
 
-      {/* Escritorio: cifras arriba. Móvil: Hoy → Alertas → Mis atletas → Radar → Agenda → Mensajes → Fases, y las cifras al final. */}
-      <KpiRow k={data.command.kpis} deadlinesHref={noAthletes ? '/app/pipeline' : '#agenda'} className="order-last sm:order-none" tx={tx} />
-
-      {noAthletes ? (
-        <ImportFirst pendingProposals={data.pendingProposals} />
-      ) : (
-        <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(300px,360px)] lg:items-start">
-          <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-5">
-            <TodayBoard groups={data.today} today={today} className="order-1 lg:order-none" />
-            <OpportunityRadar radar={data.command.radar} failed={data.partial.includes('oportunidades')} today={today} className="order-4 lg:order-none" tx={tx} />
-            <AthletesPreview rows={data.athletes} total={data.summary.athletes} today={today} className="order-3 lg:order-none" />
-          </div>
-          <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-5">
-            <AlertsPanel alerts={data.command.alerts} locale={loc} className="order-2 lg:order-none" tx={tx} />
-            <PhasePanel stages={data.pipeline} className="order-7 lg:order-none" tx={tx} />
-            <AgendaPanel items={data.command.agenda} today={today} locale={loc} className="order-5 lg:order-none" tx={tx} />
-            <Link href="/app/inbox" className="order-6 flex items-center gap-3 rounded-[var(--radius-card)] border border-line bg-surface px-4 py-3 text-sm font-semibold text-paper hover:border-brass/50 focus-visible:outline-2 focus-visible:outline-brass lg:order-none">
-              <MessageSquare className="h-5 w-5 text-brass" aria-hidden /> {tx('Mensajes')}
-              <span className="ml-auto text-xs font-normal text-muted">{tx('Abrir bandeja')}</span>
-            </Link>
-          </div>
-        </div>
-      )}
+      {/*
+        El orden del DOM es el de lectura en móvil y tableta (sin «order» de CSS): Hoy → Alertas → Mis atletas → Radar → Agenda
+        → Mensajes → Fases y, al final, las cifras. En escritorio (lg) la rejilla coloca las cifras arriba a lo ancho y los
+        dos grupos en dos columnas, cada uno en su orden.
+      */}
+      <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(300px,360px)] lg:items-start">
+        {noAthletes ? (
+          <div className="lg:col-span-2 lg:row-start-2"><ImportFirst pendingProposals={data.pendingProposals} /></div>
+        ) : (
+          <>
+            <div className="flex min-w-0 flex-col gap-5 lg:col-start-1 lg:row-start-2">
+              <TodayBoard groups={data.today} today={today} incomplete={gaps.attention} />
+              <AlertsPanel alerts={data.command.alerts} locale={loc} incomplete={gaps.alerts} tx={tx} />
+              <AthletesPreview rows={data.athletes} total={data.summary.athletes} today={today} />
+            </div>
+            <div className="flex min-w-0 flex-col gap-5 lg:col-start-2 lg:row-start-2">
+              <OpportunityRadar radar={data.command.radar} incomplete={gaps.radar} today={today} tx={tx} />
+              <AgendaPanel items={data.command.agenda} today={today} locale={loc} incomplete={gaps.agenda} tx={tx} />
+              <Link href="/app/inbox" className="flex items-center gap-3 rounded-[var(--radius-card)] border border-line bg-surface px-4 py-3 text-sm font-semibold text-paper hover:border-brass/50 focus-visible:outline-2 focus-visible:outline-brass">
+                <MessageSquare className="h-5 w-5 text-brass" aria-hidden /> {tx('Mensajes')}
+                <span className="ml-auto text-xs font-normal text-muted">{tx('Abrir bandeja')}</span>
+              </Link>
+              <PhasePanel stages={data.pipeline} incomplete={gaps.phases} tx={tx} />
+            </div>
+          </>
+        )}
+        <KpiRow k={data.command.kpis} deadlinesHref={noAthletes ? '/app/pipeline' : '#agenda'} className="lg:col-span-2 lg:row-start-1" tx={tx} />
+      </div>
     </div>
   );
 }

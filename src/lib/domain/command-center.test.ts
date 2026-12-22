@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  EMPTY_COMMAND, agendaByDay, agendaDensity, buildAgenda, buildAlerts, buildCommandCenter, commandKpis, opportunityRadar,
+  EMPTY_COMMAND, agendaByDay, agendaDensity, buildAgenda, buildAlerts, buildCommandCenter, commandGaps, commandKpis, opportunityRadar,
 } from './command-center.ts';
-import type { AgentHomeInput } from './agent-home.ts';
+import { isRepresented, type AgentHomeInput, type HomeAthlete } from './agent-home.ts';
+import { gapsFor, noteGap, type DataGap } from './data-gaps.ts';
 
 const NOW = new Date('2026-11-21T10:00:00Z');
 const T = '2026-11-21';
@@ -174,4 +175,100 @@ test('contrato: el centro de mando no lleva campos privados ni el texto de las n
 test('cartera vacía: todo a cero y sin variaciones', () => {
   const empty: AgentHomeInput = { athletes: [], offers: [], cases: [], tasks: [], followUps: [], repAlerts: [], opportunities: [] };
   assert.deepEqual(buildCommandCenter(empty, NOW), EMPTY_COMMAND);
+});
+
+const ath = (o: Partial<HomeAthlete> & Pick<HomeAthlete, 'id' | 'name'>): HomeAthlete => ({
+  sportId: 'basketball', sportName: 'Baloncesto', positionName: null, graduationYear: 2027, status: 'active', lastActivityAt: null, ...o,
+});
+
+test('representación suspendida o en disputa: no cuenta como representada, ni en el radar ni en la ventana NCAA (prueba negativa)', () => {
+  assert.equal(isRepresented({ status: 'active', repStatus: 'active' }), true);
+  assert.equal(isRepresented({ status: 'active' }), true, 'sin dato de estado real se trata como activa');
+  assert.equal(isRepresented({ status: 'active', repStatus: 'suspended' }), false);
+  assert.equal(isRepresented({ status: 'active', repStatus: 'disputed' }), false);
+  assert.equal(isRepresented({ status: 'requested', repStatus: 'pending_guardian' }), false);
+
+  const input = base();
+  input.repAlerts = [];
+  input.cases = [];
+  input.athletes = [
+    ath({ id: 'a1', name: 'Marcos', repStatus: 'active', activeSince: ts(-10) }),
+    ath({ id: 's1', name: 'Suspendida', repStatus: 'suspended', activeSince: ts(-3) }),
+    ath({ id: 's2', name: 'En disputa', sportId: 'volleyball', sportName: 'Voleibol', graduationYear: 2026, repStatus: 'disputed', activeSince: ts(-3) }),
+  ];
+  const k = commandKpis(input, [], NOW);
+  assert.equal(k.athletes, 1, '«Atletas representados» solo cuenta la representación activa de verdad');
+  assert.equal(k.athletesNew, 1, 'las altas recientes suspendidas o en disputa tampoco suman');
+  const r = opportunityRadar(input, NOW);
+  assert.deepEqual(r.items.map((i) => i.id), ['p1'], 'las de voleibol solo encajaban con la representación en disputa');
+  assert.deepEqual(r.items[0].athletes.map((x) => x.id), ['a1']);
+  assert.ok(!buildAgenda(input, NOW).some((i) => i.kind === 'opportunity' && i.athletes.includes('Suspendida')));
+
+  const ncaa = buildAlerts({ ...input, athletes: [
+    ath({ id: 'n1', name: 'Pablo', graduationYear: 2029, repStatus: 'active' }),
+    ath({ id: 'n2', name: 'Susana', graduationYear: 2029, repStatus: 'suspended' }),
+    ath({ id: 'n3', name: 'Diego', graduationYear: 2029, repStatus: 'disputed' }),
+  ] }, new Date('2027-06-10T09:00:00Z'));
+  assert.deepEqual(ncaa.map((x) => x.athleteName), ['Pablo']);
+});
+
+test('fuente que no carga: null («—») en vez de 0 y bloques marcados como incompletos', () => {
+  assert.deepEqual(buildCommandCenter(base(), NOW).gaps, { attention: false, processes: false, phases: false, agenda: false, alerts: false, radar: false });
+
+  const noCases = buildCommandCenter({ ...base(), cases: [], tasks: [] }, NOW, ['procesos']);
+  assert.equal(noCases.kpis.processes, null, 'sin procesos no se dice «0 procesos activos»');
+  assert.equal(noCases.kpis.processesNew, null);
+  assert.equal(noCases.kpis.deadlines, null, 'la agenda depende de los procesos');
+  assert.equal(noCases.kpis.athletes, 2, 'lo que sí cargó se sigue contando');
+  assert.deepEqual(noCases.gaps, { attention: true, processes: true, phases: true, agenda: true, alerts: true, radar: false });
+
+  const noOpps = buildCommandCenter({ ...base(), opportunities: [] }, NOW, ['oportunidades']);
+  assert.equal(noOpps.kpis.processes, 2);
+  assert.equal(noOpps.kpis.deadlines, null);
+  assert.deepEqual(noOpps.gaps, { attention: true, processes: false, phases: false, agenda: true, alerts: false, radar: true });
+
+  // Los envíos a coaches solo pesan en «Necesitan atención» y «Hoy»; las fichas, en el encaje, la agenda y la ventana NCAA.
+  assert.deepEqual(commandGaps(['envíos a coaches']), { attention: true, processes: false, phases: false, agenda: false, alerts: false, radar: false });
+  assert.deepEqual(commandGaps(['fichas de atletas']), { attention: true, processes: false, phases: false, agenda: true, alerts: true, radar: true });
+  assert.deepEqual(commandGaps(['seguimientos']), { attention: true, processes: false, phases: false, agenda: true, alerts: false, radar: false });
+});
+
+test('«últimos 30 días»: 30 días naturales con hoy incluido', () => {
+  const input = base();
+  input.athletes = [
+    ath({ id: 'a1', name: 'Marcos', activeSince: ts(-29) }),
+    ath({ id: 'a2', name: 'Sofía', activeSince: ts(-30) }),
+  ];
+  input.cases = [
+    { id: 'c1', athleteId: 'a1', institution: 'Northfield', stage: 'contacted', nextAction: null, nextActionDue: null, updatedAt: ts(-1), createdAt: ts(-29) },
+    { id: 'c2', athleteId: 'a2', institution: 'Westbrook', stage: 'contacted', nextAction: null, nextActionDue: null, updatedAt: ts(-1), createdAt: ts(-30) },
+  ];
+  const k = commandKpis(input, [], NOW);
+  assert.equal(k.athletesNew, 1, 'hace 29 días entra; hace 30, no');
+  assert.equal(k.processesNew, 1);
+});
+
+test('procesos de atletas cuya representación terminó: fuera de las cifras, la agenda y los parados', () => {
+  const input = base();
+  input.athletes = [...input.athletes, ath({ id: 'e1', name: 'Terminada', sportId: 'tennis', sportName: 'Tenis', status: 'other' })];
+  input.cases = [...input.cases, { id: 'c9', athleteId: 'e1', institution: 'Lago', stage: 'contacted', nextAction: 'Llamar', nextActionDue: d(2), updatedAt: ts(-30), createdAt: ts(-3) }];
+  input.tasks = [...input.tasks, { id: 't9', caseId: 'c9', title: 'Tarea del proceso de e1', dueDate: d(2) }];
+  const agenda = buildAgenda(input, NOW);
+  assert.ok(!agenda.some((i) => i.key === 'case:c9' || i.key === 'task:t9'));
+  const k = commandKpis(input, agenda, NOW);
+  assert.equal(k.processes, 2);
+  assert.equal(k.processesNew, 1);
+  assert.equal(buildAlerts(input, NOW).find((x) => x.kind === 'stale_cases')!.count, 1, 'c9 está parado pero su representación terminó');
+});
+
+test('huecos de datos: se anotan solo con error, sin repetir, y cada pantalla ve los suyos', () => {
+  const list: DataGap[] = [];
+  noteGap(list, 'procesos', null);
+  assert.deepEqual(list, [], 'sin error no hay hueco (una lista vacía de verdad es válida)');
+  noteGap(list, 'procesos', { message: 'x' });
+  noteGap(list, 'procesos', { message: 'y' });
+  noteGap(list, 'equipo', new Error('z'));
+  assert.deepEqual(list, ['procesos', 'equipo']);
+  assert.deepEqual(gapsFor(list, ['equipo', 'contactos']), ['equipo']);
+  assert.deepEqual(gapsFor(undefined, ['procesos']), []);
 });
