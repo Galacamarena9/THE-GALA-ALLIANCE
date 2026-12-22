@@ -16,7 +16,7 @@ export interface StatRow {
   source_url?: string | null;
   /** Cuándo se añadió el dato (la ficha lo muestra en la etiqueta de origen). */
   created_at?: string | null;
-  sport_stat_definitions: { code: string; label_es: string; label_en?: string | null; unit: string | null; sort_order: number } | null;
+  sport_stat_definitions: { code: string; label_es: string; label_en?: string | null; unit: string | null; sort_order: number; higher_is_better?: boolean | null } | null;
 }
 
 /**
@@ -32,7 +32,7 @@ export async function loadPassport(athleteId: string) {
     supabase.from('athlete_academics').select('*').eq('athlete_id', athleteId).maybeSingle(),
     supabase
       .from('athlete_statistics')
-      .select('id, season, value, source, source_url, created_at, team, competition, sport_stat_definitions(code, label_es, label_en, unit, sort_order)')
+      .select('id, season, value, source, source_url, created_at, team, competition, sport_stat_definitions(code, label_es, label_en, unit, sort_order, higher_is_better)')
       .eq('athlete_id', athleteId)
       .order('season', { ascending: false }),
     supabase.from('athlete_languages').select('language_code, level').eq('athlete_id', athleteId),

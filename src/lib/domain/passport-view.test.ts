@@ -155,8 +155,8 @@ test('estadísticas: la cabecera muestra 3 cifras de la última temporada sin re
 
 test('estadísticas: escala de las barras (porcentaje sobre 100, el resto frente a su mejor temporada)', () => {
   const scale = statScale(stats);
-  assert.equal(scale.pct, 100);
-  assert.equal(scale.ppg, 14);
+  assert.deepEqual(scale.pct, { best: 100, lowerIsBetter: false });
+  assert.deepEqual(scale.ppg, { best: 14, lowerIsBetter: false });
   assert.equal(scale.apg, null, 'una sola temporada: sin barra');
   assert.equal(scale.rpg, null);
   assert.equal(statBarPct(stats[2], scale), 100);
@@ -166,6 +166,18 @@ test('estadísticas: escala de las barras (porcentaje sobre 100, el resto frente
   // Nunca fuera de 0–100.
   assert.equal(statBarPct(stat('x', '2025-26', 'pct', 4, 140), scale), 100);
   assert.equal(statBarPct(stat('y', '2025-26', 'pct', 4, -5), scale), 0);
+});
+
+test('estadísticas: cuando menos es mejor (tiempos, ranking), la barra llena es la mejor marca', () => {
+  const low = (id: string, season: string, code: string, value: number) =>
+    stat(id, season, code, 1, value, { sport_stat_definitions: { ...def(code, 1, 's'), higher_is_better: false } });
+  const run = [low('a', '2023-24', 't100', 11.9), low('b', '2024-25', 't100', 11.2)];
+  const scale = statScale(run);
+  assert.deepEqual(scale.t100, { best: 11.2, lowerIsBetter: true });
+  assert.equal(statBarPct(run[1], scale), 100, 'la mejor marca, barra llena');
+  assert.equal(Math.round(statBarPct(run[0], scale)!), 94, 'la marca más lenta, barra más corta');
+  // Un valor 0 o negativo no permite comparar: sin barra.
+  assert.equal(statScale([low('c', '2023-24', 'hcp', -1), low('d', '2024-25', 'hcp', 3)]).hcp, null);
 });
 
 /* ───────── Passport listo ───────── */

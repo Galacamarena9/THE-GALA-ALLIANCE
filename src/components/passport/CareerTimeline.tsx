@@ -35,7 +35,7 @@ export function AchievementCard({ a, badgeId, showYear = false, detail = false, 
       <span className="min-w-0">
         <span className="block font-semibold text-paper [overflow-wrap:anywhere]">{a.title}</span>
         <span className="mt-0.5 block text-xs text-muted">{meta}</span>
-        <span className="mt-2 block"><ProvBadge id={badgeId} source={a.source} date={a.createdAt} detail={detail} locale={locale} /></span>
+        <span className="mt-2 block"><ProvBadge id={badgeId} about={a.title} source={a.source} date={a.createdAt} detail={detail} locale={locale} /></span>
       </span>
     </div>
   );

@@ -158,7 +158,7 @@ export interface StatLike {
   source: string;
   source_url?: string | null;
   created_at?: string | null;
-  sport_stat_definitions: { code: string; label_es: string; label_en?: string | null; unit: string | null; sort_order: number } | null;
+  sport_stat_definitions: { code: string; label_es: string; label_en?: string | null; unit: string | null; sort_order: number; higher_is_better?: boolean | null } | null;
 }
 
 const order = (s: StatLike) => s.sport_stat_definitions?.sort_order ?? 999;
@@ -195,25 +195,31 @@ export function heroStats<S extends StatLike>(stats: S[], n = 3): S[] {
 /**
  * Escala de la barra de cada estadística: los porcentajes, sobre 100; el resto, frente a la mejor temporada del propio
  * atleta, y solo si hay al menos dos temporadas (con una sola la barra no diría nada). Sin escala → sin barra.
+ * En las estadísticas en las que menos es mejor (tiempos, ranking, ERA…) la mejor temporada es la cifra más baja: la
+ * barra llena es la mejor marca, nunca la peor.
  */
-export function statScale(stats: StatLike[]): Record<string, number | null> {
-  const out: Record<string, number | null> = {};
+export type StatScale = { best: number; lowerIsBetter: boolean } | null;
+export function statScale(stats: StatLike[]): Record<string, StatScale> {
+  const out: Record<string, StatScale> = {};
   const byCode = new Map<string, StatLike[]>();
   for (const s of stats) byCode.set(codeOf(s), [...(byCode.get(codeOf(s)) ?? []), s]);
   for (const [code, rows] of byCode) {
-    if (rows[0].sport_stat_definitions?.unit === '%') { out[code] = 100; continue; }
+    if (rows[0].sport_stat_definitions?.unit === '%') { out[code] = { best: 100, lowerIsBetter: false }; continue; }
     const seasons = new Set(rows.map((r) => r.season));
-    const max = Math.max(...rows.map((r) => Number(r.value)));
-    out[code] = seasons.size >= 2 && max > 0 ? max : null;
+    const lowerIsBetter = rows[0].sport_stat_definitions?.higher_is_better === false;
+    const values = rows.map((r) => Number(r.value));
+    const best = lowerIsBetter ? Math.min(...values) : Math.max(...values);
+    out[code] = seasons.size >= 2 && best > 0 ? { best, lowerIsBetter } : null;
   }
   return out;
 }
 
 /** Largo de la barra (0–100) o null si esa cifra no tiene escala. */
-export function statBarPct(stat: StatLike, scale: Record<string, number | null>): number | null {
-  const max = scale[codeOf(stat)];
-  if (max == null || max <= 0) return null;
-  return Math.max(0, Math.min(100, (Number(stat.value) / max) * 100));
+export function statBarPct(stat: StatLike, scale: Record<string, StatScale>): number | null {
+  const s = scale[codeOf(stat)];
+  if (!s) return null;
+  const value = Number(stat.value);
+  return Math.max(0, Math.min(100, (s.lowerIsBetter ? s.best / value : value / s.best) * 100));
 }
 
 /* ───────────────────────── Passport listo ───────────────────────── */

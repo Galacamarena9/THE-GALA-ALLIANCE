@@ -24,13 +24,15 @@ function dateLine(kind: ProvDateKind, when: string, en: boolean) {
   return en ? `Added on ${when}` : `Añadido el ${when}`;
 }
 
-export function ProvBadge({ id, source, date, dateKind = 'added', url, detail = false, locale = 'es' }: {
+export function ProvBadge({ id, source, date, dateKind = 'added', url, about, detail = false, locale = 'es' }: {
   /** Único en la página (prefijo de la zona + id de la fila). */
   id: string;
   source: string | null | undefined;
   date?: string | null;
   dateKind?: ProvDateKind;
   url?: string | null;
+  /** De qué dato es (solo para lector de pantalla: en una lista hay muchas etiquetas iguales). */
+  about?: string;
   /** Fecha y enlace visibles (ver showProvenanceDetail). Por defecto no: un olvido nunca enseña de más. */
   detail?: boolean;
   locale?: Locale;
@@ -47,7 +49,7 @@ export function ProvBadge({ id, source, date, dateKind = 'added', url, detail = 
     <>
       <button type="button" popoverTarget={popId} className={`pv-badge ${TONE[b.source]}`} style={anchor}>
         <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
-        <span>{tx(b.label)}</span>
+        <span>{tx(b.label)}</span>{about && <span className="sr-only">: {about}</span>}
       </button>
       <span id={popId} popover="auto" className="pv-pop" style={anchor}>
         <span className="flex items-center gap-2 font-semibold text-paper">
@@ -55,11 +57,11 @@ export function ProvBadge({ id, source, date, dateKind = 'added', url, detail = 
         </span>
         <span className="mt-1 block text-muted">{tx(b.who)}</span>
         <span className="mt-3 flex items-center gap-2 text-muted">
-          <CalendarDays className="h-4 w-4 shrink-0" aria-hidden />{!detail ? tx('En la ficha de un menor no se muestran la fecha ni la fuente.') : when ? dateLine(dateKind, when, locale === 'en') : tx('Sin fecha registrada')}
+          <CalendarDays className="h-4 w-4 shrink-0" aria-hidden />{!detail ? tx('La fecha y la fuente solo se muestran en fichas de mayores de 18 años.') : when ? dateLine(dateKind, when, locale === 'en') : tx('Sin fecha registrada')}
         </span>
         {link && (
           <a href={link} target="_blank" rel="noopener noreferrer nofollow" className="mt-2 inline-flex items-center gap-1.5 font-semibold text-brass underline-offset-2 hover:underline">
-            {tx('Ver la fuente')}: {domainOf(link)}<ExternalLink className="h-3.5 w-3.5" aria-hidden />
+            {b.source === 'documented' ? tx('Ver la fuente') : tx('Enlace que aportó el atleta')}: {domainOf(link)}<ExternalLink className="h-3.5 w-3.5" aria-hidden />
           </a>
         )}
       </span>

@@ -51,7 +51,7 @@ export function PassportStats({ stats, detail = false, locale = 'es' }: { stats:
                           {num(s.value)}{unit(s) && <span className={`text-sm font-sans not-italic font-semibold normal-case text-muted ${unit(s) === '%' ? '' : 'ml-1'}`}>{unit(s)}</span>}
                         </span>
                         <span className="col-span-2 row-start-3 justify-self-start sm:col-span-1 sm:col-start-4 sm:row-start-1 sm:justify-self-end">
-                          <ProvBadge id={`st-${s.id}`} source={s.source} date={s.created_at} url={s.source_url} detail={detail} locale={locale} />
+                          <ProvBadge id={`st-${s.id}`} about={`${label(s)}, ${s.season}`} source={s.source} date={s.created_at} url={s.source_url} detail={detail} locale={locale} />
                         </span>
                       </li>
                     );
@@ -63,7 +63,7 @@ export function PassportStats({ stats, detail = false, locale = 'es' }: { stats:
         </div>
       ))}
 
-      {anyBar && <p className="text-xs text-muted">{tx('Las barras de porcentaje van sobre 100; el resto se compara con la mejor temporada del propio atleta. Sin otra temporada con la que comparar, no hay barra.')}</p>}
+      {anyBar && <p className="text-xs text-muted">{tx('Las barras de porcentaje van sobre 100; el resto se compara con la mejor temporada del propio atleta (la barra llena es su mejor marca). Sin otra temporada con la que comparar, no hay barra.')}</p>}
 
       <details className="rounded-2xl border border-line bg-surface">
         <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-paper">{tx('Ver las estadísticas en tabla')}</summary>

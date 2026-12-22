@@ -27,6 +27,7 @@ export default async function PassportPreviewPage({ searchParams }: { searchPara
     hidden = !v.profile;
     d = {
       ...d,
+      profile: v.sport ? p : { ...p, current_team: null },
       age: v.profile ? d.age : null,
       career: v.sport ? d.career : [],
       achievements: d.achievements.filter((x) => (x.kind === 'academic' ? v.academics : v.sport)),
