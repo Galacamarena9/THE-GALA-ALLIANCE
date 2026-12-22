@@ -55,7 +55,7 @@ export default async function PassportPreviewPage({ searchParams }: { searchPara
           <p className="font-display text-3xl font-bold uppercase text-white">Perfil no visible</p>
           <p className="mx-auto mt-3 max-w-md text-sm text-white/70">{session.isMinor ? 'Eres menor: solo las organizaciones verificadas pueden ver tu Passport.' : 'Con tu configuración actual, esta persona no puede ver tu Passport.'}</p>
         </div>
-      ) : <PassportView d={d} mode={audience ? 'public' : 'owner'} />}
+      ) : <PassportView d={d} mode={audience ? 'public' : 'owner'} readiness={audience ? null : view.passport.readiness} />}
     </>
   );
 }
