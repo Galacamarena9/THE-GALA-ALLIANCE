@@ -4,6 +4,8 @@
 -- 1. guard_contact_request, guard_info_request y guard_news_post daban su propio error antes de que la RLS rechazara la
 --    fila: 'guardian_required', 'ncaa_contact_window_closed' o 'minors_not_taggable' decían que un atleta que no se puede
 --    ver es menor. Ahora, quien no ve al atleta recibe siempre el mismo rechazo.
+--    Tampoco los ajenos a la organización: 'blocked_by_athlete' decía que ese atleta la había bloqueado y
+--    'representation_inactive' (guard_agency_contact_authority) que una agencia tiene o tuvo su representación.
 -- 2. record_passport_view apuntaba la visita a la membresía verificada más antigua de quien mira. Quien ve a un menor
 --    gracias a su universidad podía salir en las estadísticas del menor como otro club sin revisar o como una marca.
 -- 3. ncaa_contact_closed comparaba con la fecha UTC, que va hasta 10 horas por delante de Hawái: la ventana se abría la
@@ -11,7 +13,7 @@
 --    NCAA D-I y D-II: se abre a la hora oficial o unas horas más tarde, nunca antes.
 --
 -- ROLLBACK: guard_contact_request y guard_info_request de 20261223000200; guard_news_post de 20261210000100;
---   record_passport_view y passport_view_stats de 20261117000200; ncaa_contact_closed de 20270107000200.
+--   guard_agency_contact_authority de 20261213000100; record_passport_view y passport_view_stats de 20261117000200; ncaa_contact_closed de 20270107000200.
 -- Los permisos (grant/revoke) no cambian: create or replace los conserva.
 -- =============================================================================================================
 
@@ -24,6 +26,10 @@ begin
   if tg_op = 'INSERT' then
     if not exists (select 1 from public.organizations where id = new.organization_id and verification_status = 'verified') then
       raise exception 'verified_organization_required' using errcode = 'P0001';
+    end if;
+    -- Quien no puede contactar en nombre de esa organización no recibe ninguna pista sobre el atleta (ni si la bloqueó).
+    if v_uid is not null and not public.org_can(new.organization_id, 'contact') then
+      raise exception 'new row violates row-level security policy for table "contact_requests"' using errcode = '42501';
     end if;
     if exists (select 1 from public.contact_requests where organization_id = new.organization_id
                and athlete_id = new.athlete_id and status = 'blocked') then
@@ -215,4 +221,16 @@ returns boolean language sql stable security definer set search_path = public as
       and o.type in ('university', 'college')
       and public.ncaa_contact_opens_on(ap.graduation_year, coalesce(o.division, 'ncaa_d1'::public.division), ap.sport_id) > (now() at time zone 'Pacific/Honolulu')::date
   )
+$$;
+
+create or replace function public.guard_agency_contact_authority()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  -- A quien no es de la agencia no se le dice nada de la representación: lo rechazan guard_contact_request y la RLS.
+  if auth.uid() is not null and not public.is_org_member(new.organization_id) then return new; end if;
+  if not public.agency_may_message(new.organization_id, new.athlete_id) then
+    raise exception 'representation_inactive' using errcode = '42501';
+  end if;
+  return new;
+end;
 $$;
