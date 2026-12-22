@@ -54,7 +54,7 @@ import { previewOutreach } from '@/lib/preview/outreach';
 import { DEFAULT_OUTREACH } from '@/lib/domain/outreach';
 import { previewPortfolio, previewSports, previewCases } from '@/lib/preview/fixtures';
 import { PipelineBoard } from '@/components/agency/PipelineBoard';
-import { previewPipelineActions } from '@/lib/preview/pipeline';
+import { previewCaseDivisions, previewGradYears, previewPipelineActions } from '@/lib/preview/pipeline';
 import { previewInbox, previewThreadContext } from '@/lib/preview/inbox';
 import { AgentInboxView, ThreadContext } from '@/components/inbox/AgentInbox';
 import { ROLE_SHORTCUTS, RoleHero, ShortcutTiles } from '@/components/RoleHero';
@@ -282,7 +282,8 @@ export default async function PreviewPage({ params, searchParams }: { params: Pr
         })()}
         {(screen === 'pipeline' || screen === 'pipeline-table') && <PageHeader kicker="Agencia" title="Procesos" description="Cada atleta con cada universidad, en un solo sitio." />}
         {(screen === 'pipeline' || screen === 'pipeline-table') && (
-          <PipelineBoard cases={previewCases} view={screen === 'pipeline' ? 'board' : 'table'} sportName={new Map(previewSports.map((s) => [s.id, s.name_es]))} actions={previewPipelineActions()} canMove={new Set(previewCases.map((c) => c.agencyId))} />
+          <PipelineBoard cases={previewCases} view={screen === 'pipeline' ? 'board' : 'table'} sportName={new Map(previewSports.map((s) => [s.id, s.name_es]))} actions={previewPipelineActions()} canMove={new Set(previewCases.map((c) => c.agencyId))}
+            gradYearOf={previewGradYears()} divisionOf={previewCaseDivisions} demo />
         )}
         {screen.startsWith('agent-home') && <AgentHomeView displayName="Carlos Ruiz" data={previewAgentHome(({ 'agent-home': 'full', 'agent-home-empty': 'empty', 'agent-home-partial': 'partial', 'agent-home-no-agency': 'no_agency', 'agent-home-error': 'error' } as const)[screen as 'agent-home'])} />}
         {(screen === 'athlete-home' || screen === 'coach-home') && (
