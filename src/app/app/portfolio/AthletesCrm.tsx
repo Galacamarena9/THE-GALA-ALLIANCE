@@ -34,11 +34,11 @@ export function AthletesCrm({ rows, initial, agency, partial = [], importPanel =
   const opts = useMemo(() => crmOptions(rows), [rows]);
   const extra = [f.sport, f.grad, f.country, f.rep !== 'active' ? f.rep : null].filter(Boolean).length;
 
-  // URL estable: se reescribe sin recargar (history.replaceState mantiene useSearchParams sincronizado en Next).
+  // URL estable: se reescribe sin recargar y sin salir de la página en la que está (también se usa en /demo/agente) (history.replaceState mantiene useSearchParams sincronizado en Next).
   const first = useRef(true);
   useEffect(() => {
     if (first.current) { first.current = false; return; }
-    const t = setTimeout(() => window.history.replaceState(null, '', `/app/portfolio${crmQuery(f, { page: f.page })}`), 150);
+    const t = setTimeout(() => window.history.replaceState(null, '', `${window.location.pathname}${crmQuery(f, { page: f.page })}`), 150);
     return () => clearTimeout(t);
   }, [f]);
 

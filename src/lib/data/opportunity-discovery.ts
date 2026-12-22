@@ -27,6 +27,14 @@ export async function loadDiscoveryRoster(userId: string): Promise<RosterAthlete
   return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name, 'es'));
 }
 
+/**
+ * true si las representaciones no se han podido leer: entonces una lista vacía NO significa «sin atletas»
+ * (loadPortfolio está en caché por petición: no repite consultas).
+ */
+export async function rosterUnavailable(userId: string): Promise<boolean> {
+  return (await loadPortfolio(userId)).failed.includes('representaciones');
+}
+
 /** Contexto que devuelve la RPC (forma mínima). */
 interface RpcContext {
   sport_id: string | null; primary_position_id: number | null; secondary_position_id: number | null; graduation_year: number | null; country: string | null;
