@@ -883,10 +883,42 @@ try {
     eq((await as(dual, `select public.org_may_handle_athlete($1, $2) v`, [uniId, u.minor])).rows[0].v, true, 'miembro de la universidad revisada:');
     const listU = (await as(dual, `insert into org_shortlists (organization_id, name, visibility, owner_id) values ($1, 'Lista U', 'private', $2) returning id`, [uniId, dual])).rows[0].id;
     await as(dual, `insert into org_shortlist_members (shortlist_id, organization_id, athlete_id) values ($1, $2, $3)`, [listU, uniId, u.minor]);
-    // Limpieza: otras pruebas toman filas de listas al azar y no deben encontrar estas.
+    // Traspasar a B la lista de la universidad metería al menor en B sin pasar por ninguna comprobación.
+    await expectError(() => as(dual, `update org_shortlists set organization_id = $1 where id = $2`, [B, listU]), /identity_fields_immutable/);
+    eq((await db.query(`select organization_id o from org_shortlists where id = $1`, [listU])).rows[0].o, uniId, 'la lista sigue en la universidad:');
+    await as(dual, `update org_shortlists set name = 'Lista U2' where id = $1`, [listU]); // el resto de la lista se edita igual
+    // Una lista antigua de B que ya tuviera al menor (insertado aquí sin disparadores) no se convierte en proceso.
+    await db.query(`delete from org_candidates where id = $1`, [candB]);
+    await db.query(`set session_replication_role = replica`);
+    try { await db.query(`insert into org_shortlist_members (shortlist_id, organization_id, athlete_id) values ($1, $2, $3)`, [list, B, u.minor]); }
+    finally { await db.query(`set session_replication_role = default`); }
+    await expectError(() => as(dual, `select shortlist_promote($1, $2)`, [list, u.minor]), /reviewed_organization_required/);
+    eq((await db.query(`select count(*)::int n from org_candidates where organization_id = $1`, [B])).rows[0].n, 0, 'B sin procesos de menores:');
+    // Control con un adulto: B sí guarda, abre el proceso desde la lista e invita. Lo que se frena es solo el menor.
+    const grown = randomUUID();
+    await db.query(`insert into auth.users (id, email, raw_user_meta_data) values ($1, 'control-adulto@test.dev', '{}')`, [grown]);
+    await as(grown, `insert into user_roles (user_id, role) values ($1, 'athlete')`, [grown]);
+    await as(grown, `insert into private_profile_data (user_id, date_of_birth) values ($1, $2)`, [grown, yearsAgo(21)]);
+    await as(grown, `insert into athlete_profiles (user_id, sport_id, graduation_year, profile_visibility) values ($1, 'basketball', 2027, 'members')`, [grown]);
+    await as(dual, `insert into org_shortlist_members (shortlist_id, organization_id, athlete_id) values ($1, $2, $3)`, [list, B, grown]);
+    eq(typeof (await as(dual, `select shortlist_promote($1, $2) id`, [list, grown])).rows[0].id, 'string', 'adulto en proceso de B:');
+    const opp = (await as(dual, `insert into opportunities (organization_id, created_by, type, title, description, sport_id, start_at, timezone, city, country, age_category_code, deadline)
+      values ($1, $2, 'tryout', 'Trial Dual', 'Prueba para bases U18 durante dos días en Valencia.', 'basketball', now() + interval '30 days', 'Europe/Madrid', 'Valencia', 'ES', 'U18', current_date + 20) returning id`, [B, dual])).rows[0].id;
+    await as(dual, `insert into trial_details (opportunity_id, registration_mode, price_status) values ($1, 'application_required', 'free')`, [opp]);
+    await as(dual, `insert into opportunity_requirements (opportunity_id, kind, strength, params, label) values ($1, 'age', 'required', '{"min": 15, "max": 18}', 'Edad')`, [opp]);
+    await as(u.admin, `update opportunities set status = 'published' where id = $1`, [opp]);
+    await expectError(() => as(dual, `select trial_org_invite($1, $2)`, [opp, u.minor]), /reviewed_organization_required/);
+    eq(typeof (await as(dual, `select trial_org_invite($1, $2) id`, [opp, grown])).rows[0].id, 'string', 'B invita a un adulto:');
+    // El menor sí puede presentarse por su cuenta a B; B recibe la candidatura, pero no puede registrarle una oferta.
+    await as(u.minor, `insert into applications (opportunity_id, athlete_id) values ($1, $2)`, [opp, u.minor]);
+    const own = (await db.query(`select id, source from org_candidates where organization_id = $1 and athlete_id = $2`, [B, u.minor])).rows;
+    eq(own.length === 1 && own[0].source, 'application', 'candidatura propia del menor:');
+    await expectError(() => as(dual, `select org_record_offer($1, 40000, 10000, 'unknown', true, null, 'unknown')`, [own[0].id]), /reviewed_organization_required/);
+    // Limpieza: otras pruebas toman filas al azar o cuentan organizaciones y miembros; no deben encontrar estas.
     await db.query(`delete from org_shortlist_members where shortlist_id = any($1)`, [[list, listU]]);
     await db.query(`delete from org_shortlists where id = any($1)`, [[list, listU]]);
-    await db.query(`delete from org_candidates where id = $1`, [candB]);
+    await db.query(`delete from organizations where id = any($1)`, [[B, ag, brand]]);
+    await db.query(`delete from auth.users where id = $1`, [grown]);
   });
   await check('una oportunidad limpia de una organización verificada se publica sola; con alarmas espera', async () => {
     const clean = (await as(u.uni, `insert into opportunities (organization_id, created_by, type, title, description, sport_id, status)
@@ -3124,7 +3156,14 @@ try {
     eq(await can(u.agent, teen, 'passport.view'), true);
     eq(await can(u.agent, teen, 'pipeline.view'), false, 'la familia lo retiró');
     eq(await can(u.agent, teen, 'documents.view'), false);
-    eq((await db.query(`select public.org_may_act_on_minor($1, $2) v`, [agencyId, teen])).rows[0].v, true, 'agencia con representación vigente del menor');
+    // La agencia de la prueba la revisó un administrador: sin esa revisión, tiene que bastar la representación aprobada por la familia.
+    await db.query('begin');
+    try {
+      await db.query(`set local session_replication_role = replica`);
+      await db.query(`update organizations set verified_by = null where id = $1`, [agencyId]);
+      eq((await db.query(`select public.org_may_act_on_minor($1, $2) v`, [agencyId, teen])).rows[0].v, true, 'agencia sin revisar con representación vigente');
+      eq((await db.query(`select public.org_may_act_on_minor($1, $2) v`, [agencyId, u.minor])).rows[0].v, false, 'esa agencia, con un menor que no representa');
+    } finally { await db.query('rollback'); }
     // La agencia rival la revisó un administrador: como un club revisado, puede tratar con el menor (siempre a través de la familia).
     eq((await db.query(`select verified_by is not null v from organizations where id = $1`, [agency2])).rows[0].v, true, 'rival revisada por una persona');
     eq((await db.query(`select public.org_may_act_on_minor($1, $2) v`, [agency2, teen])).rows[0].v, true, 'agencia revisada, sin representación');

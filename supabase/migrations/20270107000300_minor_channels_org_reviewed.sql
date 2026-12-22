@@ -19,6 +19,9 @@
 --   - org_candidates: política de inserción (las candidaturas del propio atleta las crea una función SECURITY DEFINER
 --     que no pasa por la RLS, así que el menor puede seguir presentándose a cualquier oportunidad).
 --   - org_record_offer: registrar una oferta.
+--   - org_shortlists: una lista no cambia de organización (si no, una lista con menores creada en una organización
+--     revisada se podía traspasar a otra sin revisar). shortlist_promote repite la comprobación al abrir el proceso,
+--     por las listas antiguas que ya tuvieran menores.
 -- El error 'reviewed_organization_required' solo se da a quien ya ve al atleta: a los demás los rechaza la RLS o la
 -- función, así que el error no revela si alguien es menor. Sin sesión (tareas del sistema) se aplica siempre.
 --
@@ -26,7 +29,8 @@
 --   20261122000100_11b_clubs_rls.sql; org_record_offer de 20261117001000_coach_portal.sql;
 --   drop trigger guard_minor_org_reviewed on public.info_requests / org_shortlist_members / opportunity_invitations;
 --   guard_contact_request_reviewed_org de 20270107000100; drop function public.org_may_act_on_minor(uuid, uuid),
---   public.org_may_handle_athlete(uuid, uuid), public.guard_minor_org_reviewed().
+--   public.org_may_handle_athlete(uuid, uuid), public.guard_minor_org_reviewed();
+--   drop trigger aa_identity_immutable on public.org_shortlists; shortlist_promote de 20261210000100_staging_reconcile.sql.
 -- =============================================================================================================
 
 create or replace function public.org_may_act_on_minor(p_org uuid, p_athlete uuid)
@@ -148,5 +152,53 @@ begin
   if s.mode = 'selected_organization_types' and not (o.type = any (s.organization_types)) then return false; end if;
   if cardinality(s.regions) > 0 and (o.country is null or not (o.country = any (s.regions))) then return false; end if;
   return true;
+end;
+$function$;
+
+-- Listas: la organización de una lista no cambia (mismo disparador que sus miembros y que org_candidates).
+drop trigger if exists aa_identity_immutable on public.org_shortlists;
+create trigger aa_identity_immutable before update on public.org_shortlists
+  for each row execute function public.guard_identity_immutable('organization_id');
+
+-- Pasar de la lista al proceso: copia de 20261210000100 con la regla de menores tras can_view_athlete.
+CREATE OR REPLACE FUNCTION public.shortlist_promote(p_list uuid, p_athlete uuid, p_need uuid DEFAULT NULL::uuid, p_opportunity uuid DEFAULT NULL::uuid)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare s record; m record; v_cand uuid;
+begin
+  select * into s from public.org_shortlists where id = p_list;
+  if s.id is null or not public.can_see_shortlist(p_list) or not public.org_can(s.organization_id, 'pipeline', s.program_id) then
+    raise exception 'not_allowed' using errcode = '42501';
+  end if;
+  select * into m from public.org_shortlist_members where shortlist_id = p_list and athlete_id = p_athlete for update;
+  if m.athlete_id is null then raise exception 'not_in_shortlist' using errcode = 'P0002'; end if;
+  -- El atleta debe seguir siendo accesible para la organización (privacidad actual, no la de cuando se añadió).
+  if not public.can_view_athlete(p_athlete, 'profile') then raise exception 'athlete_not_accessible' using errcode = '42501'; end if;
+  -- Menores: la organización de la lista tiene que poder tratar con ese menor (después de comprobar que quien llama lo ve).
+  if public.is_minor(p_athlete) and not public.org_may_act_on_minor(s.organization_id, p_athlete) then
+    raise exception 'reviewed_organization_required' using errcode = 'P0001';
+  end if;
+  if p_need is not null and not exists (select 1 from public.recruiting_needs where id = p_need and organization_id = s.organization_id and status = 'active') then
+    raise exception 'need_not_active' using errcode = 'P0001';
+  end if;
+  if p_opportunity is not null and not exists (select 1 from public.opportunities where id = p_opportunity and organization_id = s.organization_id) then
+    raise exception 'opportunity_not_in_org' using errcode = 'P0001';
+  end if;
+  -- Sin duplicados: un candidato por organización y atleta (se reactiva si estaba archivado).
+  insert into public.org_candidates (organization_id, athlete_id, program_id, need_id, opportunity_id, internal_stage, source, created_by)
+  values (s.organization_id, p_athlete, s.program_id, coalesce(p_need, s.need_id), coalesce(p_opportunity, s.opportunity_id), 'active', 'shortlist', auth.uid())
+  on conflict (organization_id, athlete_id) do update
+     set archived_at = null,
+         internal_stage = case when public.org_candidates.internal_stage in ('new', 'review', 'priority_review', 'shortlisted', 'closed') then 'active' else public.org_candidates.internal_stage end,
+         need_id = coalesce(public.org_candidates.need_id, excluded.need_id),
+         opportunity_id = coalesce(public.org_candidates.opportunity_id, excluded.opportunity_id)
+  returning id into v_cand;
+  update public.org_shortlist_members set promoted_candidate_id = v_cand, promoted_at = now() where shortlist_id = p_list and athlete_id = p_athlete;
+  perform public.org_log(s.organization_id, p_athlete, 'stage_changed', jsonb_build_object('candidate', v_cand, 'via', 'shortlist', 'shortlist', p_list));
+  perform public.audit('athlete_promoted_to_pipeline', 'org_candidate', v_cand, s.organization_id, jsonb_build_object('shortlist', p_list), null, 'normal', s.program_id);
+  return v_cand;
 end;
 $function$;
