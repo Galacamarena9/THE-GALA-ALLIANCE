@@ -18,9 +18,9 @@ const entries = [
 ];
 const input: AgentHomeInput = {
   athletes: [], tasks: [], followUps: [], repAlerts: [], opportunities: [],
-  offers: [{ id: 'o1', athleteId: 'a1', university: 'Lakeshore', aidUsd: 18000, deadline: d(2) }],
+  offers: [{ id: 'o1', athleteId: 'a1', university: 'Lago College', aidUsd: 18000, deadline: d(2) }],
   cases: [
-    { id: 'c1', athleteId: 'a1', institution: 'Lakeshore', stage: 'offer_discussion', nextAction: 'Decidir oferta', nextActionDue: d(2), updatedAt: '2026-11-20T00:00:00Z' },
+    { id: 'c1', athleteId: 'a1', institution: 'Lago College', stage: 'offer_discussion', nextAction: 'Decidir oferta', nextActionDue: d(2), updatedAt: '2026-11-20T00:00:00Z' },
     { id: 'c2', athleteId: 'a2', institution: 'Westbrook', stage: 'contacted', nextAction: 'Enviar vídeo', nextActionDue: d(-1), updatedAt: '2026-11-10T00:00:00Z' },
     { id: 'c3', athleteId: 'a3', institution: 'Pine', stage: 'committed', nextAction: null, nextActionDue: null, updatedAt: '2026-11-01T00:00:00Z' },
   ],
@@ -49,7 +49,7 @@ test('«necesita atención» = la misma regla que el Inicio (rangos 1–4) y los
 
 test('siguiente acción: primero lo que el Inicio marca, si no la próxima fecha', () => {
   const r = rows();
-  assert.equal(r.find((x) => x.id === 'a1')!.nextAction, 'Oferta de Lakeshore caduca');
+  assert.equal(r.find((x) => x.id === 'a1')!.nextAction, 'Oferta de Lago College caduca');
   assert.equal(r.find((x) => x.id === 'a2')!.nextAction, 'Enviar vídeo');
   assert.equal(r.find((x) => x.id === 'a2')!.nextDue, d(-1));
 });

@@ -45,11 +45,11 @@ test('permisos: sin representación activa no hay ofertas ni documentos; solo le
 
 test('recorrido: la oferta que caduca manda, depende del atleta y se resuelve en Oportunidades', () => {
   const j = journey(input({
-    offers: [{ id: 'o1', athleteId: 'a1', university: 'Lakeshore', aidUsd: 1000, deadline: d(2) }],
+    offers: [{ id: 'o1', athleteId: 'a1', university: 'Lago College', aidUsd: 1000, deadline: d(2) }],
     cases: [{ id: 'c1', athleteId: 'a1', institution: 'North', stage: 'active_conversation', nextAction: 'Llamar', nextActionDue: d(-1), updatedAt: NOW.toISOString() }],
   }));
   assert.equal(j.state, 'action');
-  assert.equal(j.organization, 'Lakeshore');
+  assert.equal(j.organization, 'Lago College');
   assert.equal(j.waitingOn, 'athlete');
   assert.equal(j.dueLabel, 'En 2 días');
   assert.equal(j.resolve?.href, '/app/portfolio/a1?tab=oportunidades');

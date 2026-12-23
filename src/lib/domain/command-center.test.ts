@@ -18,7 +18,7 @@ const base = (): AgentHomeInput => ({
     { id: 'a3', name: 'Lucía', sportId: 'tennis', sportName: 'Tenis', positionName: null, graduationYear: 2027, status: 'requested', lastActivityAt: null },
   ],
   offers: [
-    { id: 'o1', athleteId: 'a1', university: 'Lakeshore', aidUsd: 18000, deadline: d(2), status: 'pending' },
+    { id: 'o1', athleteId: 'a1', university: 'Lago College', aidUsd: 18000, deadline: d(2), status: 'pending' },
     { id: 'o2', athleteId: 'a1', university: 'Northfield', aidUsd: 24000, deadline: d(20) },
     { id: 'o3', athleteId: 'a2', university: 'Old', aidUsd: null, deadline: d(-3) },
     { id: 'o4', athleteId: 'a2', university: 'Accepted U', aidUsd: null, deadline: d(4), status: 'accepted' },
@@ -58,7 +58,7 @@ test('agenda: solo lo que tiene fecha entre hoy y dentro de 14 días, ordenado p
   assert.deepEqual(items.map((i) => i.key), ['offer:o1', 'rep:a1', 'task:t1', 'follow:f1', 'case:c1', 'opp:p1']);
   assert.deepEqual(items.map((i) => i.date), [d(2), d(3), d(3), d(4), d(5), d(10)]);
   // La oferta lleva la universidad y su atleta; el seguimiento nunca lleva texto (es interno de la agencia).
-  assert.equal(items[0].org, 'Lakeshore');
+  assert.equal(items[0].org, 'Lago College');
   assert.deepEqual(items[0].athletes, ['Marcos']);
   assert.equal(items.find((i) => i.kind === 'follow_up')!.title, null);
   // Fuera: ofertas lejanas, caducadas, aceptadas o de atletas no activos; procesos cerrados; tareas hechas o lejanas; avisos que esperan a otros.

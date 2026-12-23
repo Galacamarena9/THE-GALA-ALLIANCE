@@ -35,15 +35,15 @@ test('documentos: fecha recomendada, respaldo de Evidence y qué procesos los ne
   ];
   const rows = documentChecklist(defs, [{ id: 'd1', kind: 'transcript', title: 'Notas 2025', uploadedAt: '2026-01-01' }], [], true, {
     dueOf: (k) => (k === 'transcript' ? '2026-06-01' : null), gradeSource: 'documented',
-    cases: [{ institution: 'Lakeshore', stage: 'academic_review' }, { institution: 'Northfield', stage: 'contacted' }],
+    cases: [{ institution: 'Lago College', stage: 'academic_review' }, { institution: 'Northfield', stage: 'contacted' }],
   });
   const tr = rows.find((r) => r.kind === 'transcript')!;
   assert.equal(tr.verification, 'verified');
-  assert.deepEqual(tr.neededFor, ['Lakeshore']);
+  assert.deepEqual(tr.neededFor, ['Lago College']);
   assert.equal(tr.due, '2026-06-01');
   assert.deepEqual(rows.find((r) => r.kind === 'i20')!.neededFor, []);
   // Sin permiso: se ve qué hace falta y para qué, nunca el estado ni el respaldo.
-  const locked = documentChecklist(defs, [], [], false, { cases: [{ institution: 'Lakeshore', stage: 'academic_review' }] });
+  const locked = documentChecklist(defs, [], [], false, { cases: [{ institution: 'Lago College', stage: 'academic_review' }] });
   assert.ok(locked.every((r) => r.state === 'locked' && r.verification === null && r.sharedTitle === null));
 });
 
