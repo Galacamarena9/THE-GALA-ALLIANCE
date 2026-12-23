@@ -206,7 +206,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ c
               <figure className="mt-16 lg:mt-24">
                 <div className="shot">
                   <picture>
-                    <source media="(max-width: 639px)" srcSet="/media/product-agency-mobile.webp" width={1080} height={797} />
+                    <source media="(max-width: 639px)" srcSet="/media/product-agency-mobile.webp" width={1080} height={1680} />
                     <img src="/media/product-agency.webp" width={1600} height={1000} loading="lazy" className="block h-auto w-full" alt={t('Panel de una agencia en The Gala Alliance, con datos de ejemplo')} />
                   </picture>
                 </div>
