@@ -22,7 +22,7 @@ test.describe('Ficha 360 del atleta', () => {
     const j = journey(page);
     await expect(j).toBeVisible();
     await expect(j.locator('[data-journey-next]')).toHaveText('Pedir el expediente traducido');
-    await expect(j).toContainText('Lakeshore College');
+    await expect(j).toContainText('Lago College (ficticio)');
     await expect(j).toContainText('Evaluación');
     await expect(j).toContainText('Venció hace 2 días');
     await expect(j).toContainText('Tu agencia');

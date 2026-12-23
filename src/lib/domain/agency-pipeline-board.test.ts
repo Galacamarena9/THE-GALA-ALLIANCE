@@ -124,7 +124,7 @@ test('filterOptions: solo valores presentes, sin repetir y ordenados', () => {
 test('orden: prioridad por defecto, columnas en ambos sentidos, vacíos al final y empates estables', () => {
   const cards = [
     card('c1', { rank: 2, athleteName: 'Sofía', institutionName: 'Harbor', phaseId: 'offer', due: '2026-12-24', updatedAt: '2026-12-10T00:00:00Z' }),
-    card('c2', { rank: 0, athleteName: 'Álex', institutionName: 'Lakeshore', phaseId: 'evaluation', due: null, updatedAt: '2026-12-20T00:00:00Z' }),
+    card('c2', { rank: 0, athleteName: 'Álex', institutionName: 'Lago College', phaseId: 'evaluation', due: null, updatedAt: '2026-12-20T00:00:00Z' }),
     card('c3', { rank: 1, athleteName: 'Marcos', institutionName: 'Northfield', phaseId: 'introduction', due: '2026-12-19', updatedAt: '2026-12-01T00:00:00Z' }),
     card('c4', { rank: 3, athleteName: 'Marcos', institutionName: 'Westbrook', phaseId: 'introduction', due: null, updatedAt: '2026-12-15T00:00:00Z' }),
   ];
