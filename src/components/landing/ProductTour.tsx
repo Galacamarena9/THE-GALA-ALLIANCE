@@ -4,11 +4,11 @@ import { useState } from 'react';
 import { AlertTriangle, BadgeCheck, Bot, Columns3, IdCard, LayoutGrid, ShieldCheck } from 'lucide-react';
 
 const TABS = [
-  { key: 'passport', label: 'Passport', Icon: IdCard, title: 'Tu perfil, comparable y verificable', text: 'Vídeo, estadísticas, notas, idiomas y objetivos. Cada dato indica si es declarado, documentado o confirmado por tu club.' },
+  { key: 'passport', label: 'Passport', Icon: IdCard, title: 'Tu perfil, comparable y verificable', text: 'Vídeo, estadísticas, notas, idiomas y objetivos. Cada estadística indica si la declara el atleta o la ha confirmado su club.' },
   { key: 'showcase', label: 'Escaparate', Icon: LayoutGrid, title: 'Te encuentran por encaje, no por fama', text: 'Universidades y clubes verificados filtran por deporte, posición, año, división, nota e inglés. Nadie paga por salir primero.' },
   { key: 'trust', label: 'Sello y alarmas', Icon: ShieldCheck, title: 'Cada beca con su sello de confianza', text: 'Cinco niveles de verificación y un detector de señales de alarma: pagos por adelantado, becas "garantizadas", prisas o cifras sin fuente.' },
   { key: 'compare', label: 'Comparador', Icon: Columns3, title: 'Decide con números, no con intuiciones', text: 'Hasta cinco ofertas lado a lado con coste neto, riesgos y un memo imprimible con la opción más sólida.' },
-  { key: 'ai', label: 'Gala IA', Icon: Bot, title: 'Tu asistente del proceso, a cualquier hora', text: 'Resuelve dudas de divisiones, documentos, visado o plazos con la guía oficial como base. Nunca promete becas.' },
+  { key: 'ai', label: 'Gala IA', Icon: Bot, title: 'Tu asistente del proceso, a cualquier hora', text: 'Resuelve dudas de divisiones, documentos, visado o plazos con la guía y sus fuentes oficiales como base. Nunca promete becas.' },
 ] as const;
 
 function Screen({ k }: { k: (typeof TABS)[number]['key'] }) {
