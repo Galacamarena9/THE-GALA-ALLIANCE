@@ -2126,6 +2126,21 @@ try {
     eq((await as(v.unverified, `select minor_contact_mode($1, $2) m`, [u.minor, unv])).rows[0].m, 'contact_blocked');
     eq((await as(u.coach2, `select minor_contact_mode($1, $2) m`, [u.minor, clubA])).rows[0].m, 'guardian_approval_required');
     eq((await as(u.coach2, `select minor_contact_mode($1, $2) m`, [u.adult, clubA])).rows[0].m, 'contact_allowed');
+    // Un atleta que no se puede ver: la misma respuesta si es menor, si es adulto o si el identificador es inventado.
+    await db.query('begin');
+    try {
+      await db.query(`set local session_replication_role = replica`);
+      await db.query(`update athlete_profiles set profile_visibility = 'private' where user_id = any($1)`, [[u.minor, u.adult]]);
+      await db.query(`delete from contact_requests where athlete_id = any($1)`, [[u.minor, u.adult]]);
+      const modes = [];
+      for (const who of [u.minor, u.adult, randomUUID()]) {
+        await db.query(`select set_config('role', 'authenticated', true), set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ sub: u.coach2, role: 'authenticated' })]);
+        const seen = (await db.query(`select public.can_view_athlete($1, 'profile') v`, [who])).rows[0].v;
+        modes.push([seen, (await db.query(`select minor_contact_mode($1, $2) m`, [who, clubA])).rows[0].m].join(' '));
+        await db.query('reset role');
+      }
+      eq(modes.join(' | '), 'false contact_blocked | false contact_blocked | false contact_blocked', 'atleta oculto');
+    } finally { await db.query('rollback'); }
     // Suspender el Club B: su trial publicado deja de ser público y su staff pierde capacidades.
     const tB = await makeOpp(v.ownerB, clubB, { title: 'Trial Club B' });
     eq((await as(null, `select count(*)::int n from opportunities where id = $1`, [tB])).rows[0].n, 1, 'público antes');
@@ -3215,6 +3230,11 @@ try {
     const own = await probe(teen);
     if (!/row-level security/.test(own)) throw new Error('ajeno a la agencia: ' + own);
     eq(await probe(randomUUID()), own, 'ajeno a la agencia, mismo error');
+    // Tampoco preguntando directamente a la función: misma respuesta para su representado y para un identificador inventado.
+    const may = async (who, id) => (await as(who, `select agency_may_message($1, $2) ok`, [agencyId, id])).rows[0].ok;
+    eq(await may(u.brand, teen), false, 'ajeno, representado');
+    eq(await may(u.brand, randomUUID()), false, 'ajeno, identificador inventado');
+    eq(await may(u.agent, randomUUID()), true, 'la propia agencia, sin representación previa');
     // La agencia rival la revisó un administrador: como un club revisado, puede tratar con el menor (siempre a través de la familia).
     eq((await db.query(`select verified_by is not null v from organizations where id = $1`, [agency2])).rows[0].v, true, 'rival revisada por una persona');
     eq((await db.query(`select public.org_may_act_on_minor($1, $2) v`, [agency2, teen])).rows[0].v, true, 'agencia revisada, sin representación');
