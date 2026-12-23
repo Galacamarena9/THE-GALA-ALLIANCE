@@ -14,7 +14,8 @@ import { CoachOutreach, type OutreachRow } from '@/components/agency/CoachOutrea
 import { coachEmailDraft } from '@/lib/domain/coach-outreach';
 import { PlanUsage } from '@/components/agency/PlanUsage';
 import { RecruitShell } from '@/components/recruit/RecruitShell';
-import { DiscoverFilters } from '@/components/recruit/DiscoverFilters';
+import { RecruitDiscoverPreview, TalentDiscoverPreview } from '../DiscoverPreview';
+import { previewSearchDemo } from '@/lib/preview/discover';
 import { CompareTable } from '@/components/recruit/CompareTable';
 import { OrganizationPublicView } from '@/components/OrganizationPublicView';
 import { compareRows } from '@/lib/domain/recruit-search';
@@ -64,6 +65,7 @@ import { ProgressRing } from '@/components/ProgressRing';
 import { MatchBreakdown } from '@/components/MatchBreakdown';
 import { matchAthleteToOpportunity } from '@/lib/domain/match';
 import { PassportView, type PassportViewData } from '@/components/passport/PassportView';
+import { computeReadiness } from '@/lib/domain/readiness';
 import { galaMatch } from '@/lib/domain/gala-match/engine';
 import { AthleteCommandCenter } from '@/components/dashboard/AthleteCommandCenter';
 import { previewCommandCenter, previewPipeline } from '@/lib/preview/command-center';
@@ -78,25 +80,39 @@ const demoPassport: PassportViewData = {
     sport_id: 'basketball', primary_position_id: 1, secondary_position_id: 2, graduation_year: 2027, height_cm: 178, weight_kg: null, dominant_side: 'left',
     current_team: 'Club Ficticio Valencia', competitive_level: 'Junior nacional', league: 'Liga Junior Autonómica', years_experience: 9, city: 'Valencia', nationality: 'ES',
     target_divisions: ['ncaa_d1', 'ncaa_d2'], intended_major: 'Business', open_to_opportunities: true, highlight_video_url: null, username: 'lucia-martinez',
-    profile_visibility: 'public', academics_visibility: 'verified_orgs', stats_visibility: 'public', sport_visibility: 'public', videos_visibility: 'members', goals_visibility: 'verified_orgs', updated_at: '',
+    profile_visibility: 'public', academics_visibility: 'verified_orgs', stats_visibility: 'public', sport_visibility: 'public', videos_visibility: 'members', goals_visibility: 'verified_orgs', updated_at: '2026-11-28T10:00:00Z',
   },
-  academics: { athlete_id: '0', gpa: 8.7, gpa_scale: 10, grade_display: '8,7 / 10', education_system: 'es', school_name: 'IES Ficticio', english_test: null, english_score: null, cambridge_level: 'c1', toefl_score: null, ielts_score: null, duolingo_score: null, sat_score: null, act_score: null, school_year: 'bach_2', gpa_source: 'documented', english_source: 'documented', tests_source: 'self_reported' },
+  academics: { athlete_id: '0', gpa: 8.7, gpa_scale: 10, grade_display: '8,7 / 10', education_system: 'es', school_name: 'IES Ficticio', english_test: null, english_score: null, cambridge_level: 'c1', toefl_score: null, ielts_score: null, duolingo_score: null, sat_score: null, act_score: null, school_year: 'bach_2', gpa_source: 'documented', english_source: 'documented', tests_source: 'self_reported', updated_at: '2026-10-14T09:30:00Z' },
   stats: [
-    { id: 's1', season: '2025-26', value: 14.2, team: 'Club Ficticio Valencia', competition: 'Liga Junior', source: 'club_verified', sport_stat_definitions: { code: 'ppg', label_es: 'Puntos por partido', unit: 'pts', sort_order: 1 } },
-    { id: 's2', season: '2025-26', value: 5.1, team: 'Club Ficticio Valencia', competition: 'Liga Junior', source: 'club_verified', sport_stat_definitions: { code: 'apg', label_es: 'Asistencias por partido', unit: 'ast', sort_order: 3 } },
-    { id: 's3', season: '2025-26', value: 41, team: 'Club Ficticio Valencia', competition: 'Liga Junior', source: 'self_reported', sport_stat_definitions: { code: 'fg_pct', label_es: '% tiro de campo', unit: '%', sort_order: 4 } },
+    { id: 's1', season: '2025-26', value: 14.2, team: 'Club Ficticio Valencia', competition: 'Liga Junior', source: 'club_verified', source_url: 'https://club-ficticio.example/estadisticas', created_at: '2026-11-03T18:00:00Z', sport_stat_definitions: { code: 'ppg', label_es: 'Puntos por partido', unit: 'pts', sort_order: 1 } },
+    { id: 's2', season: '2025-26', value: 5.1, team: 'Club Ficticio Valencia', competition: 'Liga Junior', source: 'club_verified', created_at: '2026-11-03T18:00:00Z', sport_stat_definitions: { code: 'apg', label_es: 'Asistencias por partido', unit: 'ast', sort_order: 3 } },
+    { id: 's3', season: '2025-26', value: 41, team: 'Club Ficticio Valencia', competition: 'Liga Junior', source: 'self_reported', created_at: '2026-11-20T09:15:00Z', sport_stat_definitions: { code: 'fg_pct', label_es: '% tiro de campo', unit: '%', sort_order: 4 } },
     { id: 's4', season: '2025-26', value: 2.3, team: 'Club Ficticio Valencia', competition: 'Liga Junior', source: 'self_reported', sport_stat_definitions: { code: 'spg', label_es: 'Robos por partido', unit: 'rob', sort_order: 7 } },
+    { id: 's5', season: '2024-25', value: 11.6, team: 'Club Ficticio Valencia', competition: 'Liga Junior', source: 'club_verified', created_at: '2025-06-12T17:40:00Z', sport_stat_definitions: { code: 'ppg', label_es: 'Puntos por partido', unit: 'pts', sort_order: 1 } },
+    { id: 's6', season: '2024-25', value: 4.4, team: 'Club Ficticio Valencia', competition: 'Liga Junior', source: 'self_reported', created_at: '2025-06-12T17:40:00Z', sport_stat_definitions: { code: 'apg', label_es: 'Asistencias por partido', unit: 'ast', sort_order: 3 } },
+    { id: 's7', season: '2024-25', value: 37, team: 'Club Ficticio Valencia', competition: 'Liga Junior', source: 'self_reported', created_at: '2025-06-12T17:40:00Z', sport_stat_definitions: { code: 'fg_pct', label_es: '% tiro de campo', unit: '%', sort_order: 4 } },
   ],
   languages: [{ language_code: 'es', level: 'native' }, { language_code: 'en', level: 'c1' }],
   achievements: [
-    { id: 'a1', title: 'Campeonato autonómico junior', year: 2025, description: null, source: 'self_reported', kind: 'championship', level: 'regional' },
-    { id: 'a2', title: 'Capitana del equipo', year: 2025, description: null, source: 'self_reported', kind: 'captaincy', level: 'club' },
+    { id: 'a1', title: 'Campeonato autonómico junior', year: 2025, description: null, source: 'club_verified', kind: 'championship', level: 'regional', created_at: '2025-06-02T12:00:00Z' },
+    { id: 'a2', title: 'Capitana del equipo', year: 2025, description: null, source: 'self_reported', kind: 'captaincy', level: 'club', created_at: '2025-09-15T12:00:00Z' },
+    { id: 'a3', title: 'Matrícula de honor en 1.º de Bachillerato', year: 2025, description: null, source: 'documented', kind: 'academic', level: null, created_at: '2025-07-01T12:00:00Z' },
   ],
-  career: [{ id: 'c1', team: 'Escuela Ficticia', league: 'Cadete', country: 'ES', season_from: '2021-22', season_to: '2023-24', role: 'Titular' }],
+  career: [
+    { id: 'c2', team: 'Club Ficticio Valencia', league: 'Liga Junior Autonómica', country: 'ES', season_from: '2024-25', season_to: null, role: 'Base titular', created_at: '2025-09-15T12:00:00Z' },
+    { id: 'c1', team: 'Escuela Ficticia', league: 'Cadete', country: 'ES', season_from: '2021-22', season_to: '2023-24', role: 'Titular', created_at: '2025-09-15T12:00:00Z' },
+  ],
   videos: [{ id: 'v1', kind: 'highlight', url: 'https://www.hudl.com/video/ejemplo', title: 'Highlights 2025-26', season: '2025-26', is_featured: true }],
   goals: { athlete_id: '0', pathways: ['ncaa_d1', 'ncaa_d2'], countries: ['US'], regions: ['Florida'], intended_majors: ['Business'], school_size: 'medium', sport_level: 'competitive', scholarship_need: 'partial', campus_setting: 'any', start_term: '2027-08' },
   links: [], recs: [], sportName: 'Baloncesto', position: 'Base', position2: 'Escolta',
 };
+/** «Passport listo» de la atleta ficticia, con la misma función que usa la app (nada inventado a mano). */
+const demoReadiness = computeReadiness({
+  profile: demoPassport.profile, academics: demoPassport.academics,
+  statsCount: demoPassport.stats.length, languagesCount: demoPassport.languages.length, achievementsCount: demoPassport.achievements.length,
+  hasFamilyLink: false, isMinor: false, hasAvatar: false, careerCount: demoPassport.career.length, videos: demoPassport.videos,
+  verifiedStatsCount: demoPassport.stats.filter((s) => s.source === 'club_verified').length, verifiedLinksCount: 0, goals: demoPassport.goals,
+});
 import { PublicOpportunityView } from '@/app/oportunidades/[id]/View';
 import { DiscoveryView } from '@/app/app/opportunities/discover/DiscoveryView';
 import { previewDiscoveryCards, previewDiscoveryRoster } from '@/lib/preview/discovery';
@@ -135,14 +151,14 @@ const demoPublicOppEn: PublicOpportunity = {
  */
 export const metadata: Metadata = { title: 'Probador interno', robots: { index: false, follow: false } };
 
-const SCREENS = ['admin-global', 'admin-global-segment', 'admin-global-revenue', 'admin-global-revenue-empty', 'admin-global-users', 'admin-global-users-support', 'admin-global-forbidden', 'agent-inbox', 'agent-thread', 'agent-thread-revoked', 'agent-discovery', 'agent-discovery-eligible', 'agent-discovery-empty', 'agent-discovery-forbidden', 'agent-discovery-error', 'agent-discovery-pick', 'admin-difusion', 'admin-difusion-empty', 'difusion-respuesta', 'difusion-hecho', 'athlete-360', 'athlete-360-empty', 'athlete-360-viewer', 'athlete-360-locked', 'portfolio-100', 'portfolio-empty', 'agent-home', 'agent-home-empty', 'agent-home-partial', 'agent-home-no-agency', 'agent-home-error', 'portfolio', 'athlete-home', 'coach-home', 'pipeline', 'pipeline-table', 'coach-outreach', 'plan-trial', 'plan-full', 'plan-none', 'recruit-shell', 'guardian-verify', 'guardian-pending', 'guardian-queue', 'match', 'opportunity', 'passport', 'galamatch', 'command-center', 'athlete-pipeline', 'club-trials', 'trial-club', 'trial-athlete', 'family-trials', 'program-athlete', 'family-home', 'family-costs', 'family-costs-eur', 'thread-minor-paused', 'thread-org-paused', 'family-welcome', 'shell-agent', 'shell-athlete', 'shell-university', 'shell-operations', 'recruit-discover', 'recruit-compare', 'org-public', 'agency-automations', 'agency-automations-viewer', 'agency-automations-empty', 'agency-automations-error', 'admin-automations', 'admin-automations-empty', 'soporte', 'soporte-vacio', 'soporte-error', 'admin-soporte', 'admin-soporte-vacio', 'admin-moderacion', 'admin-moderacion-vacio', 'admin-moderacion-error', 'onboarding-agency', 'onboarding-agency-done', 'onboarding-agency-hidden', 'onboarding-coach', 'onboarding-coach-done', 'servicios-estado', 'servicios-estado-completo'] as const;
+const SCREENS = ['admin-global', 'admin-global-segment', 'admin-global-revenue', 'admin-global-revenue-empty', 'admin-global-users', 'admin-global-users-support', 'admin-global-forbidden', 'agent-inbox', 'agent-thread', 'agent-thread-revoked', 'agent-discovery', 'agent-discovery-eligible', 'agent-discovery-empty', 'agent-discovery-forbidden', 'agent-discovery-error', 'agent-discovery-pick', 'admin-difusion', 'admin-difusion-empty', 'difusion-respuesta', 'difusion-hecho', 'athlete-360', 'athlete-360-empty', 'athlete-360-viewer', 'athlete-360-locked', 'portfolio-100', 'portfolio-empty', 'agent-home', 'agent-home-empty', 'agent-home-partial', 'agent-home-no-agency', 'agent-home-error', 'portfolio', 'athlete-home', 'coach-home', 'pipeline', 'pipeline-table', 'coach-outreach', 'plan-trial', 'plan-full', 'plan-none', 'recruit-shell', 'guardian-verify', 'guardian-pending', 'guardian-queue', 'match', 'opportunity', 'passport', 'galamatch', 'command-center', 'athlete-pipeline', 'club-trials', 'trial-club', 'trial-athlete', 'family-trials', 'program-athlete', 'family-home', 'family-costs', 'family-costs-eur', 'thread-minor-paused', 'thread-org-paused', 'family-welcome', 'shell-agent', 'shell-athlete', 'shell-university', 'shell-operations', 'recruit-discover', 'recruit-discover-cards', 'recruit-discover-empty', 'talent-discover', 'recruit-compare', 'org-public', 'agency-automations', 'agency-automations-viewer', 'agency-automations-empty', 'agency-automations-error', 'admin-automations', 'admin-automations-empty', 'soporte', 'soporte-vacio', 'soporte-error', 'admin-soporte', 'admin-soporte-vacio', 'admin-moderacion', 'admin-moderacion-vacio', 'admin-moderacion-error', 'onboarding-agency', 'onboarding-agency-done', 'onboarding-agency-hidden', 'onboarding-coach', 'onboarding-coach-done', 'servicios-estado', 'servicios-estado-completo', 'agent-home-partial-processes', 'passport-menor-publico'] as const;
 
 // Gala Match con el motor real y datos ficticios: un Passport completo y otro con muchos datos ausentes.
 const demoOpp = { sport_id: 'basketball', position_ids: [1], graduation_years: [2027], division: 'ncaa_d2' as const, min_gpa_4: 2.5, english_required: 'TOEFL 80', annual_cost_usd: 40000, aid_amount_usd: 30000 };
 const demoFull = matchAthleteToOpportunity({ sport_id: 'basketball', primary_position_id: 1, secondary_position_id: null, graduation_year: 2027, target_divisions: ['ncaa_d1'], annual_budget_usd: 8000 }, { gpa: 8, gpa_scale: 10, english_test: 'toefl', english_score: '92' }, demoOpp);
 const demoThin = matchAthleteToOpportunity({ sport_id: 'basketball', primary_position_id: null, secondary_position_id: null, graduation_year: 2027, target_divisions: [], annual_budget_usd: null }, null, demoOpp);
 
-export default async function PreviewPage({ params, searchParams }: { params: Promise<{ screen: string }>; searchParams: Promise<{ tab?: string }> }) {
+export default async function PreviewPage({ params, searchParams }: { params: Promise<{ screen: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   if (process.env.ENABLE_PREVIEW !== '1') notFound();
   const { screen } = await params;
   if (!(SCREENS as readonly string[]).includes(screen)) notFound();
@@ -153,7 +169,7 @@ export default async function PreviewPage({ params, searchParams }: { params: Pr
   if (screen.startsWith('shell-')) {
     const role = ({ 'shell-agent': 'agent', 'shell-athlete': 'athlete', 'shell-university': 'university', 'shell-operations': 'admin' } as const)[screen as 'shell-agent'];
     const people = role === 'agent' ? [...new Map(d.entries.map((e) => [e.athleteId, e])).values()].map((e) => ({ href: `/app/portfolio/${e.athleteId}`, label: e.name, kind: 'Atleta', desc: e.sportName ?? '' })) : [];
-    return <ShellPreview role={role} people={people} />;
+    return <ShellPreview role={role} people={people} demo={previewSearchDemo} />;
   }
   if (screen === 'difusion-respuesta' || screen === 'difusion-hecho') {
     return <OutreachResponseView token={'a'.repeat(64)} preview={{ organizationName: 'Agencia de ejemplo', status: 'invited', valid: true }} ask="accept" done={screen === 'difusion-hecho' ? 'accepted' : null} demo />;
@@ -210,14 +226,12 @@ export default async function PreviewPage({ params, searchParams }: { params: Pr
             ]} />
           </div>
         )}
-        {screen === 'recruit-discover' && (
-          <DiscoverFilters tx={tx} sp={{ sport: 'basketball' }} sports={[{ id: 'basketball', name: tx('Baloncesto') }, { id: 'soccer', name: tx('Fútbol') }]}
-            positions={[{ id: 1, name: tx('Base') }, { id: 2, name: tx('Escolta') }]} sport="basketball" hasNeed={false} isCollege count={0} clearHref="/preview/recruit-discover" action="/preview/recruit-discover" locale={locale} />
-        )}
+        {(screen === 'recruit-discover' || screen === 'recruit-discover-cards' || screen === 'recruit-discover-empty') && <RecruitDiscoverPreview tx={tx} screen={screen} sp={await searchParams} />}
+        {screen === 'talent-discover' && <TalentDiscoverPreview tx={tx} sp={await searchParams} />}
         {screen === 'recruit-compare' && <CompareTable people={previewCompare} rows={compareRows(previewCompare, tx)} caption={tx('Comparación de atletas')} />}
         {screen === 'org-public' && <OrganizationPublicView org={previewOrg} opportunities={previewOrgOpps} tx={tx} locale={tx.locale} />}
         {(screen === 'onboarding-agency' || screen === 'onboarding-agency-done' || screen === 'onboarding-agency-hidden') && (
-          <AgentHomeView displayName="Carlos Ruiz" data={previewAgentHome(screen === 'onboarding-agency-done' ? 'full' : 'empty')}
+          <AgentHomeView displayName="Carlos Ruiz" tx={tx} data={previewAgentHome(screen === 'onboarding-agency-done' ? 'full' : 'empty')}
             startHere={<StartHere view={previewAgencyChecklist(screen === 'onboarding-agency-done' ? 'done' : screen === 'onboarding-agency-hidden' ? 'hidden' : 'half')} tx={tx} />} />
         )}
         {(screen === 'onboarding-coach' || screen === 'onboarding-coach-done') && (
@@ -270,7 +284,7 @@ export default async function PreviewPage({ params, searchParams }: { params: Pr
           <PipelineBoard cases={previewCases} view={screen === 'pipeline' ? 'board' : 'table'} sportName={new Map(previewSports.map((s) => [s.id, s.name_es]))} actions={previewPipelineActions()} canMove={new Set(previewCases.map((c) => c.agencyId))}
             gradYearOf={previewGradYears()} divisionOf={previewCaseDivisions} demo />
         )}
-        {screen.startsWith('agent-home') && <AgentHomeView displayName="Carlos Ruiz" data={previewAgentHome(({ 'agent-home': 'full', 'agent-home-empty': 'empty', 'agent-home-partial': 'partial', 'agent-home-no-agency': 'no_agency', 'agent-home-error': 'error' } as const)[screen as 'agent-home'])} />}
+        {screen.startsWith('agent-home') && <AgentHomeView displayName="Carlos Ruiz" tx={tx} data={previewAgentHome(({ 'agent-home': 'full', 'agent-home-empty': 'empty', 'agent-home-partial': 'partial', 'agent-home-partial-processes': 'partial_processes', 'agent-home-no-agency': 'no_agency', 'agent-home-error': 'error' } as const)[screen as 'agent-home'])} />}
         {(screen === 'athlete-home' || screen === 'coach-home') && (
           <div className="space-y-6">
             <RoleHero
@@ -296,7 +310,9 @@ export default async function PreviewPage({ params, searchParams }: { params: Pr
         {screen === 'athlete-pipeline' && <PageHeader kicker="Recruiting" title={tx('Mi pipeline')} />}
         {screen === 'athlete-pipeline' && <PipelineView rows={previewPipeline} f={{ view: 'board', sort: 'urgency' }} athlete="" params={{}} editable locale={locale} />}
         {screen === 'command-center' && <AthleteCommandCenter d={previewCommandCenter} firstName="Lucía" isMinor={false} />}
-        {screen === 'passport' && <PassportView d={demoPassport} mode="owner" locale={locale} />}
+        {screen === 'passport' && <PassportView d={demoPassport} mode="owner" locale={locale} readiness={demoReadiness} />}
+        {/* Lo que ve un club verificado en la ficha de una menor (ficticia): origen sí; fecha, fuente y «Passport listo» no. */}
+        {screen === 'passport-menor-publico' && <PassportView d={{ ...demoPassport, age: 16 }} mode="public" locale={locale} />}
         {screen === 'galamatch' && (() => {
           const m = galaMatch(
             { sport_id: 'basketball', primary_position_id: 1, secondary_position_id: 2, graduation_year: 2027, pathways: ['ncaa_d1', 'ncaa_d2'], countries: ['US'], regions: ['Florida'], intended_majors: ['Business'], school_size: 'medium', sport_level: 'competitive', campus_setting: 'urban', scholarship_need: 'partial', annual_budget_usd: 30000, gpa: 8.7, gpa_scale: 10, education_system: 'es', has_english_certificate: false, has_highlight: true, has_full_game: false, verified_stats: 0 },

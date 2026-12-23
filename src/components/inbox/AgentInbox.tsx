@@ -8,10 +8,12 @@ import { Badge, EmptyState, PageHeader } from '@/components/ui';
 const when = (iso: string) => new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
 
 /** Bandeja única del agente: una fila por atleta con lo más urgente de sus procesos y sus conversaciones debajo. */
-export function AgentInboxView({ groups, today = new Date().toISOString().slice(0, 10), tx = (s: string) => s }: { groups: InboxGroup[]; today?: string; tx?: (s: string) => string }) {
+/** `notice`: aviso bajo la cabecera (p. ej. procesos o equipo que no se han podido cargar). */
+export function AgentInboxView({ groups, today = new Date().toISOString().slice(0, 10), tx = (s: string) => s, notice = null }: { groups: InboxGroup[]; today?: string; tx?: (s: string) => string; notice?: React.ReactNode }) {
   return (
     <>
       <PageHeader kicker="Mensajes · Por atleta" title={<>Conversaciones que <em>avanzan</em></>} description="Una sola bandeja, ordenada por atleta. Cada conversación lleva su contexto: en qué fase está y qué toca hacer." />
+      {notice}
       {!groups.length ? (
         <EmptyState title="Sin conversaciones todavía" action={<Link href="/app/portfolio" className="text-sm font-semibold text-brass underline underline-offset-4">Ir a mis atletas</Link>}>
           Cuando un atleta acepte tu representación o tu agencia abra una conversación, aparecerá aquí agrupada por atleta.
@@ -72,6 +74,8 @@ export interface ThreadContextData {
   athleteName: string;
   /** null = tu permiso en la representación no incluye ver procesos. */
   cases: { id: string; institution: string; stage: string; action: NextAction }[] | null;
+  /** true = los procesos no se han podido leer: no se dice «Sin procesos abiertos». */
+  casesFailed?: boolean;
   /** null = sin permiso de documentos. */
   docs: { title: string; status: string }[] | null;
   canMessage: boolean;
@@ -90,6 +94,7 @@ export function ThreadContext({ d, today = new Date().toISOString().slice(0, 10)
       <section aria-labelledby="ctx-proc">
         <h3 id="ctx-proc" className="text-sm font-semibold text-paper">Procesos y siguiente acción</h3>
         {d.cases === null ? <p className="mt-1 text-sm text-muted">Tu permiso no incluye ver sus procesos.</p>
+          : !d.cases.length && d.casesFailed ? <p className="mt-1 text-sm text-muted">No hemos podido cargar sus procesos. Vuelve a cargar en un momento.</p>
           : !d.cases.length ? <p className="mt-1 text-sm text-muted">Sin procesos abiertos.</p>
             : (
               <ul className="mt-2 space-y-3">

@@ -4,12 +4,18 @@ import { cache } from 'react';
 import { createClient } from '@/lib/supabase/server';
 import { myOrganizations, type MyOrg } from '@/lib/data/orgs';
 import { toRepStatus, portfolioStats, type AgencyNote, type PortfolioEntry, type PortfolioStats } from '@/lib/domain/portfolio';
+import { noteGap, type DataGap } from '@/lib/domain/data-gaps';
 
 export interface PortfolioData {
   agencies: MyOrg[];
   entries: PortfolioEntry[];
   notes: AgencyNote[];
   stats: PortfolioStats;
+  /**
+   * Partes que no se han podido leer (representaciones, notas, fichas). Vacía si todo cargó.
+   * Con «representaciones» la cartera NO está vacía: no se sabe. Quien la use debe avisar o fallar, nunca mostrar 0.
+   */
+  failed: DataGap[];
 }
 
 type RepRow = {
@@ -25,14 +31,16 @@ type DirRow = {
  * Cartera completa de las agencias del usuario: todas las representaciones (cualquier estado),
  * datos del directorio y notas internas. 5 consultas en total, sin N+1.
  * La RLS decide qué ve cada uno; si el directorio oculta a un atleta, se usa su perfil mínimo.
+ * Los errores de consulta no se tragan: se devuelven en `failed`.
  */
 export const loadPortfolio = cache(async (userId: string): Promise<PortfolioData> => {
   const supabase = await createClient();
   const agencies = (await myOrganizations(userId)).filter((o) => o.type === 'agency');
   const agencyIds = agencies.map((a) => a.id);
-  if (!agencyIds.length) return { agencies, entries: [], notes: [], stats: portfolioStats([], []) };
+  if (!agencyIds.length) return { agencies, entries: [], notes: [], stats: portfolioStats([], []), failed: [] };
 
-  const [{ data: reps }, { data: notes }] = await Promise.all([
+  const failed: DataGap[] = [];
+  const [{ data: reps, error: repsError }, { data: notes, error: notesError }] = await Promise.all([
     supabase
       .from('agent_representations')
       .select('id, agency_id, agent_id, athlete_id, status, message, created_at, responded_at, ended_at, end_date, representation_type')
@@ -47,10 +55,12 @@ export const loadPortfolio = cache(async (userId: string): Promise<PortfolioData
       .limit(2000),
   ]);
 
+  noteGap(failed, 'representaciones', repsError);
+  noteGap(failed, 'notas', notesError);
   const repRows = (reps ?? []) as RepRow[];
   const athleteIds = [...new Set(repRows.map((r) => r.athlete_id))];
 
-  const [{ data: dir }, { data: profiles }] = athleteIds.length
+  const [{ data: dir, error: dirError }, { data: profiles, error: profilesError }] = athleteIds.length
     ? await Promise.all([
         supabase
           .from('athlete_directory')
@@ -58,17 +68,19 @@ export const loadPortfolio = cache(async (userId: string): Promise<PortfolioData
           .in('user_id', athleteIds),
         supabase.from('profiles').select('id, display_name, avatar_url, country').in('id', athleteIds),
       ])
-    : [{ data: [] }, { data: [] }];
+    : [{ data: [], error: null }, { data: [], error: null }];
+  noteGap(failed, 'fichas', dirError ?? profilesError);
 
   const dirById = new Map(((dir ?? []) as DirRow[]).map((d) => [d.user_id, d]));
   const profById = new Map((profiles ?? []).map((p) => [p.id as string, p as { display_name: string | null; avatar_url: string | null; country: string | null }]));
 
   const sportIds = [...new Set([...dirById.values()].map((d) => d.sport_id).filter((s): s is string => Boolean(s)))];
   const positionIds = [...new Set([...dirById.values()].map((d) => d.primary_position_id).filter((p): p is number => p != null))];
-  const [{ data: sports }, { data: positions }] = await Promise.all([
-    sportIds.length ? supabase.from('sports').select('id, name_es').in('id', sportIds) : Promise.resolve({ data: [] }),
-    positionIds.length ? supabase.from('sport_positions').select('id, name_es').in('id', positionIds) : Promise.resolve({ data: [] }),
+  const [{ data: sports, error: sportsError }, { data: positions, error: positionsError }] = await Promise.all([
+    sportIds.length ? supabase.from('sports').select('id, name_es').in('id', sportIds) : Promise.resolve({ data: [], error: null }),
+    positionIds.length ? supabase.from('sport_positions').select('id, name_es').in('id', positionIds) : Promise.resolve({ data: [], error: null }),
   ]);
+  noteGap(failed, 'fichas', sportsError ?? positionsError);
   const sportName = new Map((sports ?? []).map((s) => [s.id as string, s.name_es as string]));
   const positionName = new Map((positions ?? []).map((p) => [p.id as number, p.name_es as string]));
 
@@ -112,7 +124,7 @@ export const loadPortfolio = cache(async (userId: string): Promise<PortfolioData
       };
     });
 
-  return { agencies, entries, notes: noteRows, stats: portfolioStats(entries, noteRows) };
+  return { agencies, entries, notes: noteRows, stats: portfolioStats(entries, noteRows), failed };
 });
 
 export interface AthleteDetail {

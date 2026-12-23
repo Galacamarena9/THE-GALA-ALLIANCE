@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { requireSession } from '@/lib/session';
 import { createClient } from '@/lib/supabase/server';
-import { loadDiscovery, loadDiscoveryRoster } from '@/lib/data/opportunity-discovery';
+import { loadDiscovery, loadDiscoveryRoster, rosterUnavailable } from '@/lib/data/opportunity-discovery';
 import { filtersToRecord, parseDiscoveryFilters } from '@/lib/domain/opportunity-discovery';
 import { DiscoveryView, type RosterItem, type DiscoveryViewProps } from './DiscoveryView';
 
@@ -16,14 +16,17 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
   const session = await requireSession(['agent']);
   const sp = await searchParams;
   const supabase = await createClient();
-  const [roster, { data: sportRows }] = await Promise.all([
+  const [roster, unavailable, { data: sportRows }] = await Promise.all([
     loadDiscoveryRoster(session.userId),
+    rosterUnavailable(session.userId),
     supabase.from('sports').select('id, name_es').eq('active', true).order('name_es'),
   ]);
   const sports = (sportRows ?? []).map((s) => ({ id: s.id as string, name: s.name_es as string }));
   const items: RosterItem[] = roster.map((a) => ({ id: a.id, name: a.name, sub: [a.sportName, a.graduationYear && `Promoción ${a.graduationYear}`].filter(Boolean).join(' · ') }));
 
   const base = { roster: items, sports };
+  // Sin poder leer la cartera no se dice «no representas a nadie» ni «sin acceso»: es un error, y se dice.
+  if (unavailable) return <DiscoveryView {...base} athlete={null} state="error" />;
   if (!items.length) return <DiscoveryView {...base} athlete={null} state="no_roster" />;
 
   // Con un solo atleta no hace falta elegir.

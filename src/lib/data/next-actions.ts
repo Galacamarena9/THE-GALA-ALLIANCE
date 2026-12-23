@@ -26,6 +26,8 @@ export async function loadNextActions(userId: string, cases: CaseRow[], now: Dat
   ]);
 
   const active = new Set(portfolio.entries.filter((e) => e.status === 'active').map((e) => `${e.agencyId}:${e.athleteId}`));
+  // Sin representaciones legibles no se sabe si están activas: el motor lo dice en vez de bloquear con «no está activa».
+  const repUnknown = portfolio.failed.includes('representaciones');
   const tasks = new Map<string, { title: string; dueDate: string | null }[]>();
   for (const t of (tasksRes.data ?? []) as { case_id: string; title: string; due_date: string | null }[]) {
     tasks.set(t.case_id, [...(tasks.get(t.case_id) ?? []), { title: t.title, dueDate: t.due_date }]);
@@ -40,6 +42,7 @@ export async function loadNextActions(userId: string, cases: CaseRow[], now: Dat
     const req = reqs.find((r) => r.athlete_id === c.athleteId && r.organization_id === c.agencyId) ?? null;
     const ctx: NAContext = {
       repActive: active.has(`${c.agencyId}:${c.athleteId}`),
+      repUnknown,
       tasks: tasks.get(c.id) ?? [],
       offer: offer ? { deadline: offer.deadline } : null,
       docRequest: req ? { title: REQUEST_LABEL[req.kind] ?? DOC_KIND_LABEL[req.kind as DocKind] ?? 'Documento pedido', requestedAt: req.created_at, fromFamily: req.status === 'pending_guardian' } : null,

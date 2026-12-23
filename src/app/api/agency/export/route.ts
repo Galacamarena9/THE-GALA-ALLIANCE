@@ -4,6 +4,7 @@ import { loadAgencyCases } from '@/lib/data/agency-cases';
 import { casesToCsv } from '@/lib/domain/agency-cases';
 import { createClient } from '@/lib/supabase/server';
 import { auditExport } from '@/lib/data/export-audit';
+import { gapsFor } from '@/lib/domain/data-gaps';
 
 /** Exportación CSV de los procesos de las agencias del usuario. La RLS limita las filas a sus agencias. */
 export async function GET() {
@@ -11,6 +12,10 @@ export async function GET() {
   if (!session) return new NextResponse('Unauthorized', { status: 401 });
   if (!session.roles.includes('agent')) return new NextResponse('Forbidden', { status: 403 });
   const data = await loadAgencyCases(session.userId);
+  // Un archivo con procesos de menos (o sin nombres ni responsables) parecería completo: si algo no cargó, no se exporta.
+  if (gapsFor(data.failed, ['procesos', 'representaciones', 'fichas', 'equipo']).length) {
+    return new NextResponse('No hemos podido leer todos los procesos. Vuelve a intentarlo en unos minutos.', { status: 503, headers: { 'Cache-Control': 'no-store' } });
+  }
   const supabase = await createClient();
   const { data: sports } = await supabase.from('sports').select('id, name_es');
   const sportName = new Map(((sports ?? []) as { id: string; name_es: string }[]).map((s) => [s.id, s.name_es]));
