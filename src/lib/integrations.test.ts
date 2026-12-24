@@ -1,5 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { integrationFlags, integrationStatus } from './integrations.ts';
 import { resolveSiteUrl } from './env.ts';
 
@@ -132,4 +134,20 @@ test('pagos · P2: stripeSecretKey no devuelve la clave live fuera de producció
     .find((i) => i.key === 'stripe')!.note ?? '';
   assert.match(note, /fuera de producción/);
   assert.ok(!note.includes('secreto123'));
+});
+
+test('P2: nadie lee la clave de Stripe sin pasar por la guarda', () => {
+  const files = (dir: string): string[] => readdirSync(dir).flatMap((n) => {
+    const p = join(dir, n);
+    return statSync(p).isDirectory() ? files(p) : /\.tsx?$/.test(n) && !/\.test\.tsx?$/.test(n) ? [p] : [];
+  });
+  const guarded = 'const key = paymentsReady() ? process.env.STRIPE_SECRET_KEY : undefined;';
+  const uses: string[] = [];
+  for (const f of files('src')) {
+    if (f.endsWith('integrations.ts')) continue;
+    const src = readFileSync(f, 'utf8');
+    for (const l of src.split('\n')) if (/env(\.|\[['"])STRIPE_SECRET_KEY/.test(l)) { assert.equal(l.trim(), guarded, f); uses.push(f); }
+    uses.push(...(src.match(/= stripeSecretKey\(/g) ?? []).map(() => f));
+  }
+  assert.equal(uses.length, 4, `usos de la clave: ${uses.join(', ')}. Si añades uno, pásalo por la guarda y súbelo aquí`);
 });
