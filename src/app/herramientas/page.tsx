@@ -12,7 +12,7 @@ import { publicMeta } from '@/lib/seo/page-meta';
 
 export async function generateMetadata(): Promise<Metadata> {
   const tx = await getT();
-  return publicMeta({ title: tx('Herramientas gratuitas de recruiting deportivo'), description: tx('Test de opciones, calculadora del coste real de una beca, guía oficial del proceso y explorador de oportunidades. Gratis y sin registro.'), path: '/herramientas', locale: tx.locale });
+  return publicMeta({ title: tx('Herramientas gratuitas de recruiting deportivo'), description: tx('Test de opciones, calculadora del coste real de una beca, guía del proceso con fuentes oficiales y explorador de oportunidades. Gratis y sin registro.'), path: '/herramientas', locale: tx.locale });
 }
 
 /**
@@ -24,7 +24,7 @@ type Tool = { Icon: typeof Calculator; name: string; question: string; text: str
 const OPEN: Tool[] = [
   { Icon: Sparkles, name: 'Test de opciones', question: '¿Tengo opciones de beca en EE. UU.?', text: 'Cuatro preguntas: dónde encajarías (NCAA, NAIA, JUCO), qué te haría subir de nivel y tu roadmap.', href: '/test-opciones', cta: 'Hacer el test' },
   { Icon: Calculator, name: 'Calculadora del coste real', question: '¿Cuánto pagaría de verdad?', text: 'Coste y ayudas de cada oferta en tres escenarios, el total a 4 años y un comparador de hasta 5 opciones.', href: '/calculadora', cta: 'Calcular' },
-  { Icon: BookOpen, name: 'Guía oficial del proceso', question: '¿Por dónde empiezo?', text: 'Divisiones, becas, admisión, visado y plazos, con la fuente oficial en cada capítulo.', href: '/guia', cta: 'Leer la guía' },
+  { Icon: BookOpen, name: 'Guía del proceso con fuentes oficiales', question: '¿Por dónde empiezo?', text: 'Divisiones, becas, admisión, visado y plazos, con la fuente oficial en cada capítulo.', href: '/guia', cta: 'Leer la guía' },
   { Icon: Search, name: 'Explorador de oportunidades', question: '¿Qué oportunidades hay?', text: 'Becas, pruebas y eventos publicados por organizaciones verificadas, con su sello de confianza.', href: '/oportunidades', cta: 'Explorar' },
 ];
 

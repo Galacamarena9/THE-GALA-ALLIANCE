@@ -19,6 +19,14 @@ test('sin representación activa: bloqueado, manda sobre todo (incluso una ofert
   assert.match(n.blocker ?? '', /representación no está activa/);
 });
 
+test('representaciones sin leer: no dice «no está activa», pide volver a cargar (prueba negativa)', () => {
+  const n = nextAction(c({ stage: 'offer_discussion' }), { repActive: false, repUnknown: true, offer: { deadline: '2026-11-23' } }, NOW);
+  assert.equal(n.key, 'rep_unknown');
+  assert.equal(n.state, 'blocked');
+  assert.doesNotMatch(n.blocker ?? '', /no está activa/);
+  assert.match(n.blocker ?? '', /No hemos podido comprobar la representación/);
+});
+
 test('menor sin aprobación del tutor: bloqueado y en manos de la familia', () => {
   const n = nextAction(c(), { repActive: true, guardianPending: true }, NOW);
   assert.equal(n.state, 'blocked');

@@ -50,6 +50,21 @@ export async function reviewOrganization(formData: FormData) {
   back(d.status === 'verified' ? 'Organización verificada.' : 'Organización rechazada.');
 }
 
+/** Revisión humana de una organización que se verificó sola por el dominio del correo: le abre los menores (con familia). */
+export async function confirmOrgReview(formData: FormData) {
+  await requireAdmin();
+  const id = z.string().uuid().safeParse(formData.get('id'));
+  if (!id.success) back('Solicitud no válida: vuelve a intentarlo.');
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('admin_confirm_org_review', { p_org: id.data! });
+  if (error) {
+    logFail('admin_confirm_org_review', error);
+    back(error.message.includes('not_pending_review') ? 'Esta organización ya estaba revisada.' : 'No se ha podido confirmar la revisión.');
+  }
+  revalidatePath('/app/admin');
+  back('Revisión confirmada: la organización ya puede ver y contactar a menores con familia vinculada.');
+}
+
 const reviewSchema = z.object({ id: z.string().uuid(), status: z.enum(['published', 'rejected']), review_note: z.string().trim().max(1000).optional() })
   .refine((v) => v.status !== 'rejected' || (v.review_note ?? '').length >= 10, { message: 'note_required' });
 

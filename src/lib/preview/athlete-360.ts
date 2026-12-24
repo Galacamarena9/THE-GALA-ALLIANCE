@@ -66,7 +66,7 @@ export function previewAthlete360(variant: Preview360 = 'full'): Athlete360 {
     }),
     cases,
     offers: !access.offers ? null : variant === 'empty' ? [] : [
-      { key: 'ext:o1', id: 'o1', source: 'external', title: 'Lakeshore College', orgName: 'Lakeshore College', costUsd: 52000, aidUsd: 18000, netUsd: 34000, deadline: new Date(now + 2 * 864e5).toISOString().slice(0, 10), status: null, trust: null, flags: [{ code: 'external', severity: 'medium', text: 'Recibida fuera de la plataforma: comprueba que el email llega de un dominio .edu de la universidad.' }], missing: [], renewable: 'unknown' },
+      { key: 'ext:o1', id: 'o1', source: 'external', title: 'Lago College (ficticio)', orgName: 'Lago College (ficticio)', costUsd: 52000, aidUsd: 18000, netUsd: 34000, deadline: new Date(now + 2 * 864e5).toISOString().slice(0, 10), status: null, trust: null, flags: [{ code: 'external', severity: 'medium', text: 'Recibida fuera de la plataforma: comprueba que el email llega de un dominio .edu de la universidad.' }], missing: [], renewable: 'unknown' },
     ],
     opportunities: me && variant !== 'empty' ? matchingOpportunities(input.opportunities, [me], new Date().toISOString().slice(0, 10)).map((x) => x.o) : [],
     documents: documentChecklist(DOC_CHECKLIST, docs, requests, access.documents, {

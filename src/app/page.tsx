@@ -21,8 +21,8 @@ import { MotionToggle } from '@/components/MotionToggle';
  */
 
 const ATHLETE_POINTS = [
-  { title: 'Te ven quienes deciden', text: 'Universidades de EE. UU., clubes y agencias verificadas. Nadie puede pagar para salir por delante de ti.' },
-  { title: 'Solo te escriben organizaciones verificadas', text: 'Comprobamos su dominio oficial antes de que puedan contactarte.' },
+  { title: 'Te ven quienes deciden', text: 'Universidades de EE. UU., clubes y agencias verificadas. Tú decides qué se ve de tu perfil y nadie puede pagar para salir por delante de ti.' },
+  { title: 'Solo te escriben organizaciones verificadas', text: 'Comprobamos su dominio oficial o su documentación antes de que puedan escribirte. Si eres menor, tu familia aprueba cada conversación antes de que empiece.' },
   { title: 'Tus datos, bajo tu control', text: 'Permisos con fecha de caducidad. Descarga y borrado cuando quieras.' },
   { title: 'Toda la información, a mano', text: 'El coste real de cada opción, la guía del proceso paso a paso y un test para ver qué te encaja.' },
 ];
@@ -62,7 +62,7 @@ const COST_LIST = 'Para atletas, 0 €, siempre. Las familias que quieran acompa
 
 const FAQ: [string, string][] = [
   ['¿Cuánto cuesta?', COST_FOUNDER],
-  ['¿Qué deportes?', 'Fútbol, baloncesto, vóley, tenis, atletismo, natación, golf, hockey hierba, béisbol, sóftbol y pádel.'],
+  ['¿Qué deportes?', 'Fútbol, baloncesto, vóley, tenis, atletismo, natación, golf, hockey hierba, béisbol, sóftbol y pádel. El pádel no es deporte NCAA: sirve para clubes y academias.'],
   ['¿Es solo para la NCAA?', 'La NCAA es nuestro foco, y también hay NAIA, JUCO, clubes y academias europeas. El mismo Passport sirve para todos.'],
   ['¿Pagar da más visibilidad?', 'No. Nadie compra prioridad: el orden depende del encaje con lo que busca cada organización.'],
   ['¿Usar una agencia afecta a la elegibilidad NCAA?', 'Puede, si el acuerdo está mal planteado. Por eso en The Gala Alliance cada agencia confirma que sus tarifas no dependen de conseguir una beca ni de su importe, y el atleta solo la autoriza a compartir su perfil y acompañarle. Somos software: no representamos a atletas. Ante la duda, consulta con el departamento de cumplimiento de la universidad.'],
@@ -206,7 +206,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ c
               <figure className="mt-16 lg:mt-24">
                 <div className="shot">
                   <picture>
-                    <source media="(max-width: 639px)" srcSet="/media/product-agency-mobile.webp" width={1080} height={797} />
+                    <source media="(max-width: 639px)" srcSet="/media/product-agency-mobile.webp" width={1080} height={1680} />
                     <img src="/media/product-agency.webp" width={1600} height={1000} loading="lazy" className="block h-auto w-full" alt={t('Panel de una agencia en The Gala Alliance, con datos de ejemplo')} />
                   </picture>
                 </div>

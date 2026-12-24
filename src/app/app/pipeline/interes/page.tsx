@@ -6,6 +6,7 @@ import { loadAgencyCases } from '@/lib/data/agency-cases';
 import { stageLabel } from '@/lib/domain/agency-cases';
 import { INTEREST_LIMIT, SIGNAL_TEXT, SIGNAL_TONE, interestSignal, sortInterest, summarizeInterest, viewsText, type OutreachInterestRow } from '@/lib/domain/outreach-interest';
 import { Badge, ButtonLink, EmptyState, Notice, PageHeader } from '@/components/ui';
+import { DataGapNotice } from '@/components/agency/DataGapNotice';
 
 export const metadata: Metadata = { title: 'Interés de los programas' };
 
@@ -60,6 +61,8 @@ export default async function OutreachInterestPage() {
   return (
     <>
       {header}
+      {/* Los nombres salen de los procesos y de la cartera: si no cargaron, se dice (si no, saldría «Atleta»). */}
+      <DataGapNotice failed={data.failed} only={['procesos', 'representaciones', 'fichas']} />
       {!rows.length ? (
         <EmptyState title="Aún no hay envíos" action={<ButtonLink href="/app/pipeline">Ir a procesos</ButtonLink>}>
           Los correos a coaches se preparan desde la ficha de un proceso en la fase «Aprobado para contactar», con el permiso de contacto del atleta. Cuando el coach abra el enlace, lo verás aquí.
