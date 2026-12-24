@@ -30,7 +30,7 @@ export const NETWORK_SERVICES: NavItem[] = [
   { href: '/app/discover', label: 'Escaparate de atletas', icon: 'showcase', desc: 'Perfiles comparables: filtra por deporte, posición, año, división o nota.' },
   { href: '/app/inbox', label: 'Mensajes', icon: 'chat', desc: 'Conversaciones seguras; con menores, la familia aprueba y ve el hilo.' },
   { href: '/app/news', label: 'Actualidad', icon: 'news', desc: 'Novedades de atletas, comunicados oficiales y cambios de normativa.' },
-  { href: '/app/showcase', label: 'Showcase Day', icon: 'showcase', desc: 'Jornada mensual: los atletas inscritos ante universidades y clubes verificados, en directo.' },
+  { href: '/app/showcase', label: 'Showcase Day', icon: 'showcase', desc: 'Jornadas en directo: los atletas inscritos ante universidades y clubes verificados.' },
   { href: '/app/notifications', label: 'Notificaciones', icon: 'bell', desc: 'Respuestas, cambios de estado y avisos de tu cuenta.' },
 ];
 
@@ -190,7 +190,7 @@ const TOOLS: NavItem[] = [
  */
 export const PAUSED: NavItem[] = [
   it('/app/news', 'Actualidad', 'news', 'Novedades de atletas, comunicados oficiales y cambios de normativa.'),
-  it('/app/showcase', 'Showcase Day', 'showcase', 'Jornada mensual ante universidades y clubes verificados.'),
+  it('/app/showcase', 'Showcase Day', 'showcase', 'Jornadas en directo ante universidades y clubes verificados.'),
   it('/app/academia', 'Academia SAT/TOEFL', 'grad', 'Práctica con preguntas tipo examen y fechas oficiales.'),
 ];
 /**
@@ -535,7 +535,7 @@ const NAV_EN: Record<string, string> = {
   "Novedades de atletas, comunicados oficiales y cambios de normativa.": "Athlete updates, official notices and rule changes.",
   "Academia SAT/TOEFL": "SAT/TOEFL Academy",
   "Práctica con preguntas tipo examen y fechas oficiales.": "Exam-style practice and official dates.",
-  "Jornada mensual ante universidades y clubes verificados.": "Monthly showcase for verified universities and clubs.",
+  "Jornadas en directo ante universidades y clubes verificados.": "Live showcase days for verified universities and clubs.",
   "Cuenta": "Account",
   "Operaciones Gala": "Gala Operations",
 };

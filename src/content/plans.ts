@@ -44,7 +44,7 @@ export const PLANS: Plan[] = [
       'Aparecer en el escaparate para organizaciones verificadas',
       'Candidaturas ilimitadas y sello de confianza con señales de alarma en cada oferta',
       'Centro de documentos familiar y comparador de hasta 5 universidades',
-      'Calculadora de coste neto, guía oficial y Academia SAT/TOEFL',
+      'Calculadora de coste neto, guía con fuentes oficiales y Academia SAT/TOEFL',
       'Gala IA para resolver dudas del proceso',
     ],
     cta: 'signup',

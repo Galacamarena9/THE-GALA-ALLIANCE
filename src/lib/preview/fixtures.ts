@@ -56,7 +56,7 @@ const pc = (id: string, athleteId: string, athleteName: string, institutionName:
 });
 export const previewCases: CaseRow[] = [
   pc('c1', 'a1', 'Marcos Jiménez', 'Northfield University', 'basketball', 'contacted', 2, { nextAction: 'Enviar vídeo de la temporada', nextActionDue: inDays(3), sharedWithAthlete: true }),
-  pc('c2', 'a1', 'Marcos Jiménez', 'Lakeshore College', 'basketball', 'active_conversation', 5, { nextAction: 'Llamada con el assistant coach', nextActionDue: inDays(-1) }),
+  pc('c2', 'a1', 'Marcos Jiménez', 'Lago College (ficticio)', 'basketball', 'active_conversation', 5, { nextAction: 'Llamada con el assistant coach', nextActionDue: inDays(-1) }),
   pc('c3', 'a2', 'Sofía Martín', 'Westbrook State', 'football', 'evaluation_visit', 3, { ownerName: 'Ana Gil', sharedWithAthlete: true }),
   pc('c4', 'a3', 'Daniel Kim', 'Pinecrest University', 'football', 'research', 20),
   pc('c5', 'a2', 'Sofía Martín', 'Harbor Tech', 'football', 'offer_discussion', 8, { nextAction: 'Revisar coste neto' }),

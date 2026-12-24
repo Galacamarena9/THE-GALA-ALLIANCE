@@ -27,7 +27,7 @@ const SCREENS = [
   'src/app/herramientas', 'src/app/calculadora', 'src/app/seguridad', 'src/app/test-opciones', 'src/app/athletes/[id]/AthletePage.tsx',
   'src/components/RoleHero.tsx', 'src/components/AthleteCard.tsx', 'src/components/OpportunityCard.tsx', 'src/components/TrustSeal.tsx',
   'src/components/GuideView.tsx', 'src/components/NetCostCalculator.tsx', 'src/components/landing/OptionsQuiz.tsx',
-  'src/components/trials/TrialPanel.tsx', 'src/components/trials/TrialsBoard.tsx', 'src/components/passport/PassportView.tsx',
+  'src/components/trials/TrialPanel.tsx', 'src/components/trials/TrialsBoard.tsx', 'src/components/passport',
   'src/components/ActionForm.tsx', 'src/components/RecommendationForm.tsx', 'src/components/AiSearchBar.tsx', 'src/components/PublicShell.tsx',
   'src/app/page.tsx', 'src/components/MotionToggle.tsx', 'src/app/roster',
   // Ronda 2 (dic-2026): plan, encaje, familia, pipeline, marcas y 404.
@@ -35,6 +35,8 @@ const SCREENS = [
   'src/components/family/GuardianVerification.tsx', 'src/components/trials/FamilyTrialCenter.tsx', 'src/components/trials/ProgramPanel.tsx',
   'src/components/pipeline/PipelineView.tsx', 'src/app/app/family/page.tsx', 'src/app/app/process/page.tsx',
   'src/app/app/campaigns', 'src/app/app/collaborations', 'src/app/not-found.tsx',
+  // Discover y búsqueda universal (dic-2026).
+  'src/components/discover', 'src/app/app/CommandPalette.tsx',
 ].flatMap(files);
 /** Archivos con alguna pieza traducida (formularios compartidos): aquí solo se exige que cada tx('…') exista. */
 const PARTIAL = ['src/components/support/SupportCenter.tsx', 'src/components/support/SupportForms.tsx', 'src/components/forms.tsx', 'src/components/growth.tsx', 'src/components/autonomy.tsx', 'src/app/preview/[screen]/page.tsx'].flatMap(files);
@@ -109,7 +111,8 @@ test('las etiquetas de dominio que se muestran con tx() tienen traducción', asy
     ['EDUCATION_SYSTEM_LABEL', passport.EDUCATION_SYSTEM_LABEL], ['SPORT_LEVEL_LABEL', passport.SPORT_LEVEL_LABEL], ['SCHOOL_SIZE_LABEL', passport.SCHOOL_SIZE_LABEL],
     ['CAMPUS_LABEL', passport.CAMPUS_LABEL], ['passport.SCHOLARSHIP_LABEL', passport.SCHOLARSHIP_LABEL], ['passport.VISIBILITY_LABEL', passport.VISIBILITY_LABEL],
     ['SORTS', talent.SORTS], ['SIDE_LABEL', talent.SIDE_LABEL], ['TRUST_LABEL', trust.TRUST_LABEL], ['TIER_LABEL', match.TIER_LABEL],
-    ['COST_LABELS', netCost.COST_LABELS], ['VERTICAL_STATUS_LABEL', brand.VERTICAL_STATUS_LABEL],
+    ['COST_LABELS', netCost.COST_LABELS], ['COST_SOURCE_LABELS', netCost.COST_SOURCE_LABELS], ['COST_SOURCE_SHORT', netCost.COST_SOURCE_SHORT],
+    ['DIVISION_LABEL', netCost.DIVISION_LABEL], ['OFFER_CHECK_TEXT', netCost.OFFER_CHECK_TEXT], ['VERTICAL_STATUS_LABEL', brand.VERTICAL_STATUS_LABEL],
   ];
   const missing = groups.flatMap(([name, o]) => values(o).filter((v) => !has(v)).map((v) => `${name}: ${v}`));
   for (const v of brand.VERTICALS) for (const s of [v.name, v.text]) if (!has(s)) missing.push(`VERTICALS: ${s}`);

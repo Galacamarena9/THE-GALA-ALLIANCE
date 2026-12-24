@@ -15,6 +15,9 @@ async function axe(page: Page) {
 test.describe('buscador del coach y del club', () => {
   test('filtros nuevos: GPA, inglés, test, división, incorporación, abierto a ofertas, NCAA y orden', async ({ page }) => {
     await open(page, '/preview/recruit-discover');
+    // Móvil: los filtros viven en una hoja que se abre con «Filtros»; en escritorio, en la columna izquierda.
+    const toggle = page.getByRole('button', { name: /^Filtros/ });
+    if (await toggle.isVisible()) await toggle.click();
     const form = page.getByRole('form', { name: 'Filtros de búsqueda' });
     for (const l of ['GPA mínimo (estimado, escala 4.0)', 'Nivel de inglés', 'División objetivo', 'Incorporación', 'Promoción', 'Ordenar por']) await expect(form.getByLabel(l)).toBeVisible();
     for (const l of [/Con test de inglés/, /Abierto a ofertas/, /Contacto NCAA ya abierto/]) await expect(form.getByLabel(l)).toBeVisible();

@@ -38,7 +38,7 @@ export default async function ShowcasePage() {
 
   return (
     <>
-      <PageHeader kicker="Networking" title="Showcase Day" description="Una jornada al mes en la que universidades y clubes verificados revisan a los atletas inscritos y piden contacto en directo. Es real o no es: si no hay jornada programada, te lo decimos." />
+      <PageHeader kicker="Networking" title="Showcase Day" description="Jornadas en directo en las que universidades y clubes verificados revisan a los atletas inscritos y piden contacto en directo. Es real o no es: si no hay jornada programada, te lo decimos." />
 
       {isAdmin && (
         <Card className="mb-5">

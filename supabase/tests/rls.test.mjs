@@ -795,6 +795,177 @@ try {
     eq((await db.query(`select verification_status::text v from organizations where id = $1`, [g])).rows[0].v, 'verified', 'dominio .edu:');
     eq((await db.query(`select verification_status::text v from organizations where id = $1`, [b])).rows[0].v, 'submitted', 'gmail:');
   });
+  await check('ORG-REV · verificada solo por dominio: ve adultos, pero no ve menores ni les escribe hasta que la revisa una persona', async () => {
+    const owner = randomUUID(); const webde = randomUUID();
+    await db.query(`insert into auth.users (id, email, raw_user_meta_data, email_confirmed_at) values ($1, 'director@clubdominio.es', '{}', now()), ($2, 'clubfalso@web.de', '{}', now())`, [owner, webde]);
+    for (const id of [owner, webde]) {
+      await as(id, `insert into user_roles (user_id, role) values ($1, 'coach')`, [id]);
+      await as(id, `insert into private_profile_data (user_id, date_of_birth) values ($1, $2)`, [id, yearsAgo(40)]);
+    }
+    const club = (await as(owner, `insert into organizations (name, type, created_by, website, verification_status) values ('Club Dominio', 'club', $1, 'https://www.clubdominio.es', 'submitted') returning id`, [owner])).rows[0].id;
+    const fake = (await as(webde, `insert into organizations (name, type, created_by, website, verification_status) values ('Club Web', 'club', $1, 'https://web.de', 'submitted') returning id`, [webde])).rows[0].id;
+    const st = async (id) => (await db.query(`select verification_status::text v, verified_by from organizations where id = $1`, [id])).rows[0];
+    eq((await st(club)).v, 'verified', 'dominio propio:');
+    eq((await st(club)).verified_by, null, 'sin revisión humana:');
+    eq((await st(fake)).v, 'submitted', 'correo gratuito europeo:');
+    eq((await as(owner, `select public.is_verified_recruiter() v`)).rows[0].v, true, 'reclutador verificado:');
+    eq(await countVisible(owner, u.minor), 0, 'menor:');
+    eq(await countVisible(owner, u.adult), 1, 'adulto:');
+    // Rechazado, pero con el mismo error que cualquier perfil oculto: el error no revela que el atleta es menor.
+    const hiddenErr = await as(owner, `insert into contact_requests (organization_id, requested_by, athlete_id, message)
+      values ($1, $2, $3, 'Hola, nos interesa tu perfil para la temporada.')`, [club, owner, u.minor]).then(() => '', (e) => e.message);
+    if (!hiddenErr) throw new Error('una organización sin revisar no debe poder escribir a un menor');
+    if (hiddenErr.includes('reviewed_organization_required')) throw new Error('el error no debe revelar que es menor: ' + hiddenErr);
+    // Nadie se marca revisado a sí mismo: el guardián devuelve verified_by a su valor y la función es solo de admin.
+    await as(owner, `update organizations set verified_by = $2 where id = $1`, [club, owner]).catch(() => {});
+    eq((await st(club)).verified_by, null, 'no se autorrevisa:');
+    await expectError(() => as(owner, `select admin_confirm_org_review($1)`, [club]), /admin_only/);
+    await as(u.admin, `select admin_confirm_org_review($1)`, [club]);
+    eq((await st(club)).verified_by, u.admin, 'revisada por el admin:');
+    eq(await countVisible(owner, u.minor), 1, 'menor tras la revisión:');
+    const req = (await as(owner, `insert into contact_requests (organization_id, requested_by, athlete_id, message)
+      values ($1, $2, $3, 'Hola, nos interesa tu perfil para la temporada.') returning status`, [club, owner, u.minor])).rows[0].status;
+    eq(req, 'pending_guardian', 'el contacto pasa por la familia:');
+    await expectError(() => as(u.admin, `select admin_confirm_org_review($1)`, [club]), /not_pending_review/);
+    // Una agencia verificada solo por dominio y sin representación aprobada por la familia tampoco llega al menor,
+    // y el rechazo no revela que lo es.
+    const agOwner = randomUUID();
+    await db.query(`insert into auth.users (id, email, raw_user_meta_data, email_confirmed_at) values ($1, 'agente@agenciadominio.es', '{}', now())`, [agOwner]);
+    await as(agOwner, `insert into user_roles (user_id, role) values ($1, 'agent')`, [agOwner]);
+    await as(agOwner, `insert into private_profile_data (user_id, date_of_birth) values ($1, $2)`, [agOwner, yearsAgo(40)]);
+    const ag = (await as(agOwner, `insert into organizations (name, type, created_by, website, verification_status) values ('Agencia Dominio', 'agency', $1, 'https://agenciadominio.es', 'submitted') returning id`, [agOwner])).rows[0].id;
+    eq((await st(ag)).v, 'verified', 'agencia por dominio:');
+    const agErr = await as(agOwner, `insert into contact_requests (organization_id, requested_by, athlete_id, message) values ($1, $2, $3, 'Hola, nos interesa tu perfil para la temporada.')`, [ag, agOwner, u.minor]).then(() => '', (e) => e.message);
+    if (!agErr) throw new Error('una agencia sin representación no debe poder escribir a un menor');
+    if (agErr.includes('reviewed_organization_required')) throw new Error('el error no debe revelar que es menor: ' + agErr);
+  });
+  await check('ORG-REV-2 · estar en una organización revisada no permite actuar con menores en nombre de otra solo verificada por dominio', async () => {
+    const dual = randomUUID();
+    await db.query(`insert into auth.users (id, email, raw_user_meta_data, email_confirmed_at) values ($1, 'scout@dualclub.es', '{}', now())`, [dual]);
+    await as(dual, `insert into user_roles (user_id, role) values ($1, 'coach')`, [dual]);
+    await as(dual, `insert into private_profile_data (user_id, date_of_birth) values ($1, $2)`, [dual, yearsAgo(33)]);
+    const B = (await as(dual, `insert into organizations (name, type, created_by, website, verification_status) values ('Dual Club', 'club', $1, 'https://dualclub.es', 'submitted') returning id`, [dual])).rows[0].id;
+    eq((await db.query(`select verification_status::text v, verified_by from organizations where id = $1`, [B])).rows[0].verified_by, null, 'B solo por dominio:');
+    // Además es analista de una universidad revisada por el admin: como persona, ve al menor.
+    await db.query(`insert into organization_members (organization_id, user_id, member_role) values ($1, $2, 'analyst')`, [uniId, dual]);
+    eq((await as(dual, `select public.is_reviewed_recruiter() v`)).rows[0].v, true, 'revisado vía la universidad:');
+    eq(await countVisible(dual, u.minor), 1, 've al menor como persona:');
+    // Pero en nombre de B, no.
+    eq((await as(dual, `select public.can_discover_athlete($1, $2) v`, [B, u.minor])).rows[0].v, false, 'descubrir como B:');
+    const list = (await as(dual, `insert into org_shortlists (organization_id, name, visibility, owner_id) values ($1, 'Lista B', 'team', $2) returning id`, [B, dual])).rows[0].id;
+    await expectError(() => as(dual, `insert into org_shortlist_members (shortlist_id, organization_id, athlete_id) values ($1, $2, $3)`, [list, B, u.minor]), /reviewed_organization_required/);
+    await expectError(() => as(dual, `insert into info_requests (organization_id, athlete_id, requested_by, kind, message)
+      values ($1, $2, $3, 'transcript', 'Queremos tu expediente académico, por favor.')`, [B, u.minor, dual]), /reviewed_organization_required/);
+    await expectError(() => as(dual, `insert into contact_requests (organization_id, requested_by, athlete_id, message)
+      values ($1, $2, $3, 'Hola, nos interesa tu perfil para la temporada.')`, [B, dual, u.minor]), /reviewed_organization_required/);
+    // Abrir un proceso (org_candidates) en nombre de B: lo frena la política de inserción.
+    await expectError(() => as(dual, `insert into org_candidates (organization_id, athlete_id, source) values ($1, $2, 'discovery')`, [B, u.minor]), /row-level security|reviewed_organization_required/);
+    // Registrar una oferta en nombre de B sobre un proceso que ya existiera (creado aquí sin RLS para la prueba).
+    const candB = (await db.query(`insert into org_candidates (organization_id, athlete_id, source) values ($1, $2, 'discovery') returning id`, [B, u.minor])).rows[0].id;
+    await expectError(() => as(dual, `select org_record_offer($1, 40000, 10000, 'unknown', true, null, 'unknown')`, [candB]), /reviewed_organization_required|not_allowed/);
+    eq((await db.query(`select count(*)::int n from athlete_offers where athlete_id = $1 and university_name = 'Dual Club'`, [u.minor])).rows[0].n, 0, 'sin oferta de B:');
+    // La función auxiliar de la política no informa a quien no es de esa organización.
+    eq((await as(u.adult, `select public.org_may_handle_athlete($1, $2) v`, [B, u.minor])).rows[0].v, true, 'ajeno: no revela nada:');
+    eq((await as(dual, `select public.org_may_handle_athlete($1, $2) v`, [B, u.minor])).rows[0].v, false, 'miembro de B:');
+    // Lista de permitidos: revisada (no marca) o agencia con representación vigente. Marca, nunca.
+    const mayAct = async (org) => (await db.query(`select public.org_may_act_on_minor($1, $2) v`, [org, u.minor])).rows[0].v;
+    eq(await mayAct(uniId), true, 'universidad revisada:');
+    eq(await mayAct(B), false, 'club solo por dominio:');
+    // Creadas sin RLS para la prueba (un entrenador no crea agencias ni marcas). La agencia queda sin revisión humana.
+    const ag = (await db.query(`insert into organizations (name, type, created_by, website, verification_status) values ('Dual Agencia', 'agency', $1, 'https://dualagencia.es', 'submitted') returning id`, [dual])).rows[0].id;
+    eq((await db.query(`select verified_by from organizations where id = $1`, [ag])).rows[0].verified_by, null, 'agencia sin revisión humana:');
+    eq(await mayAct(ag), false, 'agencia por dominio sin representación:');
+    const brand = (await db.query(`insert into organizations (name, type, created_by, website, verification_status) values ('Dual Marca', 'brand', $1, 'https://dualmarca.es', 'submitted') returning id`, [dual])).rows[0].id;
+    await as(u.admin, `update organizations set verification_status = 'verified' where id = $1`, [brand]);
+    eq((await db.query(`select verified_by is not null v from organizations where id = $1`, [brand])).rows[0].v, true, 'marca revisada por el admin:');
+    eq(await mayAct(brand), false, 'una marca nunca trata con menores:');
+    // En nombre de la universidad revisada, sí: ve, descubre y guarda.
+    eq((await as(dual, `select public.org_may_handle_athlete($1, $2) v`, [uniId, u.minor])).rows[0].v, true, 'miembro de la universidad revisada:');
+    const listU = (await as(dual, `insert into org_shortlists (organization_id, name, visibility, owner_id) values ($1, 'Lista U', 'private', $2) returning id`, [uniId, dual])).rows[0].id;
+    await as(dual, `insert into org_shortlist_members (shortlist_id, organization_id, athlete_id) values ($1, $2, $3)`, [listU, uniId, u.minor]);
+    // Traspasar a B la lista de la universidad metería al menor en B sin pasar por ninguna comprobación.
+    await expectError(() => as(dual, `update org_shortlists set organization_id = $1 where id = $2`, [B, listU]), /identity_fields_immutable/);
+    eq((await db.query(`select organization_id o from org_shortlists where id = $1`, [listU])).rows[0].o, uniId, 'la lista sigue en la universidad:');
+    await as(dual, `update org_shortlists set name = 'Lista U2' where id = $1`, [listU]); // el resto de la lista se edita igual
+    // Una lista antigua de B que ya tuviera al menor (insertado aquí sin disparadores) no se convierte en proceso.
+    await db.query(`delete from org_candidates where id = $1`, [candB]);
+    await db.query(`set session_replication_role = replica`);
+    try { await db.query(`insert into org_shortlist_members (shortlist_id, organization_id, athlete_id) values ($1, $2, $3)`, [list, B, u.minor]); }
+    finally { await db.query(`set session_replication_role = default`); }
+    await expectError(() => as(dual, `select shortlist_promote($1, $2)`, [list, u.minor]), /reviewed_organization_required/);
+    eq((await db.query(`select count(*)::int n from org_candidates where organization_id = $1`, [B])).rows[0].n, 0, 'B sin procesos de menores:');
+    // Control con un adulto: B sí guarda, abre el proceso desde la lista e invita. Lo que se frena es solo el menor.
+    const grown = randomUUID();
+    await db.query(`insert into auth.users (id, email, raw_user_meta_data) values ($1, 'control-adulto@test.dev', '{}')`, [grown]);
+    await as(grown, `insert into user_roles (user_id, role) values ($1, 'athlete')`, [grown]);
+    await as(grown, `insert into private_profile_data (user_id, date_of_birth) values ($1, $2)`, [grown, yearsAgo(21)]);
+    await as(grown, `insert into athlete_profiles (user_id, sport_id, graduation_year, profile_visibility) values ($1, 'basketball', 2027, 'members')`, [grown]);
+    await as(dual, `insert into org_shortlist_members (shortlist_id, organization_id, athlete_id) values ($1, $2, $3)`, [list, B, grown]);
+    eq(typeof (await as(dual, `select shortlist_promote($1, $2) id`, [list, grown])).rows[0].id, 'string', 'adulto en proceso de B:');
+    const opp = (await as(dual, `insert into opportunities (organization_id, created_by, type, title, description, sport_id, start_at, timezone, city, country, age_category_code, deadline)
+      values ($1, $2, 'tryout', 'Trial Dual', 'Prueba para bases U18 durante dos días en Valencia.', 'basketball', now() + interval '30 days', 'Europe/Madrid', 'Valencia', 'ES', 'U18', current_date + 20) returning id`, [B, dual])).rows[0].id;
+    await as(dual, `insert into trial_details (opportunity_id, registration_mode, price_status) values ($1, 'application_required', 'free')`, [opp]);
+    await as(dual, `insert into opportunity_requirements (opportunity_id, kind, strength, params, label) values ($1, 'age', 'required', '{"min": 15, "max": 18}', 'Edad')`, [opp]);
+    await as(u.admin, `update opportunities set status = 'published' where id = $1`, [opp]);
+    await expectError(() => as(dual, `select trial_org_invite($1, $2)`, [opp, u.minor]), /reviewed_organization_required/);
+    eq(typeof (await as(dual, `select trial_org_invite($1, $2) id`, [opp, grown])).rows[0].id, 'string', 'B invita a un adulto:');
+    // El menor sí puede presentarse por su cuenta a B; B recibe la candidatura, pero no puede registrarle una oferta.
+    await as(u.minor, `insert into applications (opportunity_id, athlete_id) values ($1, $2)`, [opp, u.minor]);
+    const own = (await db.query(`select id, source from org_candidates where organization_id = $1 and athlete_id = $2`, [B, u.minor])).rows;
+    eq(own.length === 1 && own[0].source, 'application', 'candidatura propia del menor:');
+    await expectError(() => as(dual, `select org_record_offer($1, 40000, 10000, 'unknown', true, null, 'unknown')`, [own[0].id]), /reviewed_organization_required/);
+    // Quien no ve al atleta recibe el mismo rechazo para un menor, un adulto oculto o un identificador inventado.
+    const solo = randomUUID();
+    await db.query(`insert into auth.users (id, email, raw_user_meta_data, email_confirmed_at) values ($1, 'solo@dualclub.es', '{}', now())`, [solo]);
+    await as(solo, `insert into user_roles (user_id, role) values ($1, 'coach')`, [solo]);
+    await db.query(`insert into organization_members (organization_id, user_id, member_role) values ($1, $2, 'admin')`, [B, solo]);
+    const orphan = randomUUID(); // menor sin familia vinculada: antes daba 'guardian_required'
+    await db.query(`insert into auth.users (id, email, raw_user_meta_data) values ($1, 'huerfano@test.dev', '{}')`, [orphan]);
+    await as(orphan, `insert into user_roles (user_id, role) values ($1, 'athlete')`, [orphan]);
+    await as(orphan, `insert into private_profile_data (user_id, date_of_birth) values ($1, $2)`, [orphan, yearsAgo(15)]);
+    const errOf = (sql, params) => as(solo, sql, params).then(() => 'permitido', (e) => e.message);
+    for (const [label, sql] of [
+      ['contacto', `insert into contact_requests (organization_id, requested_by, athlete_id, message) values ($1, $2, $3, 'Hola, nos interesa tu perfil para la temporada.')`],
+      ['información', `insert into info_requests (organization_id, requested_by, athlete_id, kind, message) values ($1, $2, $3, 'transcript', 'Queremos tu expediente académico, por favor.')`],
+      ['noticia', `insert into news_posts (organization_id, author_id, kind, title, body, athlete_id) values ($1, $2, 'signing', 'Fichaje de prueba', 'Texto de prueba suficientemente largo.', $3)`],
+    ]) {
+      const seen = new Set();
+      for (const who of [orphan, u.privateAth, randomUUID()]) seen.add(await errOf(sql, [B, solo, who]));
+      eq(seen.size, 1, `${label}: un solo error para quien no ve al atleta (${[...seen].join(' | ')}):`);
+      if (/permitido|guardian|minor|ncaa/.test([...seen][0])) throw new Error(`${label}: ${[...seen][0]}`);
+    }
+    // Un ajeno a la universidad que escribe en su nombre: mismo rechazo aunque el atleta la haya bloqueado o la ventana NCAA esté cerrada.
+    const asU = `insert into contact_requests (organization_id, requested_by, athlete_id, message) values ($1, $2, $3, 'Hola, nos interesa tu perfil para la temporada.')`;
+    const blockedRow = (await db.query(`select id, status from contact_requests where organization_id = $1 and athlete_id = $2 limit 1`, [uniId, u.minor])).rows[0];
+    await db.query(`set session_replication_role = replica`);
+    let tmpReq = null;
+    try {
+      if (blockedRow) await db.query(`update contact_requests set status = 'blocked' where id = $1`, [blockedRow.id]);
+      else tmpReq = (await db.query(`insert into contact_requests (organization_id, requested_by, athlete_id, message, status) values ($1, $2, $3, 'Mensaje de prueba para el bloqueo.', 'blocked') returning id`, [uniId, u.uni, u.minor])).rows[0].id;
+    } finally { await db.query(`set session_replication_role = default`); }
+    const outs = new Set();
+    for (const who of [u.minor, orphan, u.privateAth, randomUUID()]) outs.add(await errOf(asU, [uniId, solo, who]));
+    await db.query(`set session_replication_role = replica`);
+    try {
+      if (blockedRow) await db.query(`update contact_requests set status = $2 where id = $1`, [blockedRow.id, blockedRow.status]);
+      else await db.query(`delete from contact_requests where id = $1`, [tmpReq]);
+    } finally { await db.query(`set session_replication_role = default`); }
+    eq(outs.size, 1, `ajeno a la organización: un solo error (${[...outs].join(' | ')}):`);
+    if (/permitido|blocked|guardian|minor|ncaa/.test([...outs][0])) throw new Error('ajeno: ' + [...outs][0]);
+    // La visita de quien ve al menor por su universidad no se apunta a su club sin revisar.
+    await db.query(`update organization_members set created_at = now() - interval '5 years' where organization_id = $1 and user_id = $2`, [B, dual]);
+    await as(dual, `select record_passport_view($1)`, [u.minor]);
+    eq((await db.query(`select viewer_org_id o from passport_views where athlete_id = $1 and viewer_id = $2`, [u.minor, dual])).rows[0].o, uniId, 'visita apuntada a la universidad:');
+    await db.query(`insert into passport_views (athlete_id, viewer_id, viewer_org_id, viewer_kind) values ($1, $2, $3, 'club')`, [u.minor, solo, B]);
+    const names = (await as(u.minor, `select organizations o from passport_view_stats($1)`, [u.minor])).rows[0].o;
+    if (names.includes('Dual Club')) throw new Error('las estadísticas del menor nombran a un club sin revisar');
+    await db.query(`delete from passport_views where viewer_id = any($1)`, [[dual, solo]]);
+    // Limpieza: otras pruebas toman filas al azar o cuentan organizaciones y miembros; no deben encontrar estas.
+    await db.query(`delete from org_shortlist_members where shortlist_id = any($1)`, [[list, listU]]);
+    await db.query(`delete from org_shortlists where id = any($1)`, [[list, listU]]);
+    await db.query(`delete from organizations where id = any($1)`, [[B, ag, brand]]);
+    await db.query(`delete from auth.users where id = any($1)`, [[grown, solo, orphan]]);
+  });
   await check('una oportunidad limpia de una organización verificada se publica sola; con alarmas espera', async () => {
     const clean = (await as(u.uni, `insert into opportunities (organization_id, created_by, type, title, description, sport_id, status)
       values ($1, $2, 'athletic_scholarship', 'Beca baloncesto 2028', 'Beca parcial para base internacional con buen expediente.', 'basketball', 'pending_review') returning status`, [uniId, u.uni])).rows[0].status;
@@ -975,6 +1146,8 @@ try {
   await check('fecha de apertura: 15 de junio tras el 2.º curso (general), 1 de agosto en béisbol, sin límite en D-III', async () => {
     eq((await db.query(`select public.ncaa_contact_opens_on(2030, 'ncaa_d1', 'basketball')::text d`)).rows[0].d, '2028-06-15');
     eq((await db.query(`select public.ncaa_contact_opens_on(2030, 'ncaa_d1', 'baseball')::text d`)).rows[0].d, '2028-08-01');
+    eq((await db.query(`select public.ncaa_contact_opens_on(2030, 'ncaa_d1', 'softball')::text d`)).rows[0].d, '2028-09-02', 'sóftbol D-I:');
+    eq((await db.query(`select public.ncaa_contact_opens_on(2030, 'ncaa_d2', 'softball')::text d`)).rows[0].d, '2028-06-15', 'sóftbol D-II:');
     eq((await db.query(`select public.ncaa_contact_opens_on(2030, 'ncaa_d3', 'basketball') d`)).rows[0].d, null);
     eq((await db.query(`select public.ncaa_contact_opens_on(null, 'ncaa_d1', 'basketball') d`)).rows[0].d, null);
   });
@@ -1953,6 +2126,21 @@ try {
     eq((await as(v.unverified, `select minor_contact_mode($1, $2) m`, [u.minor, unv])).rows[0].m, 'contact_blocked');
     eq((await as(u.coach2, `select minor_contact_mode($1, $2) m`, [u.minor, clubA])).rows[0].m, 'guardian_approval_required');
     eq((await as(u.coach2, `select minor_contact_mode($1, $2) m`, [u.adult, clubA])).rows[0].m, 'contact_allowed');
+    // Un atleta que no se puede ver: la misma respuesta si es menor, si es adulto o si el identificador es inventado.
+    await db.query('begin');
+    try {
+      await db.query(`set local session_replication_role = replica`);
+      await db.query(`update athlete_profiles set profile_visibility = 'private' where user_id = any($1)`, [[u.minor, u.adult]]);
+      await db.query(`delete from contact_requests where athlete_id = any($1)`, [[u.minor, u.adult]]);
+      const modes = [];
+      for (const who of [u.minor, u.adult, randomUUID()]) {
+        await db.query(`select set_config('role', 'authenticated', true), set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ sub: u.coach2, role: 'authenticated' })]);
+        const seen = (await db.query(`select public.can_view_athlete($1, 'profile') v`, [who])).rows[0].v;
+        modes.push([seen, (await db.query(`select minor_contact_mode($1, $2) m`, [who, clubA])).rows[0].m].join(' '));
+        await db.query('reset role');
+      }
+      eq(modes.join(' | '), 'false contact_blocked | false contact_blocked | false contact_blocked', 'atleta oculto');
+    } finally { await db.query('rollback'); }
     // Suspender el Club B: su trial publicado deja de ser público y su staff pierde capacidades.
     const tB = await makeOpp(v.ownerB, clubB, { title: 'Trial Club B' });
     eq((await as(null, `select count(*)::int n from opportunities where id = $1`, [tB])).rows[0].n, 1, 'público antes');
@@ -3029,6 +3217,30 @@ try {
     eq(await can(u.agent, teen, 'passport.view'), true);
     eq(await can(u.agent, teen, 'pipeline.view'), false, 'la familia lo retiró');
     eq(await can(u.agent, teen, 'documents.view'), false);
+    // La agencia de la prueba la revisó un administrador: sin esa revisión, tiene que bastar la representación aprobada por la familia.
+    await db.query('begin');
+    try {
+      await db.query(`set local session_replication_role = replica`);
+      await db.query(`update organizations set verified_by = null where id = $1`, [agencyId]);
+      eq((await db.query(`select public.org_may_act_on_minor($1, $2) v`, [agencyId, teen])).rows[0].v, true, 'agencia sin revisar con representación vigente');
+      eq((await db.query(`select public.org_may_act_on_minor($1, $2) v`, [agencyId, u.minor])).rows[0].v, false, 'esa agencia, con un menor que no representa');
+    } finally { await db.query('rollback'); }
+    // Un ajeno a la agencia no averigua a quién representa: mismo rechazo para su representado y para un identificador inventado.
+    const probe = (who) => as(u.brand, `insert into contact_requests (organization_id, requested_by, athlete_id, message) values ($1, $2, $3, 'Hola, nos interesa tu perfil para la temporada.')`, [agencyId, u.brand, who]).then(() => 'permitido', (e) => e.message);
+    const own = await probe(teen);
+    if (!/row-level security/.test(own)) throw new Error('ajeno a la agencia: ' + own);
+    eq(await probe(randomUUID()), own, 'ajeno a la agencia, mismo error');
+    // Tampoco preguntando directamente a la función: misma respuesta para su representado y para un identificador inventado.
+    const may = async (who, id) => (await as(who, `select agency_may_message($1, $2) ok`, [agencyId, id])).rows[0].ok;
+    eq(await may(u.brand, teen), false, 'ajeno, representado');
+    eq(await may(u.brand, randomUUID()), false, 'ajeno, identificador inventado');
+    eq(await may(u.agent, randomUUID()), true, 'la propia agencia, sin representación previa');
+    // La agencia rival la revisó un administrador: como un club revisado, puede tratar con el menor (siempre a través de la familia).
+    eq((await db.query(`select verified_by is not null v from organizations where id = $1`, [agency2])).rows[0].v, true, 'rival revisada por una persona');
+    eq((await db.query(`select public.org_may_act_on_minor($1, $2) v`, [agency2, teen])).rows[0].v, true, 'agencia revisada, sin representación');
+    const unreviewed = (await db.query(`insert into organizations (name, type, created_by, website, verification_status) values ('Agencia Sin Revisar', 'agency', $1, 'https://sinrevisar.es', 'submitted') returning id`, [agent2])).rows[0].id;
+    eq((await db.query(`select public.org_may_act_on_minor($1, $2) v`, [unreviewed, teen])).rows[0].v, false, 'agencia sin revisar y sin representación');
+    await db.query(`delete from organizations where id = $1`, [unreviewed]);
     eq((await db.query(`select count(*)::int n from consents where user_id = $1 and guardian_id = $2 and purpose = 'representation' and target_id = $3 and granted`, [teen, mom, r])).rows[0].n, 1, 'consentimiento registrado');
     eq((await db.query(`select status from representation_invitations where id = $1`, [inv])).rows[0].status, 'used');
   });
@@ -4513,7 +4725,7 @@ try {
     const mumLink = (await db.query(`insert into parent_athlete_links (parent_id, athlete_id, invited_by, status, approved_at, relationship, guardian_consent_given)
       values ($1, $2, $2, 'approved', now(), 'mother', true) returning id`, [mum, kid])).rows[0].id;
     const clubOwner = await person('p5-club', 40);
-    const club = (await db.query(`insert into organizations (name, type, created_by, verification_status) values ('P5 Club', 'club', $1, 'verified') returning id`, [clubOwner])).rows[0].id;
+    const club = (await db.query(`insert into organizations (name, type, created_by, verification_status, verified_by) values ('P5 Club', 'club', $1, 'verified', $2) returning id`, [clubOwner, u.admin])).rows[0].id;
     await db.query(`insert into user_roles (user_id, role) values ($1, 'coach') on conflict do nothing`, [clubOwner]);
     await db.query(`insert into organization_members (organization_id, user_id, member_role) values ($1, $2, 'admin') on conflict do nothing`, [club, clubOwner]);
     const contact = async () => {

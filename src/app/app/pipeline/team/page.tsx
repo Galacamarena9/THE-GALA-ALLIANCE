@@ -5,6 +5,7 @@ import { loadAgencyCases } from '@/lib/data/agency-cases';
 import { AGENCY_ROLES } from '@/lib/domain/agency-cases';
 import { setAgencyRole } from '@/app/actions/agency-cases';
 import { Card, CardTitle, EmptyState, PageHeader, inputClass } from '@/components/ui';
+import { DataGapNotice } from '@/components/agency/DataGapNotice';
 
 export const metadata: Metadata = { title: 'Equipo de la agencia' };
 
@@ -17,6 +18,7 @@ export default async function AgencyTeamPage() {
     <>
       <p className="mb-3 text-sm"><Link href="/app/pipeline" className="text-brass hover:underline">← Procesos</Link></p>
       <PageHeader kicker="Agencia" title="Equipo y permisos" description={<>Qué puede hacer cada persona. Solo los administradores de la agencia cambian roles. Para invitar a alguien, ve a <Link href="/app/organization#equipo" className="text-brass underline">Organización → Equipo</Link>.</>} />
+      <DataGapNotice failed={data.failed} only={['equipo']} />
       {!data.agencies.length && <EmptyState title="Sin agencia">Crea o únete a una agencia para gestionar su equipo.</EmptyState>}
       <div className="space-y-6">
         {data.agencies.map((a) => {

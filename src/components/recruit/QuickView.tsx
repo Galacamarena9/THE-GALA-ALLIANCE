@@ -4,7 +4,7 @@ import { useT, useLocale } from '@/lib/i18n/client';
 import { formatHeight } from '@/lib/i18n/format';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { X, ChevronLeft, ChevronRight } from 'lucide-react';
+import { X, ChevronLeft, ChevronRight, Eye } from 'lucide-react';
 import { loadQuickView, type QuickView as QV } from '@/app/actions/recruit';
 import { MediaSwitcher } from './MediaSwitcher';
 import { AddToShortlist } from './RecruitForms';
@@ -122,10 +122,19 @@ export function QuickViewProvider({ rows, org, lists, members = [], children }: 
   );
 }
 
-export function QuickViewButton({ index, label }: { index: number; label: string }) {
+export function QuickViewButton({ index, label, compact = false }: { index: number; label: string; compact?: boolean }) {
   const tx = useT();
   const ctx = useContext(QVContext);
   if (!ctx) return null;
+  // compact: botón de icono para las filas de la tabla de Discover (mismo nombre accesible).
+  if (compact) {
+    return (
+      <button type="button" onClick={() => ctx.open(index)} title={tx('Vista rápida')} aria-label={tx(`Vista rápida de ${label}`)}
+        className="grid h-9 w-9 place-items-center rounded-full border border-line text-paper hover:border-brass hover:text-brass">
+        <Eye className="h-4 w-4" aria-hidden />
+      </button>
+    );
+  }
   return <button type="button" onClick={() => ctx.open(index)} className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-xs font-semibold text-paper hover:border-brass" aria-label={tx(`Vista rápida de ${label}`)}>{tx('Vista rápida')}</button>;
 }
 

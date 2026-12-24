@@ -21,14 +21,23 @@ const linkFor = (base: string, token: string) => `${base}/invite/agencia/${token
 
 const mapField = z.union([z.literal(''), z.coerce.number().int().min(-1).max(200)]).optional().transform((v) => (v === '' || v == null ? undefined : v));
 
-/** Lo que la agencia ya tiene: invitaciones abiertas o reclamadas y atletas en su cartera (solo con su sesión y RLS). */
-async function existingFor(userId: string, agencyId: string): Promise<ExistingAthlete[]> {
+/**
+ * Lo que la agencia ya tiene: invitaciones abiertas o reclamadas y atletas en su cartera (solo con su sesión y RLS).
+ * null si no se ha podido leer: sin esa lista no se pueden detectar duplicados, así que no se importa.
+ */
+async function existingFor(userId: string, agencyId: string): Promise<ExistingAthlete[] | null> {
   const supabase = await createClient();
-  const { data: inv } = await supabase.from('agency_athlete_invites').select('full_name, email, graduation_year, status')
+  const { data: inv, error } = await supabase.from('agency_athlete_invites').select('full_name, email, graduation_year, status')
     .eq('agency_id', agencyId).neq('status', 'revoked').limit(2000);
+  if (error) return null;
   const out: ExistingAthlete[] = ((inv ?? []) as { full_name: string; email: string | null; graduation_year: number | null }[])
     .map((i) => ({ full_name: i.full_name, email: i.email, graduation_year: i.graduation_year }));
-  const src = await loadAgentSources(userId).catch(() => null);
+  let src: Awaited<ReturnType<typeof loadAgentSources>>;
+  try {
+    src = await loadAgentSources(userId);
+  } catch {
+    return null; // la cartera no se ha podido leer (loadAgentSources lanza): no se sabe quién está ya
+  }
   if (src?.agency.id === agencyId) for (const e of src.entries) out.push({ full_name: e.name, email: null, graduation_year: e.graduationYear ?? null });
   return out;
 }
@@ -54,7 +63,9 @@ export async function importPortfolio(_prev: ImportState, formData: FormData): P
   if (result.fatal && !result.rows.length) return { error: result.fatal, errors: result.errors, report };
   if (!result.rows.length) return { error: 'No hay ninguna fila válida que importar.', errors: result.errors, report };
 
-  const dups = findDuplicates(result.rows, await existingFor(session.userId, d.agency_id));
+  const existing = await existingFor(session.userId, d.agency_id);
+  if (!existing) return { error: 'No hemos podido comprobar tu cartera para evitar duplicados. Vuelve a intentarlo en unos segundos.', errors: result.errors, report };
+  const dups = findDuplicates(result.rows, existing);
   const take = importable(dups, d.include_possible === 'on');
   const supabase = await createClient();
   const created: InviteLink[] = [];

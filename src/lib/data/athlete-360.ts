@@ -117,7 +117,7 @@ export async function loadAthlete360(userId: string, athleteId: string, now: Dat
     }),
     cases,
     offers,
-    opportunities: me && input ? matchingOpportunities(input.opportunities, [{ ...me, status: 'active' }], today).map((x) => x.o).slice(0, 10) : [],
+    opportunities: me && input ? matchingOpportunities(input.opportunities, [{ ...me, status: 'active', repStatus: null }], today).map((x) => x.o).slice(0, 10) : [],
     documents: documentChecklist(DOC_CHECKLIST, docs, requests, access.documents, {
       dueOf: (k) => suggestedDueDate(k as DocKind, e.graduationYear),
       gradeSource: acad?.gpa_source, englishSource: acad?.english_source,

@@ -62,7 +62,7 @@ async function stepsFor(session: SessionContext, tx: T): Promise<{ steps: Step[]
         { label: tx('Vincúlate con tu hijo o hija (con su aprobación)'), href: '/app/family', done: (count ?? 0) > 0 },
         { label: tx('Calcula el coste real a 4 años'), href: '/app/calculator' },
         { label: tx('Prepara la documentación del proceso'), href: '/app/documents' },
-        { label: tx('Lee la guía oficial del proceso'), href: '/app/guia' },
+        { label: tx('Lee la guía del proceso'), href: '/app/guia' },
       ],
     };
   }

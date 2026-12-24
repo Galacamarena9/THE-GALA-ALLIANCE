@@ -17,13 +17,13 @@ const base = (): AgentHomeInput => ({
     { id: 'a3', name: 'Lucía', sportId: 'tennis', sportName: 'Tenis', positionName: null, graduationYear: 2027, status: 'requested', lastActivityAt: null },
   ],
   offers: [
-    { id: 'o1', athleteId: 'a1', university: 'Lakeshore', aidUsd: 18000, deadline: d(2) },
+    { id: 'o1', athleteId: 'a1', university: 'Lago College', aidUsd: 18000, deadline: d(2) },
     { id: 'o2', athleteId: 'a1', university: 'Northfield', aidUsd: 24000, deadline: d(20) },
     { id: 'o3', athleteId: 'a2', university: 'Old', aidUsd: null, deadline: d(-3) },
   ],
   cases: [
     { id: 'c1', athleteId: 'a1', institution: 'Northfield', stage: 'response_received', nextAction: null, nextActionDue: null, updatedAt: `${d(-1)}T08:00:00Z` },
-    { id: 'c2', athleteId: 'a1', institution: 'Lakeshore', stage: 'active_conversation', nextAction: 'Llamada', nextActionDue: d(-2), updatedAt: `${d(-5)}T08:00:00Z` },
+    { id: 'c2', athleteId: 'a1', institution: 'Lago College', stage: 'active_conversation', nextAction: 'Llamada', nextActionDue: d(-2), updatedAt: `${d(-5)}T08:00:00Z` },
     { id: 'c3', athleteId: 'a2', institution: 'Westbrook', stage: 'evaluation_visit', nextAction: 'Visita oficial', nextActionDue: d(5), updatedAt: `${d(-3)}T08:00:00Z` },
     { id: 'c4', athleteId: 'a2', institution: 'Harbor', stage: 'shortlisted', nextAction: null, nextActionDue: d(0), updatedAt: `${d(-8)}T08:00:00Z` },
     { id: 'c5', athleteId: 'a2', institution: 'Ridge', stage: 'closed', nextAction: 'x', nextActionDue: d(-9), updatedAt: `${d(-30)}T08:00:00Z` },
@@ -102,7 +102,7 @@ test('vista previa de atletas: primero quien necesita atención; procesos abiert
   const marcos = rows.find((r) => r.id === 'a1')!;
   assert.equal(marcos.processes, 2);
   // QA agente (hallazgo 8): una oferta que caduca manda sobre la próxima acción del proceso, igual que en Mis atletas.
-  assert.equal(marcos.nextAction, 'Oferta de Lakeshore caduca');
+  assert.equal(marcos.nextAction, 'Oferta de Lago College caduca');
 });
 
 test('Hoy y Mis atletas dan la misma siguiente acción para cada atleta', () => {
@@ -245,7 +245,7 @@ test('Hoy: cada elemento lleva qué, atleta, organización, responsable, plazo, 
   const byKey = new Map(all.map((i) => [i.key, i]));
   assert.equal(byKey.get('task:t3')!.owner, 'Ana Gil', 'la tarea manda sobre el dueño del proceso');
   assert.equal(byKey.get('case:c2')!.owner, 'Carlos Ruiz');
-  assert.equal(byKey.get('case:c2')!.organization, 'Lakeshore');
+  assert.equal(byKey.get('case:c2')!.organization, 'Lago College');
   assert.equal(byKey.get('offer:o1')!.owner, 'Carlos Ruiz', 'responsable del proceso con esa universidad');
   assert.equal(byKey.get('wait-coach:m1')!.waitingOn, 'university');
   assert.equal(byKey.get('wait-offer:o2')!.waitingOn, 'athlete');
