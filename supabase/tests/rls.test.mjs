@@ -5739,6 +5739,22 @@ try {
     eq((await db.query(`select has_table_privilege('authenticated', 'public.payment_requirements', 'update') p`)).rows[0].p, false, 'pagos solo por funciones');
   });
 
+  await check('MP-2 ninguna función SECURITY DEFINER queda abierta a PUBLIC; anon solo llama a las que tiene concedidas (D1 de S1)', async () => {
+    // MP-1 fija que una función nueva nace con EXECUTE para PUBLIC. Una SECURITY DEFINER corre con los permisos de su dueño,
+    // así que, si la API puede llamarla sin sesión, hay que retirarle PUBLIC al crearla y conceder EXECUTE a quien la necesite.
+    const abiertas = (await db.query(`select p.oid::regprocedure::text f from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where p.prosecdef and n.nspname not in ('pg_catalog', 'information_schema', 'auth', 'storage', 'extensions')
+        and has_function_privilege('public', p.oid, 'execute') order by 1`)).rows.map((r) => r.f);
+    eq(abiertas.join(', '), '', 'SECURITY DEFINER con EXECUTE para PUBLIC:');
+    const anon = { 'public.flag_enabled(text)': true, 'public.opportunity_is_public(uuid)': true,
+      'public.can_edit_shortlist(uuid)': false, 'public.can_see_shortlist(uuid)': false, 'public.org_can(uuid, text, uuid)': false,
+      'public.org_has_document_grant(uuid)': false, 'public.program_in_org(uuid, uuid)': false, 'public.team_in_org(uuid, uuid, uuid)': false };
+    for (const [fn, esperado] of Object.entries(anon)) {
+      eq((await db.query(`select has_function_privilege('anon', $1, 'execute') p`, [fn])).rows[0].p, esperado, `anon ${fn}`);
+      eq((await db.query(`select has_function_privilege('authenticated', $1, 'execute') p`, [fn])).rows[0].p, true, `authenticated ${fn}`);
+    }
+  });
+
   if (!process.env.SKIP_ERASURE) await check('RGPD: toda cuenta y toda organización se puede borrar (anonimiza auditoría, no bloquea)', async () => {
     await db.query(`select set_config('request.jwt.claims', '{}', false)`);
     const fails = [];
