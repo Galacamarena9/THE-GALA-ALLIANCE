@@ -72,23 +72,53 @@ export function warnNotConfigured(feature: IntegrationKey | string, route?: stri
  * en ese caso los planes se solicitan en vez de pagarse. Única regla para /precios, /app/billing y las acciones.
  */
 export function paymentsReady(env: Env = process.env): boolean {
-  return has(env, 'STRIPE_SECRET_KEY') && has(env, 'STRIPE_WEBHOOK_SECRET') && has(env, 'SUPABASE_SECRET_KEY') && stripeModeMatchesKey(env);
+  return has(env, 'STRIPE_SECRET_KEY') && has(env, 'STRIPE_WEBHOOK_SECRET') && has(env, 'SUPABASE_SECRET_KEY')
+    && stripeKeyAllowed(env) && stripeModeMatchesKey(env);
+}
+
+/** ¿Es una clave live de Stripe (sk_live_ o rk_live_)? */
+export function isLiveStripeKey(key: string | undefined): boolean {
+  return /^(sk|rk)_live_/.test(String(key ?? '').trim());
 }
 
 /** STRIPE_MODE=live solo con una clave live (sk_live_ o rk_live_); cualquier otro valor, solo con una clave de prueba. */
 export function stripeModeMatchesKey(env: Env = process.env): boolean {
-  const liveKey = /^(sk|rk)_live_/.test(String(env.STRIPE_SECRET_KEY ?? '').trim());
-  return (env.STRIPE_MODE === 'live') === liveKey;
+  return (env.STRIPE_MODE === 'live') === isLiveStripeKey(env.STRIPE_SECRET_KEY);
+}
+
+/**
+ * P2 · una clave live solo vale en producción: NODE_ENV=production y APP_ENV sin poner o «production».
+ * `next dev`, las pruebas y cualquier entorno que declare otro APP_ENV (staging, preview, development…) no cobran
+ * en real aunque tengan la clave live: se comportan como si Stripe no estuviera configurado. Producción no necesita
+ * ninguna variable nueva. Límite: un entorno con NODE_ENV=production que no declare APP_ENV no se distingue de producción.
+ * Las claves de prueba valen en cualquier entorno.
+ */
+export function stripeKeyAllowed(env: Env = process.env): boolean {
+  if (!isLiveStripeKey(env.STRIPE_SECRET_KEY)) return true;
+  const appEnv = String(env.APP_ENV ?? '').trim().toLowerCase();
+  return env.NODE_ENV === 'production' && (appEnv === '' || appEnv === 'production');
+}
+
+/**
+ * Clave secreta de Stripe que se puede usar aquí, o undefined si falta o es live fuera de producción.
+ * Avisa en los logs de cuál de las dos cosas pasa (sin el valor). Para los sitios que no pasan por paymentsReady().
+ */
+export function stripeSecretKey(route: string, env: Env = process.env): string | undefined {
+  if (!has(env, 'STRIPE_SECRET_KEY')) { warnNotConfigured('stripe', route); return undefined; }
+  if (!stripeKeyAllowed(env)) { warnNotConfigured('stripeLiveOutsideProduction', route); return undefined; }
+  return String(env.STRIPE_SECRET_KEY).trim();
 }
 
 /** Avisa en los logs de qué pieza del pago falta (sin valores). */
 export function warnPaymentsNotReady(route: string, env: Env = process.env) {
-  warnNotConfigured(!has(env, 'STRIPE_SECRET_KEY') ? 'stripe' : !stripeModeMatchesKey(env) ? 'stripeMode' : 'stripeWebhook', route);
+  warnNotConfigured(!has(env, 'STRIPE_SECRET_KEY') ? 'stripe' : !stripeKeyAllowed(env) ? 'stripeLiveOutsideProduction'
+    : !stripeModeMatchesKey(env) ? 'stripeMode' : 'stripeWebhook', route);
 }
 
 /** Nota de la tarjeta de Stripe: el modo y, si no se puede cobrar todavía, por qué (sin valores). */
 function stripeNote(env: Env, live: boolean): string {
   const mode = live ? 'Modo real (live).' : 'Modo de prueba (test).';
+  if (!stripeKeyAllowed(env)) return `${mode} Clave live fuera de producción (NODE_ENV o APP_ENV): no se ofrece pagar.`;
   if (!stripeModeMatchesKey(env)) return `${mode} STRIPE_MODE no coincide con el tipo de clave: no se ofrece pagar (el webhook ignoraría los pagos).`;
   if (!paymentsReady(env)) return `${mode} No se ofrece pagar hasta que el webhook esté listo.`;
   return mode;

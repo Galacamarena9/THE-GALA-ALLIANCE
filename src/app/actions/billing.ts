@@ -9,7 +9,7 @@ import { requireSession } from '@/lib/session';
 import { checkoutTrialDays, type AgencyPlanStatus } from '@/lib/domain/plan-limits';
 import { stripeRequest } from '@/lib/billing/stripe';
 import { requestSiteUrl } from '@/lib/site-url';
-import { paymentsReady, warnNotConfigured, warnPaymentsNotReady } from '@/lib/integrations';
+import { paymentsReady, stripeSecretKey, warnNotConfigured, warnPaymentsNotReady } from '@/lib/integrations';
 
 /**
  * 15 · Suscripciones de organizaciones con Stripe. El navegador nunca toca claves ni decide el estado:
@@ -104,8 +104,7 @@ export async function startSubscription(formData: FormData) {
 export async function openBillingPortal(formData: FormData) {
   await requireSession(['agent', 'coach', 'university', 'brand']);
   const orgId = z.string().uuid().safeParse(formData.get('org_id'));
-  const key = process.env.STRIPE_SECRET_KEY;
-  if (!key) warnNotConfigured('stripe', 'billing.openBillingPortal');
+  const key = stripeSecretKey('billing.openBillingPortal');
   if (!orgId.success || !key) redirect('/app/billing?estado=no_disponible');
   const customer = await ensureCustomer(orgId.data, key);
   if (!customer) redirect('/app/billing?estado=no_permitido');

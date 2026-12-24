@@ -1,5 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { integrationFlags, integrationStatus } from './integrations.ts';
 import { resolveSiteUrl } from './env.ts';
 
@@ -73,7 +75,8 @@ test('pagos · STRIPE_MODE debe coincidir con el tipo de clave (el webhook ignor
   assert.equal(paymentsReady({ ...FULL, STRIPE_MODE: 'test' }), true);
   assert.equal(paymentsReady({ ...FULL, STRIPE_MODE: 'live' }), false);
   // Clave live: solo con STRIPE_MODE=live (sin él, el cobro sería real y el plan no se activaría).
-  const live = { ...FULL, STRIPE_SECRET_KEY: 'sk_live_abcdefghijkl' };
+  // NODE_ENV=production porque, desde P2, una clave live fuera de producción nunca permite pagar (prueba siguiente).
+  const live = { ...FULL, STRIPE_SECRET_KEY: 'sk_live_abcdefghijkl', NODE_ENV: 'production' };
   assert.equal(paymentsReady(live), false);
   assert.equal(paymentsReady({ ...live, STRIPE_MODE: 'test' }), false);
   assert.equal(paymentsReady({ ...live, STRIPE_MODE: 'live' }), true);
@@ -83,4 +86,68 @@ test('pagos · STRIPE_MODE debe coincidir con el tipo de clave (el webhook ignor
   assert.match(note, /no coincide/);
   assert.ok(!note.includes('sk_live_'), 'nunca el valor de la clave');
   assert.match(status({ ...FULL, STRIPE_WEBHOOK_SECRET: '' }).find((i) => i.key === 'stripe')!.note ?? '', /webhook/);
+});
+
+test('pagos · P2: una clave live solo vale en producción (NODE_ENV=production y APP_ENV sin poner o «production»)', async () => {
+  const { paymentsReady, stripeKeyAllowed, isLiveStripeKey } = await import('./integrations.ts');
+  const live = { ...FULL, STRIPE_SECRET_KEY: 'sk_live_abcdefghijkl', STRIPE_MODE: 'live' };
+  // Producción tal como está hoy: sin APP_ENV. No cambia nada.
+  assert.equal(paymentsReady({ ...live, NODE_ENV: 'production' }), true);
+  assert.equal(paymentsReady({ ...live, NODE_ENV: 'production', APP_ENV: 'production' }), true);
+  assert.equal(paymentsReady({ ...live, NODE_ENV: 'production', APP_ENV: ' Production ' }), true);
+  // next dev, pruebas o sin NODE_ENV: nunca con la clave live.
+  for (const NODE_ENV of ['development', 'test', undefined, '']) assert.equal(paymentsReady({ ...live, NODE_ENV }), false, `NODE_ENV=${NODE_ENV}`);
+  // Un entorno que se declara no-producción, aunque corra con NODE_ENV=production (staging, vista previa…).
+  for (const APP_ENV of ['staging', 'preview', 'development', 'test', 'STAGING', ' staging ']) {
+    assert.equal(paymentsReady({ ...live, NODE_ENV: 'production', APP_ENV }), false, `APP_ENV=${APP_ENV}`);
+  }
+  // La clave restringida live cuenta igual.
+  assert.equal(stripeKeyAllowed({ STRIPE_SECRET_KEY: 'rk_live_abc', NODE_ENV: 'production', APP_ENV: 'staging' }), false);
+  assert.equal(stripeKeyAllowed({ STRIPE_SECRET_KEY: '  rk_live_abc  ', NODE_ENV: 'development' }), false);
+  // Las claves de prueba valen en cualquier entorno; sin clave no hay nada que bloquear.
+  for (const STRIPE_SECRET_KEY of ['sk_test_abc', 'rk_test_abc', '', undefined]) {
+    assert.equal(stripeKeyAllowed({ STRIPE_SECRET_KEY, NODE_ENV: 'development', APP_ENV: 'staging' }), true, String(STRIPE_SECRET_KEY));
+  }
+  assert.equal(paymentsReady({ ...FULL, NODE_ENV: 'development', APP_ENV: 'staging' }), true);
+  assert.equal(isLiveStripeKey('sk_live_x'), true);
+  assert.equal(isLiveStripeKey('pk_live_x'), false); // la publicable no es la secreta
+});
+
+test('pagos · P2: stripeSecretKey no devuelve la clave live fuera de producción y avisa sin el valor', async () => {
+  const { stripeSecretKey, integrationStatus: status } = await import('./integrations.ts');
+  const lines: string[] = [];
+  const orig = { warn: console.warn, log: console.log, error: console.error };
+  console.warn = (...a: unknown[]) => { lines.push(a.join(' ')); };
+  console.log = console.warn; console.error = console.warn;
+  try {
+    assert.equal(stripeSecretKey('prueba.p2', { STRIPE_SECRET_KEY: 'sk_live_secreto123', NODE_ENV: 'production', APP_ENV: 'staging' }), undefined);
+    assert.equal(stripeSecretKey('prueba.p2', { STRIPE_SECRET_KEY: ' sk_live_secreto123 ', NODE_ENV: 'production' }), 'sk_live_secreto123');
+    assert.equal(stripeSecretKey('prueba.p2', { STRIPE_SECRET_KEY: 'sk_test_abc', NODE_ENV: 'development' }), 'sk_test_abc');
+    assert.equal(stripeSecretKey('prueba.p2', { STRIPE_SECRET_KEY: '  ' }), undefined);
+  } finally {
+    Object.assign(console, orig);
+  }
+  assert.ok(lines.some((l) => l.includes('stripeLiveOutsideProduction')), JSON.stringify(lines));
+  assert.ok(lines.every((l) => !l.includes('secreto123')), 'nunca el valor de la clave');
+  // La tarjeta de servicios lo explica, también sin el valor.
+  const note = status({ ...FULL, STRIPE_SECRET_KEY: 'sk_live_secreto123', STRIPE_MODE: 'live', NODE_ENV: 'production', APP_ENV: 'staging' })
+    .find((i) => i.key === 'stripe')!.note ?? '';
+  assert.match(note, /fuera de producción/);
+  assert.ok(!note.includes('secreto123'));
+});
+
+test('P2: nadie lee la clave de Stripe sin pasar por la guarda', () => {
+  const files = (dir: string): string[] => readdirSync(dir).flatMap((n) => {
+    const p = join(dir, n);
+    return statSync(p).isDirectory() ? files(p) : /\.tsx?$/.test(n) && !/\.test\.tsx?$/.test(n) ? [p] : [];
+  });
+  const guarded = 'const key = paymentsReady() ? process.env.STRIPE_SECRET_KEY : undefined;';
+  const uses: string[] = [];
+  for (const f of files('src')) {
+    if (f.endsWith('integrations.ts')) continue;
+    const src = readFileSync(f, 'utf8');
+    for (const l of src.split('\n')) if (/env(\.|\[['"])STRIPE_SECRET_KEY/.test(l)) { assert.equal(l.trim(), guarded, f); uses.push(f); }
+    uses.push(...(src.match(/= stripeSecretKey\(/g) ?? []).map(() => f));
+  }
+  assert.equal(uses.length, 4, `usos de la clave: ${uses.join(', ')}. Si añades uno, pásalo por la guarda y súbelo aquí`);
 });
