@@ -1,6 +1,7 @@
 import 'server-only';
 import { createClient } from '@supabase/supabase-js';
-import { sendViaResend } from '@/lib/email/resend';
+import { sendEmail } from '@/lib/email/transport';
+import { verificationEmail } from '@/lib/email/templates';
 import { log } from '@/lib/observability/log';
 import { warnNotConfigured } from '@/lib/integrations';
 
@@ -29,12 +30,7 @@ export async function sendVerificationEmail(verificationId: string, to: string, 
       return 'failed';
     }
     const link = `${siteUrl}/app/verify/email?id=${verificationId}&t=${token}`;
-    return await sendViaResend({
-      to, tag: 'verification',
-      subject: 'Confirma tu correo institucional · The Gala Alliance',
-      html: `<p>Pulsa para confirmar que este correo es tuyo. El enlace caduca en 30 minutos y solo funciona una vez, con tu sesión iniciada.</p><p><a href="${link}">Confirmar correo</a></p><p>Si no lo has pedido tú, ignora este mensaje.</p>`,
-      text: `Confirma que este correo es tuyo (caduca en 30 minutos, un solo uso, con tu sesión iniciada): ${link}\n\nSi no lo has pedido tú, ignora este mensaje.`,
-    });
+    return await sendEmail({ to, tag: 'verification', ...verificationEmail({ link }) });
   } catch {
     log('error', 'verification.send_failed', { outcome: 'exception' });
     return 'failed';
