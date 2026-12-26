@@ -11006,6 +11006,10 @@ export type Database = {
       }
       org_name_key: { Args: { p_name: string }; Returns: string }
       org_policy_version: { Args: never; Returns: string }
+      family_may_message: {
+        Args: { p_request: string }
+        Returns: boolean
+      }
       org_may_message: {
         Args: { p_request: string }
         Returns: boolean

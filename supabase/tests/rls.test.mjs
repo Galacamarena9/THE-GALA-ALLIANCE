@@ -5135,8 +5135,11 @@ try {
       await db.query(`insert into organization_members (organization_id, user_id, member_role) values ($1, $2, 'viewer')`, [uniId, both]);
       const kid2 = await mk('ft-kid2', 'athlete', 16); const mom2 = await mk('ft-mom2', 'parent', 44); await link(mom2, kid2);
       const thread2 = await openThread(kid2, mom2);
-      await link(both, kid2);
-      eq((await as(both, `select is_active_guardian($1) g`, [kid2])).rows[0].g, true, 'consta como familiar');
+      // Familiar aceptado por el menor, pero sin verificar.
+      const tk2 = (await as(both, `insert into parent_athlete_links (parent_id, invited_by) values ($1, $1) returning invitation_token`, [both])).rows[0].invitation_token;
+      await as(kid2, `select accept_family_invitation($1)`, [tk2]);
+      const g = (await as(both, `select is_active_guardian($1) act, is_guardian_of($1) ver`, [kid2])).rows[0];
+      eq([g.act, g.ver].join(), 'true,false', 'familiar activo, sin verificar');
       await expectError(() => say(both, thread2), /row-level security/);
       await say(mom2, thread2, 'Soy su madre'); await say(kid2, thread2, 'Hola'); await say(u.coach, thread2, 'Hola');
       // Con permiso de contacto escribe por la organización; fuera de ella, como cualquier otro tutor.
@@ -5144,6 +5147,20 @@ try {
       await say(both, thread2, 'Como reclutador');
       await db.query(`delete from organization_members where organization_id = $1 and user_id = $2`, [uniId, both]);
       await say(both, thread2, 'Como familiar');
+      // Al revés: la organización añade a la madre verificada como miembro sin preguntarle, y ella no pierde la voz.
+      // Con un adulto, ser familia no da permiso para escribir.
+      await db.query(`insert into organization_members (organization_id, user_id, member_role) values ($1, $2, 'viewer')`, [uniId, mom2]);
+      eq((await as(mom2, `select family_may_message($1) f, org_may_message($1) o`, [thread2])).rows[0].f, true, 'madre verificada');
+      await say(mom2, thread2, 'Sigo aquí');
+      await db.query(`delete from organization_members where organization_id = $1 and user_id = $2`, [uniId, mom2]);
+      const aunt = await mk('ft-tia', 'parent', 50); await link(aunt, grown);
+      for (const inOrg of [false, true]) {
+        if (inOrg) await db.query(`insert into organization_members (organization_id, user_id, member_role) values ($1, $2, 'viewer')`, [uniId, aunt]);
+        eq((await as(aunt, `select family_may_message($1) f`, [adultThread])).rows[0].f, false, 'familia de un adulto');
+        await expectError(() => say(aunt, adultThread), /row-level security/);
+      }
+      await db.query(`delete from organization_members where organization_id = $1 and user_id = $2`, [uniId, aunt]);
+      for (const who of [u.brand, u.coach]) for (const req of [thread2, randomUUID()]) eq((await as(who, `select family_may_message($1) f`, [req])).rows[0].f, false, 'quien no es familia');
     });
     await check('FT-4c org_may_message no dice nada a un ajeno: misma respuesta para una conversación real y para un identificador inventado', async () => {
       for (const who of [u.brand, kid, dad]) for (const req of [thread, adultThread, randomUUID()]) eq(await may(who, req), false);
