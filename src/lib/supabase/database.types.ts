@@ -11006,6 +11006,14 @@ export type Database = {
       }
       org_name_key: { Args: { p_name: string }; Returns: string }
       org_policy_version: { Args: never; Returns: string }
+      family_may_message: {
+        Args: { p_request: string }
+        Returns: boolean
+      }
+      org_may_message: {
+        Args: { p_request: string }
+        Returns: boolean
+      }
       org_record_offer: {
         Args: {
           p_aid: number
@@ -11264,6 +11272,10 @@ export type Database = {
         Returns: string
       }
       shortlist_role: { Args: { p_list: string }; Returns: string }
+      showcase_can_enter: {
+        Args: { p_athlete: string }
+        Returns: boolean
+      }
       start_recruiting_from_trial: {
         Args: { p_need?: string; p_registration: string }
         Returns: string

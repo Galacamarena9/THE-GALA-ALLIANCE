@@ -34,7 +34,14 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
   const org = req.organizations as unknown as { name: string } | null;
 
   // La otra persona de la conversación: para el atleta o su familia, quien la abrió; para la organización, el atleta.
-  const onAthleteSide = session.userId === req.athlete_id || session.roles.includes('parent');
+  // Quién puede escribir lo decide la base de datos (family_may_message / org_may_message); aquí se muestra igual.
+  const isAthlete = session.userId === req.athlete_id;
+  const [{ data: asFamily }, { data: asOrg }, { data: member }] = await Promise.all([
+    supabase.rpc('family_may_message', { p_request: id }),
+    supabase.rpc('org_may_message', { p_request: id }),
+    supabase.from('organization_members').select('user_id').eq('organization_id', req.organization_id).eq('user_id', session.userId).maybeSingle(),
+  ]);
+  const onAthleteSide = isAthlete || asFamily === true || !member;
   const otherId: string = onAthleteSide ? req.requested_by : req.athlete_id;
   const [{ data: otherProfile }, { data: blocked }, { data: frozenData }, tx] = await Promise.all([
     supabase.from('profiles').select('display_name').eq('id', otherId).maybeSingle(),
@@ -44,14 +51,14 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
     getT(),
   ]);
   const frozen = frozenData === true;
-  const isAthlete = session.userId === req.athlete_id;
   const showDiscomfort = isAthlete && (session.isMinor || req.is_minor_at_request);
   const otherName = otherProfile?.display_name ?? (onAthleteSide ? 'esta persona' : 'este atleta');
   // Agente: panel de contexto (fase, siguiente acción, documentos) y la misma regla de permiso que aplica la base de datos.
   const ctx = !onAthleteSide && session.roles.includes('agent')
     ? await loadThreadContext(session.userId, req.athlete_id, req.organization_id as string, otherProfile?.display_name ?? 'Atleta')
     : null;
-  const canWrite = ctx ? ctx.canMessage : true;
+  const repEnded = ctx ? !ctx.canMessage : false;
+  const canWrite = !repEnded && (isAthlete || asFamily !== false || asOrg !== false);
   // Marca de lectura para los «no leídos» de la bandeja de la agencia (solo quien participa; nunca bloquea la página).
   if (!onAthleteSide) bestEffort(await supabase.rpc('contact_mark_read', { p_request: id }), 'rpc.contact_mark_read');
 
@@ -84,7 +91,7 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
         <ThreadPausedNotice side={isAthlete ? 'athlete' : onAthleteSide ? 'family' : 'organization'} />
       ) : blocked ? (
         <p className="rounded-xl border border-line bg-surface-2 px-4 py-3 text-sm text-muted">Hay un bloqueo entre vosotros: no se pueden enviar mensajes. Si lo pusiste tú, puedes quitarlo en Ajustes.</p>
-      ) : req.status === 'accepted' && canWrite ? <MessageForm requestId={id} isMinor={req.is_minor_at_request} /> : req.status === 'accepted' ? <p className="text-sm text-muted">No puedes escribir en esta conversación: la representación ya no está activa.</p> : <p className="text-sm text-muted">La conversación no está abierta.</p>}
+      ) : req.status === 'accepted' && canWrite ? <MessageForm requestId={id} isMinor={req.is_minor_at_request} /> : req.status === 'accepted' ? <p className="text-sm text-muted">{repEnded ? 'No puedes escribir en esta conversación: la representación ya no está activa.' : onAthleteSide ? tx('Puedes leer esta conversación, pero aquí solo escriben el atleta y la organización.') : tx('No puedes escribir en esta conversación: tu rol no incluye contactar con atletas o tu organización no puede hacerlo ahora mismo.')}</p> : <p className="text-sm text-muted">La conversación no está abierta.</p>}
       <div className="mt-6 flex flex-wrap items-start justify-between gap-4">
         <Link href="/app/inbox" className="text-sm text-muted hover:text-paper">← Mensajes</Link>
         <div className="flex flex-wrap items-start gap-4">
