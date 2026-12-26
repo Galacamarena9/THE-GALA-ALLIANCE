@@ -1745,6 +1745,8 @@ export const EN: Record<string, string> = {
   "No me interesa": "Not interested",
   "¿Rechazar la invitación? El club solo verá «rechazada».": "Decline the invitation? The club will only see “declined”.",
   "Inscribirme": "Register",
+  "Eres menor de edad: te inscribe tu madre, padre o tutor desde su cuenta.": "You're under 18: your parent or guardian signs you up from their own account.",
+  "No puedes escribir en esta conversación: tu rol no incluye contactar con atletas o tu organización no puede hacerlo ahora mismo.": "You can't write in this conversation: your role doesn't include contacting athletes, or your organization can't do so right now.",
   "Aceptar coste e inscribirme": "Accept cost and register",
   "Tu agente te propone este trial.": "Your agent is proposing this trial.",
   "Retirarme": "Withdraw",

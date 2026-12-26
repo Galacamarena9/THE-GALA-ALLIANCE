@@ -6,6 +6,7 @@ import { loadCatalog } from '@/lib/data/athlete';
 import { managedAthletes } from '@/lib/data/family';
 import { Badge, Card, CardTitle, EmptyState, PageHeader, inputClass } from '@/components/ui';
 import { createShowcaseEvent, joinShowcase, leaveShowcase } from '@/app/actions/showcase';
+import { getT } from '@/lib/i18n/server-t';
 
 export const metadata: Metadata = { title: 'Showcase Day' };
 
@@ -14,9 +15,11 @@ const fmt = (d: string) => new Date(d).toLocaleString('es-ES', { weekday: 'long'
 /**
  * Showcase Day: jornadas reales. El atleta se inscribe; mientras está en directo, los reclutadores
  * verificados ven la selección y piden contacto. Si no hay ninguna programada, se dice tal cual.
+ * A un menor lo inscribe su familia desde su propia cuenta; él solo puede retirarse.
  */
 export default async function ShowcasePage() {
   const session = await requireSession();
+  const tx = await getT();
   const supabase = await createClient();
   const isFamily = session.roles.some((r) => r === 'athlete' || r === 'parent');
   const isAdmin = session.roles.includes('admin');
@@ -79,6 +82,9 @@ export default async function ShowcasePage() {
                       <div className="flex flex-wrap gap-3">
                         {athletes.map((a) => {
                           const joined = mine.some((x) => x.athlete_id === a.id);
+                          if (!joined && session.isMinor && a.id === session.userId) {
+                            return <p key={a.id} className="text-sm text-muted">{tx('Eres menor de edad: te inscribe tu madre, padre o tutor desde su cuenta.')}</p>;
+                          }
                           return (
                             <form key={a.id} action={joined ? leaveShowcase : joinShowcase}>
                               <input type="hidden" name="event_id" value={e.id} />

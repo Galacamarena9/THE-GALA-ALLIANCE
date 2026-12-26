@@ -36,11 +36,13 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
   // La otra persona de la conversación: para el atleta o su familia, quien la abrió; para la organización, el atleta.
   const onAthleteSide = session.userId === req.athlete_id || session.roles.includes('parent');
   const otherId: string = onAthleteSide ? req.requested_by : req.athlete_id;
-  const [{ data: otherProfile }, { data: blocked }, { data: frozenData }, tx] = await Promise.all([
+  const [{ data: otherProfile }, { data: blocked }, { data: frozenData }, { data: orgMay }, tx] = await Promise.all([
     supabase.from('profiles').select('display_name').eq('id', otherId).maybeSingle(),
     supabase.rpc('has_block_with', { p_other: otherId }),
     // Menor sin tutor activo: la conversación queda en pausa para todos (lo exige la BD; aquí solo se explica).
     req.is_minor_at_request ? supabase.rpc('contact_thread_frozen', { p_request: id }) : Promise.resolve({ data: false }),
+    // Por la organización escribe quien tiene permiso de contacto, y nunca si está suspendida (lo exige la BD).
+    onAthleteSide ? Promise.resolve({ data: true }) : supabase.rpc('org_may_message', { p_request: id }),
     getT(),
   ]);
   const frozen = frozenData === true;
@@ -51,7 +53,8 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
   const ctx = !onAthleteSide && session.roles.includes('agent')
     ? await loadThreadContext(session.userId, req.athlete_id, req.organization_id as string, otherProfile?.display_name ?? 'Atleta')
     : null;
-  const canWrite = ctx ? ctx.canMessage : true;
+  const repEnded = ctx ? !ctx.canMessage : false;
+  const canWrite = !repEnded && orgMay !== false;
   // Marca de lectura para los «no leídos» de la bandeja de la agencia (solo quien participa; nunca bloquea la página).
   if (!onAthleteSide) bestEffort(await supabase.rpc('contact_mark_read', { p_request: id }), 'rpc.contact_mark_read');
 
@@ -84,7 +87,7 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
         <ThreadPausedNotice side={isAthlete ? 'athlete' : onAthleteSide ? 'family' : 'organization'} />
       ) : blocked ? (
         <p className="rounded-xl border border-line bg-surface-2 px-4 py-3 text-sm text-muted">Hay un bloqueo entre vosotros: no se pueden enviar mensajes. Si lo pusiste tú, puedes quitarlo en Ajustes.</p>
-      ) : req.status === 'accepted' && canWrite ? <MessageForm requestId={id} isMinor={req.is_minor_at_request} /> : req.status === 'accepted' ? <p className="text-sm text-muted">No puedes escribir en esta conversación: la representación ya no está activa.</p> : <p className="text-sm text-muted">La conversación no está abierta.</p>}
+      ) : req.status === 'accepted' && canWrite ? <MessageForm requestId={id} isMinor={req.is_minor_at_request} /> : req.status === 'accepted' ? <p className="text-sm text-muted">{repEnded ? 'No puedes escribir en esta conversación: la representación ya no está activa.' : tx('No puedes escribir en esta conversación: tu rol no incluye contactar con atletas o tu organización no puede hacerlo ahora mismo.')}</p> : <p className="text-sm text-muted">La conversación no está abierta.</p>}
       <div className="mt-6 flex flex-wrap items-start justify-between gap-4">
         <Link href="/app/inbox" className="text-sm text-muted hover:text-paper">← Mensajes</Link>
         <div className="flex flex-wrap items-start gap-4">

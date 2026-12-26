@@ -5077,6 +5077,94 @@ try {
       eq((await notes(kid, 'family.link_changed')).filter((n) => /vuelve a acompañar tu cuenta\. Tus conversaciones/.test(n.body)).length, 1, 'reanudado: menor');
       await as(u.coach, `insert into contact_messages (request_id, sender_id, body) values ($1, $2, 'Seguimos')`, [thread, u.coach]);
     });
+    // Mensajes: por la organización escribe quien podría iniciar ese contacto hoy (org_may_message).
+    const say = (who, req, body = 'Seguimos por aquí') => as(who, `insert into contact_messages (request_id, sender_id, body) values ($1, $2, $3)`, [req, who, body]);
+    const may = async (who, req) => (await as(who, `select org_may_message($1) ok`, [req])).rows[0].ok;
+    const grown = await mk('ft-adulta', 'athlete', 20);
+    const adultThread = (await as(u.coach, `insert into contact_requests (organization_id, requested_by, athlete_id, message)
+      values ($1, $2, $3, 'Hola, nos interesa tu perfil para la temporada 2028.') returning id`, [uniId, u.coach, grown])).rows[0].id;
+    await as(grown, `update contact_requests set status = 'accepted' where id = $1`, [adultThread]);
+    await check('FT-4a mensajes: en una conversación aceptada solo escriben los roles con permiso de contacto (los 13, con menor y con adulto)', async () => {
+      const mate = await mk('ft-equipo', 'coach', 30);
+      const roles = (await db.query(`select e.enumlabel r, 'contact' = any (org_role_caps(e.enumlabel)) c from pg_enum e join pg_type y on y.oid = e.enumtypid where y.typname = 'org_member_role' order by e.enumsortorder`)).rows;
+      eq(roles.length, 13, 'roles');
+      const yes = [], no = [];
+      for (const { r, c } of roles) {
+        await db.query(`delete from organization_members where organization_id = $1 and user_id = $2`, [uniId, mate]);
+        await db.query(`insert into organization_members (organization_id, user_id, member_role) values ($1, $2, $3)`, [uniId, mate, r]);
+        for (const req of [thread, adultThread]) {
+          eq(await may(mate, req), c, `org_may_message ${r}`);
+          eq((await as(mate, `select count(*)::int > 0 v from contact_requests where id = $1`, [req])).rows[0].v, true, `${r} sigue leyendo`);
+          if (c) await say(mate, req, `Mensaje de ${r}`); else await expectError(() => say(mate, req), /row-level security/);
+        }
+        (c ? yes : no).push(r);
+      }
+      eq(no.sort().join(' '), 'admissions analyst compliance staff viewer', 'sin permiso de contacto');
+      eq(yes.length, 8, 'con permiso de contacto');
+      await db.query(`delete from organization_members where organization_id = $1 and user_id = $2`, [uniId, mate]);
+      await expectError(() => say(mate, thread), /row-level security/);
+    });
+    await check('FT-4b mensajes: una organización suspendida, sin verificar o (con un menor) sin revisar por una persona no escribe; la familia y el atleta sí', async () => {
+      const before = (await db.query(`select org_status, verification_status, verified_by from organizations where id = $1`, [uniId])).rows[0];
+      // Estado puesto a mano (sin disparadores): aquí se prueba la regla de los mensajes, no el circuito de verificación.
+      const set = async (s, v, by) => {
+        await db.query('begin');
+        try {
+          await db.query(`set local session_replication_role = replica`);
+          await db.query(`update organizations set org_status = $2, verification_status = $3, verified_by = $4 where id = $1`, [uniId, s, v, by]);
+          await db.query('commit');
+        } catch (e) { await db.query('rollback'); throw e; }
+      };
+      try {
+        await set('active', 'verified', u.admin);
+        eq([await may(u.coach, thread), await may(u.coach, adultThread)].join(), 'true,true', 'activa y revisada');
+        await set('suspended', 'verified', u.admin);
+        for (const req of [thread, adultThread]) { eq(await may(u.coach, req), false, 'suspendida'); await expectError(() => say(u.coach, req), /row-level security/); }
+        await say(kid, thread, 'Hola, soy yo'); await say(dad, thread, 'Soy su padre'); await say(grown, adultThread, 'Hola');
+        await set('active', 'submitted', u.admin);
+        for (const req of [thread, adultThread]) await expectError(() => say(u.coach, req), /row-level security/);
+        await set('active', 'verified', null);
+        await expectError(() => say(u.coach, thread), /row-level security/);
+        await say(u.coach, adultThread, 'Con un adulto basta con estar verificada');
+      } finally { await set(before.org_status, before.verification_status, before.verified_by); }
+      await say(u.coach, thread, 'De vuelta');
+    });
+    await check('FT-4c org_may_message no dice nada a un ajeno: misma respuesta para una conversación real y para un identificador inventado', async () => {
+      for (const who of [u.brand, kid, dad]) for (const req of [thread, adultThread, randomUUID()]) eq(await may(who, req), false);
+      await expectError(() => as(null, `select org_may_message($1)`, [thread]), /permission denied/);
+    });
+    await check('FT-4d Showcase Day: a un menor lo inscribe su tutor verificado y activo; él no puede solo, pero sí retirarse', async () => {
+      const day = (await as(u.admin, `insert into showcase_events (title, sport_id, starts_at, ends_at) values ('Showcase de menores', 'basketball', now() + interval '7 days', now() + interval '8 days') returning id`)).rows[0].id;
+      const past = (await db.query(`insert into showcase_events (title, starts_at, ends_at) values ('Showcase pasado', now() - interval '3 days', now() - interval '2 days') returning id`)).rows[0].id;
+      const enter = (who, athlete, ev = day) => as(who, `insert into showcase_entries (event_id, athlete_id) values ($1, $2)`, [ev, athlete]);
+      const can = async (who, athlete) => (await as(who, `select showcase_can_enter($1) ok`, [athlete])).rows[0].ok;
+      const alone = await mk('ft-solo', 'athlete', 16); const nodob = await mk('ft-sinfecha', 'athlete', 25);
+      await db.query(`delete from private_profile_data where user_id = $1`, [nodob]);
+      for (const minor of [kid, alone, nodob]) { eq(await can(minor, minor), false); await expectError(() => enter(minor, minor), /row-level security/); }
+      // El upsert de la app (on conflict do nothing) tampoco se salta la regla.
+      await expectError(() => as(kid, `insert into showcase_entries (event_id, athlete_id) values ($1, $2) on conflict (event_id, athlete_id) do nothing`, [day, kid]), /row-level security/);
+      for (const other of [mom, u.coach, u.brand, grown]) await expectError(() => enter(other, kid), /row-level security/);
+      // Tutor en pausa, y tutor sin confirmar: tampoco.
+      await as(u.admin, `select family_link_restrict($1, true, 'revisión')`, [dadLink]);
+      await expectError(() => enter(dad, kid), /row-level security/);
+      await as(u.admin, `select family_link_restrict($1, false)`, [dadLink]);
+      const st = (await db.query(`select verification_status v from parent_athlete_links where id = $1`, [dadLink])).rows[0].v;
+      const auto = (await db.query(`select flag_enabled('guardian_auto_verify') f`)).rows[0].f;
+      if (!auto) {
+        await db.query(`update parent_athlete_links set verification_status = 'unverified' where id = $1`, [dadLink]);
+        await expectError(() => enter(dad, kid), /row-level security/);
+        await db.query(`update parent_athlete_links set verification_status = $2 where id = $1`, [dadLink, st]);
+      }
+      await expectError(() => enter(dad, kid, past), /row-level security/);
+      eq(await can(dad, kid), true); await enter(dad, kid);
+      eq((await as(kid, `select count(*)::int n from showcase_entries where event_id = $1`, [day])).rows[0].n, 1, 'el menor lo ve');
+      await as(kid, `delete from showcase_entries where event_id = $1 and athlete_id = $2`, [day, kid]);
+      eq((await db.query(`select count(*)::int n from showcase_entries where event_id = $1`, [day])).rows[0].n, 0, 'el menor se retira');
+      await enter(grown, grown);
+      // Quien no es familia no averigua nada: menor, adulto o identificador inventado responden igual.
+      for (const id of [kid, grown, randomUUID()]) eq(await can(u.coach, id), false);
+      await db.query(`delete from showcase_events where id = any($1)`, [[day, past]]);
+    });
     await check('FT-5 «Esto me incomoda»: solo el atleta; denuncia de seguridad infantil y aviso a la familia, sin desvincular a nadie', async () => {
       await expectError(() => as(u.coach, `select contact_flag_discomfort($1)`, [thread]), /not_allowed/);
       await expectError(() => as(dad, `select contact_flag_discomfort($1)`, [thread]), /not_allowed/);
