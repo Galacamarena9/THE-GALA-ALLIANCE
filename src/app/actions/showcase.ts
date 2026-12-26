@@ -17,8 +17,13 @@ export async function joinShowcase(formData: FormData) {
   if (!p.success) return;
   const supabase = await createClient();
   const res = await supabase.from('showcase_entries').upsert(p.data, { onConflict: 'event_id,athlete_id', ignoreDuplicates: true });
-  // El familiar que aún no ha confirmado que es el tutor va a confirmarlo, en vez de a una pantalla de error.
-  if (res.error?.code === '42501' && session.roles.includes('parent') && p.data.athlete_id !== session.userId) redirect('/app/family?verificar=1');
+  if (res.error?.code === '42501') {
+    const { data: allowed } = await supabase.rpc('showcase_can_enter', { p_athlete: p.data.athlete_id });
+    // El familiar que aún no ha confirmado que es el tutor va a confirmarlo, en vez de a una pantalla de error.
+    if (allowed === false && session.roles.includes('parent') && p.data.athlete_id !== session.userId) redirect(`/app/family?child=${p.data.athlete_id}&verificar=1`);
+    // Puede inscribirle, así que la jornada acaba de terminar: al recargar deja de salir en la lista.
+    if (allowed === true) return revalidatePath('/app/showcase');
+  }
   must(res, 'showcase_entries.upsert');
   revalidatePath('/app/showcase');
 }

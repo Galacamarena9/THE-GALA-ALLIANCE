@@ -5129,6 +5129,22 @@ try {
       } finally { await set(before.org_status, before.verification_status, before.verified_by); }
       await say(u.coach, thread, 'De vuelta');
     });
+    await check('FT-4b2 mensajes: hacerse «familiar» del atleta no sirve para escribir desde la organización', async () => {
+      const both = await mk('ft-doble', 'coach', 40);
+      await db.query(`insert into user_roles (user_id, role) values ($1, 'parent') on conflict do nothing`, [both]);
+      await db.query(`insert into organization_members (organization_id, user_id, member_role) values ($1, $2, 'viewer')`, [uniId, both]);
+      const kid2 = await mk('ft-kid2', 'athlete', 16); const mom2 = await mk('ft-mom2', 'parent', 44); await link(mom2, kid2);
+      const thread2 = await openThread(kid2, mom2);
+      await link(both, kid2);
+      eq((await as(both, `select is_active_guardian($1) g`, [kid2])).rows[0].g, true, 'consta como familiar');
+      await expectError(() => say(both, thread2), /row-level security/);
+      await say(mom2, thread2, 'Soy su madre'); await say(kid2, thread2, 'Hola'); await say(u.coach, thread2, 'Hola');
+      // Con permiso de contacto escribe por la organización; fuera de ella, como cualquier otro tutor.
+      await db.query(`update organization_members set member_role = 'recruiter' where organization_id = $1 and user_id = $2`, [uniId, both]);
+      await say(both, thread2, 'Como reclutador');
+      await db.query(`delete from organization_members where organization_id = $1 and user_id = $2`, [uniId, both]);
+      await say(both, thread2, 'Como familiar');
+    });
     await check('FT-4c org_may_message no dice nada a un ajeno: misma respuesta para una conversación real y para un identificador inventado', async () => {
       for (const who of [u.brand, kid, dad]) for (const req of [thread, adultThread, randomUUID()]) eq(await may(who, req), false);
       await expectError(() => as(null, `select org_may_message($1)`, [thread]), /permission denied/);
@@ -5161,6 +5177,9 @@ try {
       await as(kid, `delete from showcase_entries where event_id = $1 and athlete_id = $2`, [day, kid]);
       eq((await db.query(`select count(*)::int n from showcase_entries where event_id = $1`, [day])).rows[0].n, 0, 'el menor se retira');
       await enter(grown, grown);
+      await as(grown, `delete from showcase_entries where event_id = $1 and athlete_id = $2`, [day, grown]);
+      const tia = await mk('ft-familia-adulta', 'parent', 50); await link(tia, grown);
+      await enter(tia, grown); // con un adulto, su familia vinculada sigue pudiendo (sin cambios)
       // Quien no es familia no averigua nada: menor, adulto o identificador inventado responden igual.
       for (const id of [kid, grown, randomUUID()]) eq(await can(u.coach, id), false);
       await db.query(`delete from showcase_events where id = any($1)`, [[day, past]]);

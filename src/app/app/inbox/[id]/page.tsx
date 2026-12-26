@@ -34,7 +34,11 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
   const org = req.organizations as unknown as { name: string } | null;
 
   // La otra persona de la conversación: para el atleta o su familia, quien la abrió; para la organización, el atleta.
-  const onAthleteSide = session.userId === req.athlete_id || session.roles.includes('parent');
+  // Quien es miembro de la organización está en ese lado aunque también tenga cuenta de familia (igual que en la BD).
+  const { data: member } = session.roles.includes('parent') && session.userId !== req.athlete_id
+    ? await supabase.from('organization_members').select('user_id').eq('organization_id', req.organization_id).eq('user_id', session.userId).maybeSingle()
+    : { data: null };
+  const onAthleteSide = session.userId === req.athlete_id || (session.roles.includes('parent') && !member);
   const otherId: string = onAthleteSide ? req.requested_by : req.athlete_id;
   const [{ data: otherProfile }, { data: blocked }, { data: frozenData }, { data: orgMay }, tx] = await Promise.all([
     supabase.from('profiles').select('display_name').eq('id', otherId).maybeSingle(),
